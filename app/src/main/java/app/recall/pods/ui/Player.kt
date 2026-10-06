@@ -1,0 +1,88 @@
+package app.recall.pods.ui
+
+import android.content.ComponentName
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import app.recall.pods.model.Episode
+import app.recall.pods.play.PlaybackService
+import com.google.common.util.concurrent.MoreExecutors
+import java.io.File
+
+/** Thin wrapper over the MediaController that talks to [PlaybackService]. */
+class PlayerState(private val context: Context) {
+    var controller: MediaController? = null
+    var isPlaying by mutableStateOf(false)
+    var title by mutableStateOf("")
+    var subtitle by mutableStateOf("")
+    var positionMs by mutableStateOf(0L)
+    var durationMs by mutableStateOf(0L)
+    var currentId by mutableStateOf<Long?>(null)
+
+    private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+        override fun onMediaMetadataChanged(m: MediaMetadata) { title = m.title?.toString() ?: ""; subtitle = m.artist?.toString() ?: "" }
+        override fun onMediaItemTransition(item: MediaItem?, reason: Int) { currentId = item?.mediaId?.toLongOrNull() }
+    }
+
+    fun connect() {
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            controller = future.get().also { c ->
+                c.addListener(listener)
+                isPlaying = c.isPlaying; currentId = c.currentMediaItem?.mediaId?.toLongOrNull()
+                title = c.mediaMetadata.title?.toString() ?: ""; subtitle = c.mediaMetadata.artist?.toString() ?: ""
+            }
+        }, MoreExecutors.directExecutor())
+    }
+
+    fun disconnect() { controller?.removeListener(listener); controller?.release(); controller = null }
+
+    fun poll() {
+        val c = controller ?: return
+        positionMs = c.currentPosition.coerceAtLeast(0)
+        durationMs = c.duration.coerceAtLeast(0)
+    }
+
+    /** Plays the downloaded file, or streams the original URL when nothing is stored on the phone. */
+    fun play(ep: Episode, showTitle: String) {
+        val c = controller ?: return
+        val uri = ep.filePath?.takeIf { File(it).exists() }?.let { Uri.fromFile(File(it)) } ?: Uri.parse(ep.audioUrl)
+        val item = MediaItem.Builder().setMediaId(ep.id.toString()).setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder().setTitle(ep.title).setArtist(showTitle)
+                    .setArtworkUri(ep.artUrl?.let(Uri::parse)).build(),
+            ).build()
+        if (currentId == ep.id && c.mediaItemCount > 0) { c.play(); return }
+        c.setMediaItem(item, ep.positionMs)
+        c.prepare(); c.play()
+    }
+
+    fun toggle() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
+    fun seekBy(ms: Long) { controller?.let { it.seekTo((it.currentPosition + ms).coerceIn(0, it.duration.coerceAtLeast(0))) } }
+    fun seekTo(ms: Long) { controller?.seekTo(ms) }
+}
+
+@Composable
+fun rememberPlayer(): PlayerState {
+    val context = LocalContext.current
+    val state = remember { PlayerState(context) }
+    DisposableEffect(Unit) { state.connect(); onDispose { state.disconnect() } }
+    LaunchedEffect(state.isPlaying) {
+        while (true) { state.poll(); kotlinx.coroutines.delay(500) }
+    }
+    return state
+}
