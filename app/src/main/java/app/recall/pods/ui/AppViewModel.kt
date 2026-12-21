@@ -1,23 +1,50 @@
 package app.recall.pods.ui
 
 import android.app.Application
+import android.net.Uri
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import app.recall.pods.ai.Accelerator
+import app.recall.pods.ai.AiRuntime
+import app.recall.pods.ai.AiSettings
 import app.recall.pods.ai.Answer
 import app.recall.pods.ai.Ask
+import app.recall.pods.ai.BackendStatus
+import app.recall.pods.ai.DeviceFacts
+import app.recall.pods.ai.DeviceProfiler
 import app.recall.pods.ai.Discover
-import app.recall.pods.ai.LocalLlm
+import app.recall.pods.ai.InferenceStats
+import app.recall.pods.ai.LocalHttpBackend
+import app.recall.pods.ai.ModelCatalog
+import app.recall.pods.ai.ModelSpec
+import app.recall.pods.ai.RuntimeKind
 import app.recall.pods.ai.Summarizer
+import app.recall.pods.data.CleanupFile
+import app.recall.pods.data.MemorySaverPreferences
+import app.recall.pods.data.StorageSnapshot
 import app.recall.pods.data.Store
 import app.recall.pods.data.Sync
 import app.recall.pods.feed.Net
 import app.recall.pods.model.Candidate
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
+import app.recall.pods.policy.MemorySaverSettings
+import app.recall.pods.work.CleanupWorker
+import app.recall.pods.work.ModelDownloadWorker
+import app.recall.pods.work.RefreshWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -26,30 +53,265 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     var shows by mutableStateOf<List<Show>>(emptyList()); private set
     var inbox by mutableStateOf<List<Episode>>(emptyList()); private set
+    var openShowId by mutableStateOf<Long?>(null); private set
+    var openShowEpisodes by mutableStateOf<List<Episode>>(emptyList()); private set
+    var openEpisode by mutableStateOf<Episode?>(null); private set
+
+    /** False until the first read finishes, so an empty library is never confused with a loading one. */
+    var libraryLoaded by mutableStateOf(false); private set
+    var libraryError by mutableStateOf<String?>(null); private set
     var busy by mutableStateOf<String?>(null); private set
     var message by mutableStateOf<String?>(null)
+
+    private val memoryPreferences = MemorySaverPreferences(app)
+    var memorySettings by mutableStateOf(memoryPreferences.read()); private set
+    var storage by mutableStateOf<StorageSnapshot?>(null); private set
+    var storageLoading by mutableStateOf(false); private set
+    var cleaning by mutableStateOf(false); private set
+    private var storageJob: Job? = null
+    private var reloadJob: Job? = null
 
     var candidates by mutableStateOf<List<Candidate>>(emptyList()); private set
     var searching by mutableStateOf(false); private set
     var searchedOnce by mutableStateOf(false); private set
 
-    var modelReady by mutableStateOf(LocalLlm.isReady(app)); private set
+    // ---- provider-agnostic AI state -----------------------------------------------------------
+
+    var deviceFacts by mutableStateOf(DeviceProfiler.inspect(app)); private set
+    var aiSettings by mutableStateOf(AiRuntime.settings(app)); private set
+    var catalog by mutableStateOf<List<ModelSpec>>(ModelCatalog.builtIn); private set
+    var activeModel by mutableStateOf(AiRuntime.activeSpec(app)); private set
+    var backendStatus by mutableStateOf<BackendStatus>(BackendStatus.NeedsDownload(0L)); private set
+    var aiCoreStatus by mutableStateOf<BackendStatus>(BackendStatus.Unavailable("Checking…")); private set
+    val aiCoreAvailable: Boolean get() = aiCoreStatus is BackendStatus.Ready
+    val aiCoreSupported: Boolean get() = aiCoreStatus !is BackendStatus.Unavailable
+    var crashGuardFailed by mutableStateOf<Set<String>>(emptySet()); private set
+    var lastAiStats by mutableStateOf<InferenceStats?>(null); private set
+
+    val modelReady: Boolean get() = backendStatus is BackendStatus.Ready
+
+    var downloadingModelId by mutableStateOf<String?>(null); private set
     var modelProgress by mutableStateOf<Float?>(null); private set
+    var modelDownloadedBytes by mutableStateOf(0L); private set
+    var modelTotalBytes by mutableStateOf(0L); private set
+    var importingModel by mutableStateOf(false); private set
+    var aiCoreDownloading by mutableStateOf(false); private set
+    var localServerModels by mutableStateOf<List<String>>(emptyList()); private set
+    var checkingLocalServer by mutableStateOf(false); private set
+    private var serverJob: Job? = null
+    /** Catalog entries whose model file is on this phone. */
+    var installedModels by mutableStateOf<Set<String>>(emptySet()); private set
+    var localServerError by mutableStateOf<String?>(null); private set
+
     var aiBusy by mutableStateOf(false); private set
     var answer by mutableStateOf<Answer?>(null); private set
     var summarizing by mutableStateOf<Long?>(null); private set
+    var streamingSummary by mutableStateOf<String?>(null); private set
 
-    init { reload() }
+    private var lastObservedWorkState: WorkInfo.State? = null
+
+    init {
+        reload()
+        refreshAiState()
+        observeModelDownloads()
+    }
 
     fun reload() {
-        shows = store.shows()
-        inbox = store.inbox()
+        reloadJob?.cancel()
+        val currentShow = openShowId
+        val currentEp = openEpisode?.id
+        reloadJob = viewModelScope.launch {
+            val snapshot = try {
+                withContext(Dispatchers.IO) {
+                    Triple(
+                        store.shows(),
+                        store.inbox(),
+                        Pair(
+                            currentShow?.let { store.episodes(it) }.orEmpty(),
+                            currentEp?.let { store.episode(it) },
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                libraryError = e.message ?: "Could not read your library."
+                return@launch
+            }
+            if (!isActive) return@launch
+            libraryLoaded = true
+            libraryError = null
+            shows = snapshot.first
+            inbox = snapshot.second
+            if (openShowId == currentShow) openShowEpisodes = snapshot.third.first
+            if (openEpisode?.id == currentEp && snapshot.third.second != null) openEpisode = snapshot.third.second
+            memorySettings = memoryPreferences.read()
+            reloadStorage()
+        }
     }
+
+    fun selectShow(showId: Long?) {
+        openShowId = showId
+        clearRemoveError()
+        if (showId == null) {
+            openShowEpisodes = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            val eps = withContext(Dispatchers.IO) { store.episodes(showId) }
+            if (openShowId == showId) openShowEpisodes = eps
+        }
+    }
+
+    fun openEpisodeDetail(ep: Episode?) {
+        openEpisode = ep
+        clearRemoveError()
+        if (ep == null) return
+        viewModelScope.launch {
+            val live = withContext(Dispatchers.IO) { store.episode(ep.id) }
+            if (openEpisode?.id == ep.id && live != null) openEpisode = live
+        }
+    }
+
+    fun openEpisodeById(id: Long) {
+        viewModelScope.launch {
+            val live = withContext(Dispatchers.IO) { store.episode(id) }
+            if (live != null) openEpisode = live
+        }
+    }
+
+    fun reloadStorage() {
+        storageJob?.cancel()
+        storageLoading = true
+        storageJob = viewModelScope.launch {
+            try { storage = withContext(Dispatchers.IO) { Sync.storageSnapshot(app) } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { storage = null; message = "Could not check storage: ${e.message}" }
+            finally { if (isActive) storageLoading = false }
+        }
+    }
+
+    fun refreshAiState() {
+        viewModelScope.launch {
+            val state = withContext(Dispatchers.IO) {
+                val facts = DeviceProfiler.inspect(app)
+                val settings = AiRuntime.settings(app)
+                val allModels = ModelCatalog.all(app)
+                val spec = AiRuntime.activeSpec(app)
+                val status = AiRuntime.status(app)
+                val aiCore = AiRuntime.aiCoreStatus(app)
+                val failed = AiRuntime.crashGuard(app).failedKeys()
+                val installed = allModels.filter { it.isFileBacked && ModelCatalog.isDownloaded(app, it) }.map { it.id }.toSet()
+                AiSnapshot(facts, settings, allModels, spec, status, aiCore, failed, AiRuntime.lastStats, installed)
+            }
+            deviceFacts = state.facts
+            aiSettings = state.settings
+            catalog = state.catalog
+            activeModel = state.activeModel
+            backendStatus = state.status
+            aiCoreStatus = state.aiCore
+            crashGuardFailed = state.failed
+            lastAiStats = state.stats
+            installedModels = state.installed
+        }
+    }
+
+    internal fun modelUi(spec: ModelSpec): ModelUi = modelUi(
+        ModelState(
+            spec = spec,
+            selected = spec.id == activeModel.id,
+            installed = spec.id in installedModels,
+            compatibility = DeviceProfiler.assess(deviceFacts, spec, aiCoreAvailable, aiCoreSupported),
+            status = when {
+                spec.id == activeModel.id -> backendStatus
+                spec.runtime == RuntimeKind.MLKIT_GENAI -> aiCoreStatus
+                else -> null
+            },
+            fileDownloadId = downloadingModelId,
+            systemDownloading = aiCoreDownloading,
+        ),
+    )
+
+    private fun observeModelDownloads() {
+        viewModelScope.launch {
+            WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow(ModelDownloadWorker.WORK_NAME).collect { infos ->
+                val info = infos.firstOrNull()
+                if (info == null) {
+                    downloadingModelId = null
+                    modelProgress = null
+                    return@collect
+                }
+                when (info.state) {
+                    WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING -> {
+                        val id = info.progress.getString(ModelDownloadWorker.KEY_MODEL_ID) ?: ModelDownloadWorker.modelIdOf(info) ?: downloadingModelId
+                        val done = info.progress.getLong(ModelDownloadWorker.KEY_DONE, 0L)
+                        val total = info.progress.getLong(ModelDownloadWorker.KEY_TOTAL, 0L)
+                        val pct = info.progress.getInt(ModelDownloadWorker.KEY_PERCENT, 0)
+                        downloadingModelId = id
+                        modelDownloadedBytes = done
+                        modelTotalBytes = total
+                        modelProgress = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else pct / 100f
+                    }
+                    WorkInfo.State.SUCCEEDED -> {
+                        val wasRunning = lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED
+                        downloadingModelId = null
+                        modelProgress = null
+                        if (wasRunning) {
+                            message = "Model downloaded and ready on device."
+                            refreshAiState()
+                            reloadStorage()
+                        }
+                    }
+                    WorkInfo.State.FAILED -> {
+                        val wasRunning = lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED
+                        downloadingModelId = null
+                        modelProgress = null
+                        if (wasRunning) {
+                            val err = info.outputData.getString(ModelDownloadWorker.KEY_ERROR) ?: "Unknown error"
+                            message = "Model download failed: $err"
+                            refreshAiState()
+                        }
+                    }
+                    WorkInfo.State.CANCELLED -> {
+                        downloadingModelId = null
+                        modelProgress = null
+                    }
+                    else -> {}
+                }
+                lastObservedWorkState = info.state
+            }
+        }
+    }
+
+    fun updateMemorySettings(settings: MemorySaverSettings) {
+        memoryPreferences.save(settings)
+        memorySettings = settings
+        reloadStorage()
+    }
+
+    fun setCleanupIncluded(show: Show, included: Boolean) = launchIO {
+        store.setCleanupIncluded(show.id, included)
+    }
+
+    fun cleanStorage(approved: List<CleanupFile>) {
+        if (cleaning) return
+        cleaning = true
+        launchIO {
+            try {
+                val result = Sync.cleanStorage(app, approved)
+                message = "${count(result.removed, "file")} removed · ${formatBytes(result.freedBytes)} freed" +
+                    if (result.failed > 0) " · ${count(result.failed, "file")} could not be removed or became protected" else ""
+            } finally { cleaning = false }
+        }
+    }
+
+    private fun count(n: Int, noun: String) = "$n $noun${if (n == 1) "" else "s"}"
 
     fun showTitle(id: Long) = shows.firstOrNull { it.id == id }?.title ?: ""
 
     private fun launchIO(block: suspend () -> Unit) = viewModelScope.launch(Dispatchers.IO) {
-        try { block() } catch (e: Exception) { message = e.message ?: e.javaClass.simpleName }
+        try { block() } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { message = e.message ?: e.javaClass.simpleName }
         withContext(Dispatchers.Main) { reload() }
     }
 
@@ -61,76 +323,298 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         busy = null
         val failed = results.filter { it.error != null }
         message = "${results.sumOf { it.newEpisodes }} new, ${results.sumOf { it.downloaded }} downloaded, " +
-            "${results.sumOf { it.deleted }} removed" + if (failed.isEmpty()) "" else " · ${failed.size} show(s) failed: ${failed.first().error}"
+            "${results.sumOf { it.deleted }} removed" + if (failed.isEmpty()) "" else " · ${count(failed.size, "show")} failed: ${failed.first().error}"
     }
 
     fun download(ep: Episode) = launchIO {
         busy = "Downloading ${ep.title}…"
-        try { Sync.downloadEpisode(app, store, ep); Sync.indexText(store, store.episode(ep.id)!!) } finally { busy = null }
+        try { Sync.download(app, ep.id) } finally { busy = null }
     }
 
     fun toggleKept(ep: Episode) = launchIO { store.setKept(ep.id, !ep.kept) }
     fun markPlayed(ep: Episode, played: Boolean) = launchIO { store.markPlayed(ep.id, played); Sync.applyPolicy(app, ep.showId) }
-    fun removeDownload(ep: Episode) = launchIO { store.deleteFile(ep) }
 
-    // ---- shows --------------------------------------------------------------------------------
+    /** Manual removals run one at a time and report back to the screen that asked, where a snackbar could be hidden. */
+    var removing by mutableStateOf(false); private set
+    var removeError by mutableStateOf<String?>(null); private set
+    fun clearRemoveError() { removeError = null }
 
-    fun search(input: String) {
-        searching = true; candidates = emptyList()
-        viewModelScope.launch(Dispatchers.IO) {
-            val found = runCatching { Discover.find(app, input) }.getOrElse { message = it.message; emptyList() }
-            withContext(Dispatchers.Main) { candidates = found; searching = false; searchedOnce = true }
+    private fun remove(onDone: () -> Unit, block: suspend () -> Unit) {
+        if (removing) return
+        removing = true
+        removeError = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { block() }
+                onDone()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { removeError = e.message ?: "Could not remove it. Try again." }
+            finally {
+                removing = false
+                reload()
+            }
         }
     }
 
-    fun subscribe(c: Candidate) = launchIO {
+    fun removeDownload(ep: Episode, onDone: () -> Unit = {}) = remove(onDone) { Sync.removeDownload(app, ep.id) }
+
+    // ---- shows --------------------------------------------------------------------------------
+
+    /** The text in the Add field. Kept here so it survives switching tabs. */
+    var searchDraft by mutableStateOf("")
+    /** What the results on screen are for, whatever the field says now. */
+    var searchedQuery by mutableStateOf(""); private set
+    var searchError by mutableStateOf<String?>(null); private set
+
+    fun search(input: String) {
+        val query = input.trim()
+        if (searching || query.isEmpty()) return
+        searching = true
+        searchedOnce = false
+        searchError = null
+        searchedQuery = query
+        candidates = emptyList()
+        viewModelScope.launch {
+            try {
+                candidates = withContext(Dispatchers.IO) { Discover.find(app, query) }
+                searchedOnce = true
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { searchError = "The search could not be finished. Check your connection or the link, then try again." }
+            finally { searching = false }
+        }
+    }
+
+    fun subscribe(c: Candidate, keepLatest: Int = 3) = launchIO {
         busy = "Subscribing to ${c.title}…"
         try {
             val feed = Net.fetchFeed(c.feedUrl)
-            val id = store.subscribe(c.feedUrl, feed.copy(artUrl = feed.artUrl ?: c.artUrl))
-            Sync.refreshOne(app, id)   // downloads the latest N
-            message = "Subscribed to ${feed.title}"
+            val id = store.subscribe(c.feedUrl, feed.copy(artUrl = feed.artUrl ?: c.artUrl), keepLatest)
+            withContext(Dispatchers.Main) { reload() }
+            val result = Sync.refreshOne(app, id) { done, total ->
+                busy = if (done < total) "Downloading ${feed.title}: ${done + 1} of $total..." else "Finishing ${feed.title}..."
+            }
+            message = "Subscribed to ${feed.title}" +
+                if (result?.error != null) ". Some downloads could not finish: ${result.error}. Use Check now to retry."
+                else ". ${count(result?.downloaded ?: 0, "episode")} downloaded."
         } finally { busy = null }
     }
 
-    fun unsubscribe(show: Show) = launchIO { store.unsubscribe(show.id) }
+    fun unsubscribe(show: Show, onDone: () -> Unit = {}) = remove(onDone) { Sync.unsubscribe(app, show.id) }
 
-    fun setPolicy(show: Show, keepLatest: Int, autoDelete: Boolean) = launchIO {
-        store.setPolicy(show.id, keepLatest, autoDelete)
-        Sync.refreshOne(app, show.id)
+    fun setEpisodeSelection(show: Show, keepLatest: Int) = launchIO {
+        busy = "Updating episodes for ${show.title}..."
+        try {
+            val result = Sync.setEpisodeSelection(app, show.id, keepLatest,
+                onSaved = { withContext(Dispatchers.Main) { reload() } },
+                onProgress = { done, total ->
+                    busy = if (done < total) "Downloading ${show.title}: ${done + 1} of $total..." else "Finishing ${show.title}..."
+                },
+            )
+            message = if (result?.error != null) "Episode choice saved. Some downloads could not finish: ${result.error}. Use Check now to retry."
+                else "${episodeSelectionLabel(keepLatest)} selected. ${count(result?.downloaded ?: 0, "episode")} downloaded."
+        } finally { busy = null }
     }
 
     // ---- on-device AI -------------------------------------------------------------------------
 
-    fun downloadModel() {
+    fun downloadModel(spec: ModelSpec = activeModel) {
+        if (spec.runtime == RuntimeKind.MLKIT_GENAI) {
+            downloadAiCoreModel()
+            return
+        }
+        if (spec.downloadUrl == null) {
+            message = "Import ${spec.fileName ?: "a model file"} from storage to use ${spec.displayName}."
+            return
+        }
+        downloadingModelId = spec.id
         modelProgress = 0f
+        ModelDownloadWorker.enqueue(app, spec.id)
+    }
+
+    fun cancelModelDownload() {
+        ModelDownloadWorker.cancel(app)
+        downloadingModelId = null
+        modelProgress = null
+        message = "Model download paused. Partial progress is kept for resume."
+    }
+
+    private fun downloadAiCoreModel() {
+        if (aiCoreDownloading) return
+        aiCoreDownloading = true
         viewModelScope.launch {
             try {
-                LocalLlm.downloadModel(app) { done, total -> if (total > 0) modelProgress = done.toFloat() / total }
-                modelReady = LocalLlm.isReady(app)
-            } catch (e: Exception) { message = "Model download failed: ${e.message}" }
-            modelProgress = null
+                val ok = withContext(Dispatchers.IO) { AiRuntime.downloadAiCoreModel(app) }
+                message = if (ok) "Gemini Nano (System AI) is ready." else "System AI download did not complete."
+            } catch (e: Exception) {
+                message = "System AI download failed: ${e.message}"
+            } finally {
+                aiCoreDownloading = false
+                refreshAiState()
+            }
         }
+    }
+
+    fun selectModel(modelId: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { AiRuntime.switchModel(app, modelId) }
+            refreshAiState()
+        }
+    }
+
+    fun updateAiSettings(updated: AiSettings) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                AiRuntime.saveSettings(app, updated)
+                AiRuntime.unload()
+            }
+            refreshAiState()
+        }
+    }
+
+    fun deleteModel(spec: ModelSpec) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { AiRuntime.deleteModelFile(app, spec) }
+            message = if (ok) "Removed ${spec.displayName}" else "Could not remove ${spec.displayName}"
+            refreshAiState()
+            reloadStorage()
+        }
+    }
+
+    fun importModel(uri: Uri) {
+        if (importingModel) return
+        importingModel = true
+        busy = "Importing local model file…"
+        viewModelScope.launch {
+            try {
+                val spec = AiRuntime.importModelUri(app, uri)
+                AiRuntime.switchModel(app, spec.id)
+                message = "Imported ${spec.displayName}"
+            } catch (e: Exception) {
+                message = "Could not import model: ${e.message}"
+            } finally {
+                busy = null
+                importingModel = false
+                refreshAiState()
+                reloadStorage()
+            }
+        }
+    }
+
+    fun resetCrashGuard() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                AiRuntime.crashGuard(app).reset()
+                AiRuntime.unload()
+            }
+            message = "Accelerator crash guard reset."
+            refreshAiState()
+        }
+    }
+
+    fun unloadAiModel() {
+        viewModelScope.launch {
+            AiRuntime.unload()
+            message = "On-device AI engine unloaded from RAM."
+            refreshAiState()
+        }
+    }
+
+    /** Contacts the server only when asked to. */
+    fun probeLocalServer(baseUrl: String, apiKey: String) {
+        clearLocalServer()
+        checkingLocalServer = true
+        serverJob = viewModelScope.launch {
+            try {
+                val found = LocalHttpBackend.fetchModels(baseUrl, apiKey)
+                localServerModels = found
+                if (found.isEmpty()) localServerError = "Connected, but no chat models were reported."
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { localServerError = "Not connected: ${e.message ?: "the server did not answer"}" }
+            checkingLocalServer = false
+        }
+    }
+
+    /** Drops results that belong to an address that has since changed. */
+    fun clearLocalServer() {
+        serverJob?.cancel()
+        checkingLocalServer = false
+        localServerModels = emptyList()
+        localServerError = null
     }
 
     fun summarize(ep: Episode) {
         if (summarizing != null) return
         summarizing = ep.id
+        streamingSummary = ""
         viewModelScope.launch {
-            try { withContext(Dispatchers.Default) { Summarizer.summarize(app, store, ep) } }
+            try {
+                Summarizer.summarizeStream(app, store, ep).collect { partial ->
+                    streamingSummary = partial
+                }
+            } catch (e: CancellationException) { throw e }
             catch (e: Exception) { message = "Could not summarize: ${e.message}" }
-            summarizing = null
-            reload()
+            finally {
+                summarizing = null
+                streamingSummary = null
+                lastAiStats = AiRuntime.lastStats
+                reload()
+            }
         }
     }
 
+    /** The question the answer on screen belongs to, separate from the text being typed. */
+    var askedQuestion by mutableStateOf<String?>(null); private set
+    var askError by mutableStateOf<String?>(null); private set
+    /** Counts submissions, so asking the same question twice still counts as a new request. */
+    var askRequest by mutableStateOf(0); private set
+    /** The model that was asked, which may no longer be the selected one. */
+    var answerModel by mutableStateOf(""); private set
+
     fun ask(question: String) {
         if (aiBusy || question.isBlank()) return
-        aiBusy = true; answer = null
+        val q = question.trim()
+        aiBusy = true
+        answer = null
+        askError = null
+        askedQuestion = q
+        answerModel = activeModel.displayName
+        askRequest++
         viewModelScope.launch {
-            try { answer = withContext(Dispatchers.Default) { Ask.ask(app, store, question) } }
-            catch (e: Exception) { message = "Could not answer: ${e.message}" }
-            aiBusy = false
+            try {
+                Ask.askStream(app, store, q).collect { partial ->
+                    answer = partial
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                askError = "The answer could not be finished. Check the AI model or server and try again."
+            } finally {
+                aiBusy = false
+                lastAiStats = AiRuntime.lastStats
+            }
         }
     }
+
+    // ---- debug worker triggers (Phase 0 fast feedback) ----------------------------------------
+
+    fun debugRunRefreshWorker() {
+        WorkManager.getInstance(app).enqueue(OneTimeWorkRequestBuilder<RefreshWorker>().build())
+        message = "Enqueued one-time RefreshWorker."
+    }
+
+    fun debugRunCleanupWorker() {
+        WorkManager.getInstance(app).enqueue(OneTimeWorkRequestBuilder<CleanupWorker>().build())
+        message = "Enqueued one-time CleanupWorker."
+    }
+
+    private data class AiSnapshot(
+        val facts: DeviceFacts,
+        val settings: AiSettings,
+        val catalog: List<ModelSpec>,
+        val activeModel: ModelSpec,
+        val status: BackendStatus,
+        val aiCore: BackendStatus,
+        val failed: Set<String>,
+        val stats: InferenceStats?,
+        val installed: Set<String>,
+    )
 }

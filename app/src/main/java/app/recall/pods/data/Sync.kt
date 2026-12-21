@@ -5,7 +5,10 @@ import app.recall.pods.ai.Transcripts
 import app.recall.pods.feed.Net
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
-import app.recall.pods.policy.Retention
+import app.recall.pods.model.TextSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -21,43 +24,98 @@ object Sync {
 
     suspend fun refreshAll(context: Context): List<SyncResult> = lock.withLock {
         val store = Store.get(context)
+        // Cleanup works even when a feed is unreachable and before downloads need space.
+        MemorySaver.clean(context, automatic = true)
         store.shows().map { refreshShow(context, store, it) }
     }
 
-    suspend fun refreshOne(context: Context, showId: Long): SyncResult? = lock.withLock {
+    suspend fun refreshOne(context: Context, showId: Long, onProgress: (Int, Int) -> Unit = { _, _ -> }): SyncResult? = lock.withLock {
         val store = Store.get(context)
-        store.show(showId)?.let { refreshShow(context, store, it) }
+        MemorySaver.clean(context, automatic = true)
+        store.show(showId)?.let { refreshShow(context, store, it, onProgress) }
+    }
+
+    /** Save and refresh under the same lock so cleanup cannot use an outdated episode limit. */
+    suspend fun setEpisodeSelection(
+        context: Context, showId: Long, keepLatest: Int,
+        onSaved: suspend () -> Unit, onProgress: (Int, Int) -> Unit,
+    ): SyncResult? = lock.withLock {
+        val store = Store.get(context)
+        if (store.show(showId) == null) return@withLock null
+        store.setEpisodeSelection(showId, keepLatest)
+        onSaved()
+        MemorySaver.clean(context, automatic = true)
+        store.show(showId)?.let { refreshShow(context, store, it, onProgress) }
     }
 
     /** Runs the rules without touching the network: used after a policy change or after playing. */
     suspend fun applyPolicy(context: Context, showId: Long) = lock.withLock {
         val store = Store.get(context)
-        val show = store.show(showId) ?: return@withLock
-        val plan = Retention.plan(store.states(showId), show.keepLatest, show.autoDelete, GRACE_MS, System.currentTimeMillis())
-        plan.delete.forEach { id -> store.episode(id)?.let(store::deleteFile) }
+        if (store.show(showId) != null) MemorySaver.clean(context, automatic = true)
     }
 
-    private fun refreshShow(context: Context, store: Store, show: Show): SyncResult {
+    suspend fun storageSnapshot(context: Context): StorageSnapshot = lock.withLock { MemorySaver.inspect(context) }
+
+    suspend fun cleanStorage(context: Context, approved: List<CleanupFile>? = null): CleanupResult = lock.withLock {
+        MemorySaver.clean(context, automatic = approved == null, approved = approved)
+    }
+
+    suspend fun download(context: Context, episodeId: Long) = lock.withLock {
+        val store = Store.get(context)
+        val ep = store.episode(episodeId) ?: return@withLock
+        if (!ep.downloaded) downloadEpisode(context, store, ep)
+        indexText(store, store.episode(episodeId) ?: return@withLock)
+    }
+
+    suspend fun removeDownload(context: Context, episodeId: Long) = lock.withLock {
+        val store = Store.get(context)
+        store.episode(episodeId)?.let { check(store.deleteFile(it)) { "Could not remove the download. Stop playback and try again." } }
+    }
+
+    suspend fun unsubscribe(context: Context, showId: Long) = lock.withLock { Store.get(context).unsubscribe(showId) }
+
+    private suspend fun refreshShow(context: Context, store: Store, show: Show, onProgress: (Int, Int) -> Unit = { _, _ -> }): SyncResult {
         var added = 0; var downloaded = 0; var deleted = 0
+        var failed = 0
+        var firstError: String? = null
         try {
             val feed = Net.fetchFeed(show.feedUrl)
             added = store.upsertEpisodes(show.id, feed)
-            val plan = Retention.plan(store.states(show.id), show.keepLatest, show.autoDelete, GRACE_MS, System.currentTimeMillis())
-            for (id in plan.delete) store.episode(id)?.let { store.deleteFile(it); deleted++ }
-            for (id in plan.download) {
+            val settings = MemorySaverPreferences(context).read()
+            val currentShow = store.show(show.id) ?: return SyncResult(show.title, added, 0, 0, null)
+            val plan = MemorySaver.plan(store, currentShow, settings, System.currentTimeMillis())
+            if (settings.enabled) for (id in plan.delete) store.episode(id)?.let {
+                if (store.deleteFile(it, automatic = true)) deleted++
+            }
+            onProgress(0, plan.download.size)
+            val coroutineContext = currentCoroutineContext()
+            for ((index, id) in plan.download.withIndex()) {
+                coroutineContext.ensureActive()
                 val ep = store.episode(id) ?: continue
-                downloadEpisode(context, store, ep)
-                downloaded++
+                try {
+                    downloadEpisode(context, store, ep) { _, _ -> coroutineContext.ensureActive() }
+                    downloaded++
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    failed++
+                    if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
+                }
+                onProgress(index + 1, plan.download.size)
             }
             // Text for search/summaries: only for episodes we already have audio for, and only once.
-            store.episodes(show.id).filter { it.downloaded && !it.hasTranscript }.forEach { indexText(store, it) }
-        } catch (e: Exception) {
+            store.episodes(show.id).filter { it.downloaded && !it.hasTranscript }.forEach {
+                coroutineContext.ensureActive()
+                indexText(store, it)
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
             return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName)
         }
-        return SyncResult(show.title, added, downloaded, deleted, null)
+        return SyncResult(show.title, added, downloaded, deleted,
+            if (failed == 0) null else "$failed episode download(s) failed: $firstError")
     }
 
-    fun downloadEpisode(context: Context, store: Store, ep: Episode, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
+    private fun downloadEpisode(context: Context, store: Store, ep: Episode, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
         val dest = episodeFile(context, ep.id)
         Net.download(ep.audioUrl, dest, onProgress)
         store.setFile(ep.id, dest.absolutePath)
@@ -69,12 +127,19 @@ object Sync {
      */
     fun indexText(store: Store, ep: Episode) {
         var chunks: List<Pair<Double, String>> = emptyList()
+        var source = TextSource.NONE
         ep.transcriptUrl?.let { url ->
-            runCatching { Transcripts.chunk(Transcripts.parse(Net.getString(url))) }.onSuccess { chunks = it }
+            runCatching { Transcripts.chunk(Transcripts.parse(Net.getString(url))) }.onSuccess {
+                if (it.isNotEmpty()) {
+                    chunks = it
+                    source = TextSource.FEED_TRANSCRIPT
+                }
+            }
         }
         if (chunks.isEmpty() && ep.description.isNotBlank()) {
             chunks = Transcripts.chunk(Transcripts.parse(ep.title + ". " + ep.description))
+            if (chunks.isNotEmpty()) source = TextSource.SHOW_NOTES
         }
-        store.replaceChunks(ep.id, chunks)
+        store.replaceChunks(ep.id, chunks, source)
     }
 }

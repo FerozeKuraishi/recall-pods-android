@@ -1,73 +1,121 @@
 package app.recall.pods.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Forward30
-import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.SpeakerGroup
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.recall.pods.ai.Answer
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import app.recall.pods.ai.AiReports
+import app.recall.pods.ai.Ask
+import app.recall.pods.ai.BackendStatus
+import app.recall.pods.ai.Source
 import app.recall.pods.model.Candidate
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
-import coil3.compose.AsyncImage
+import app.recall.pods.model.TextSource
 import java.text.DateFormat
 import java.util.Date
 
@@ -76,120 +124,432 @@ private fun fmtDur(s: Int) = when { s <= 0 -> ""; s >= 3600 -> "${s / 3600} h ${
 fun fmtClock(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
 
 @Composable
-fun Art(url: String?, size: Int = 56) {
-    AsyncImage(
-        model = url, contentDescription = null, contentScale = ContentScale.Crop,
-        modifier = Modifier.size(size.dp).then(Modifier),
+internal fun recallFieldColors() = Recall.colors.let { c ->
+    OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = c.accent, unfocusedBorderColor = c.border, disabledBorderColor = c.border,
+        focusedContainerColor = c.surface, unfocusedContainerColor = c.surface, disabledContainerColor = c.hero,
+        cursorColor = c.accent, focusedLabelColor = c.accent, unfocusedLabelColor = c.muted,
+        focusedLeadingIconColor = c.muted, unfocusedLeadingIconColor = c.muted,
     )
+}
+
+@Composable
+private fun recallSliderColors() = Recall.colors.let { c ->
+    SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.border,
+        activeTickColor = c.onAccent, inactiveTickColor = c.muted)
+}
+
+/** Round play / pause control used in rows, with a full-size touch target around the circle. */
+@Composable
+private fun PlayCircle(playing: Boolean, onClick: () -> Unit, size: Int = 42) {
+    val c = Recall.colors
+    Box(
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(size.dp).clip(CircleShape).background(if (playing) c.accent else c.accentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play",
+                tint = if (playing) c.onAccent else c.accent, modifier = Modifier.size((size * 0.52).dp))
+        }
+    }
+}
+
+@Composable
+internal fun SkipButton(label: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = Recall.colors
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { contentDescription = description },
+        contentPadding = PaddingValues(horizontal = 6.dp)
+    ) {
+        Text(
+            label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (enabled) c.text else c.muted,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.clearAndSetSemantics {}
+        )
+    }
+}
+
+@Composable
+private fun TextLink(text: String, onClick: () -> Unit, color: Color = Recall.colors.accent, arrow: Boolean = true) {
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, color = color, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
+        if (arrow) { Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(15.dp), tint = color) }
+    }
 }
 
 // ---- Latest -------------------------------------------------------------------------------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LatestScreen(vm: AppViewModel, player: PlayerState, onOpen: (Episode) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Latest", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = { vm.refresh() }, enabled = vm.busy == null) { Icon(Icons.Default.Replay, null); Spacer(Modifier.width(6.dp)); Text("Check now") }
-        }
-        if (vm.inbox.isEmpty()) {
-            Empty("Nothing here yet", "Subscribe to a podcast from the Add tab. The newest episodes appear here and download automatically.")
-        } else LazyColumn(Modifier.fillMaxSize()) {
-            items(vm.inbox, key = { it.id }) { ep ->
-                EpisodeRow(ep, vm.showTitle(ep.showId), player, vm, onOpen)
-                HorizontalDivider()
-            }
-        }
-    }
-}
-
-@Composable
-fun EpisodeRow(ep: Episode, showTitle: String, player: PlayerState, vm: AppViewModel, onOpen: (Episode) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onOpen(ep) }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Art(ep.artUrl ?: vm.shows.firstOrNull { it.id == ep.showId }?.artUrl, 56)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(ep.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-            Text(
-                listOf(showTitle, fmtDate(ep.pubTs), fmtDur(ep.durationS)).filter { it.isNotBlank() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            val status = buildList {
-                if (ep.downloaded) add("On phone") else add("Not downloaded")
-                if (ep.played) add("Played")
-                if (ep.kept) add("Kept")
-            }.joinToString(" · ")
-            Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
-        IconButton(onClick = { vm.toggleKept(ep) }) {
-            Icon(if (ep.kept) Icons.Default.PushPin else Icons.Outlined.PushPin, "Keep")
-        }
-        IconButton(onClick = { player.play(ep, showTitle) }) { Icon(Icons.Default.PlayArrow, "Play") }
-    }
-}
-
-// ---- Episode detail ------------------------------------------------------------------------------
-
-@Composable
-fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onClose: () -> Unit) {
-    val live = vm.store.episode(ep.id) ?: ep
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        title = { Text(live.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-        text = {
-            LazyColumn {
+fun LatestScreen(vm: AppViewModel, player: PlayerState, onAdd: () -> Unit = {}, onOpen: (Episode) -> Unit) {
+    val c = Recall.colors
+    val onPhone = vm.inbox.count { it.downloaded }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        when {
+            !vm.libraryLoaded && vm.libraryError != null -> {
                 item {
-                    Text(listOf(vm.showTitle(live.showId), fmtDate(live.pubTs), fmtDur(live.durationS)).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { player.play(live, vm.showTitle(live.showId)); onClose() }) { Icon(Icons.Default.PlayArrow, null); Text(if (live.downloaded) "Play" else "Stream") }
-                        if (!live.downloaded) OutlinedButton(onClick = { vm.download(live) }) { Icon(Icons.Default.Download, null); Text("Download") }
-                        else OutlinedButton(onClick = { vm.removeDownload(live) }) { Icon(Icons.Default.Delete, null); Text("Remove") }
+                    EmptyState(Icons.Outlined.Inbox, "Could not open your library", vm.libraryError.orEmpty()) {
+                        PrimaryButton("Retry", { vm.reload() })
                     }
-                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { vm.toggleKept(live) }) { Text(if (live.kept) "Unpin" else "Keep (never delete)") }
-                        TextButton(onClick = { vm.markPlayed(live, !live.played) }) { Text(if (live.played) "Mark unplayed" else "Mark played") }
-                    }
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Text("Summary", style = MaterialTheme.typography.titleSmall)
-                    when {
-                        live.summary != null -> Text(live.summary!!)
-                        vm.summarizing == live.id -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Writing on your phone…") }
-                        !vm.modelReady -> Text("Download the on-device model in the Ask tab to summarize.", style = MaterialTheme.typography.bodySmall)
-                        else -> FilledTonalButton(onClick = { vm.summarize(live) }) { Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text("Summarize on device") }
-                    }
-                    if (live.summary == null && vm.modelReady) Text(
-                        if (live.hasTranscript) "From the transcript or show notes." else "From the title and description.",
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Text("Show notes", style = MaterialTheme.typography.titleSmall)
-                    Text(live.description.ifBlank { "None provided." }.take(2500))
                 }
             }
+            !vm.libraryLoaded -> {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.semantics { contentDescription = "Loading your episodes" }, color = c.accent,
+                        )
+                    }
+                }
+            }
+            vm.shows.isEmpty() -> {
+                item {
+                    RecallCard(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), hero = true) {
+                        Text("Find your first podcast", style = MaterialTheme.typography.headlineMedium, color = c.text)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Follow a show and its newest episodes download automatically, ready to play offline.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = c.muted
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        PrimaryButton("Find a podcast", onAdd, trailingIcon = Icons.AutoMirrored.Filled.ArrowForward)
+                    }
+                }
+            }
+            else -> {
+                item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 12.dp, top = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Latest",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = c.text
+                        )
+                        TextButton(
+                            onClick = { vm.refresh() },
+                            enabled = vm.busy == null
+                        ) {
+                            Text(
+                                "Check now",
+                                color = if (vm.busy == null) c.accent else c.muted
+                            )
+                        }
+                    }
+                    Text(
+                        "$onPhone on phone · ${vm.shows.size} show${if (vm.shows.size == 1) "" else "s"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.muted,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                }
+                if (vm.inbox.isEmpty()) {
+                    item {
+                        EmptyState(
+                            Icons.Outlined.Inbox,
+                            "No episodes here yet",
+                            "Check for new episodes, or add another show."
+                        ) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PrimaryButton("Check now", { vm.refresh() }, enabled = vm.busy == null)
+                                QuietButton("Add a show", onAdd)
+                            }
+                        }
+                    }
+                } else {
+                    items(vm.inbox, key = { it.id }) { ep ->
+                        EpisodeRow(ep, vm.showTitle(ep.showId), player, vm, onOpen)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EpisodeRow(ep: Episode, showTitle: String, player: PlayerState, vm: AppViewModel, onOpen: (Episode) -> Unit) {
+    val c = Recall.colors
+    val playing = player.currentId == ep.id && player.isPlaying
+    val showArt = vm.shows.firstOrNull { it.id == ep.showId }?.artUrl
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { onOpen(ep) }.padding(vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            ShowArt(ep.artUrl ?: showArt, showTitle.ifBlank { ep.title }, 58.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(showTitle, fontSize = 11.sp, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Text(ep.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, color = c.text)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically) {
+                    val meta = listOf(fmtDate(ep.pubTs), fmtDur(ep.durationS)).filter { it.isNotBlank() }.joinToString(" · ")
+                    if (meta.isNotBlank()) Text(meta, fontSize = 11.sp, color = c.muted)
+                    if (ep.downloaded) Tag("On phone", strong = true, icon = Icons.Default.Check) else Tag("Streams")
+                    if (ep.played) Tag("Played")
+                    // Only the loaded episode follows the live position, so other rows don't redraw with the clock.
+                    val live = if (player.currentId == ep.id) player.positionMs else 0L
+                    if (!playing) resumePositionMs(ep, player.currentId, live)?.let { Tag("Resume at ${fmtClock(it)}") }
+                    if (ep.kept) Tag("Protected", icon = Icons.Default.PushPin)
+                }
+            }
+            IconButton(onClick = { vm.toggleKept(ep) }) {
+                Icon(if (ep.kept) Icons.Default.PushPin else Icons.Outlined.PushPin, if (ep.kept) "Stop protecting from cleanup" else "Protect from cleanup",
+                    tint = if (ep.kept) c.ochre else c.muted, modifier = Modifier.size(20.dp))
+            }
+            PlayCircle(playing, { if (player.currentId == ep.id) player.toggle() else player.play(ep, showTitle, showArtUrl = showArt) })
+        }
+        Hairline()
+    }
+}
+
+// ---- Episode page --------------------------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageModels: () -> Unit = {}, onClose: () -> Unit) {
+    val c = Recall.colors
+    val copy = aiCopy(vm.activeModel.runtime, vm.aiSettings.localBaseUrl)
+    val live = vm.openEpisode?.takeIf { it.id == ep.id } ?: ep
+    val showTitle = vm.showTitle(live.showId)
+    val isCurrent = player.currentId == live.id
+    var confirmRemove by rememberSaveable(live.id) { mutableStateOf(false) }
+    var reporting by rememberSaveable(live.id) { mutableStateOf(false) }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // The dialog has its own window: give it dark status/nav icons on the light paper background.
+        val view = LocalView.current
+        val lightBars = !isSystemInDarkTheme()
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window?.let { w ->
+                WindowCompat.getInsetsController(w, view).apply {
+                    isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars
+                }
+            }
+        }
+        // Inside this dialog, so it stays on top after a rotation.
+        if (confirmRemove && live.downloaded) ConfirmRemoval(
+            title = "Remove download?", confirm = "Remove", vm = vm, onClose = { confirmRemove = false },
+            onConfirm = { vm.removeDownload(live) { confirmRemove = false } },
+        ) {
+            Text(live.title, style = MaterialTheme.typography.titleSmall, color = c.text)
+            Text("The audio is deleted from this phone. The episode, its summary and its searchable text stay. It won't download again unless you choose Download.", color = c.muted)
+        }
+        Surface(Modifier.fillMaxSize(), color = c.bg) {
+            LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(20.dp)) {
+                item {
+                    BackLink("Back", onClose)
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.Top) {
+                        ShowArt(live.artUrl ?: vm.shows.firstOrNull { it.id == live.showId }?.artUrl, showTitle.ifBlank { live.title }, 92.dp)
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(showTitle, color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            Spacer(Modifier.height(6.dp))
+                            Text(live.title, fontFamily = Serif, fontSize = 25.sp, lineHeight = 30.sp, letterSpacing = (-0.5).sp, color = c.text)
+                            Spacer(Modifier.height(10.dp))
+                            Text(listOf(fmtDate(live.pubTs), fmtDur(live.durationS), if (live.downloaded) "On this phone" else "Streams")
+                                .filter { it.isNotBlank() }.joinToString(" · "), fontSize = 11.sp, color = c.muted)
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    RecallCard(hero = true, padding = PaddingValues(16.dp)) {
+                        // The link moves to its own line when large text would squeeze the heading.
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Headphones, null, Modifier.size(15.dp), tint = c.accent)
+                                Spacer(Modifier.width(8.dp)); Eyebrow("Settle in & listen", color = c.accent)
+                            }
+                            TextLink("Audio output", { player.openOutputSwitcher() }, arrow = false)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        val showArt = vm.shows.firstOrNull { it.id == live.showId }?.artUrl
+                        if (isCurrent) {
+                            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                SkipButton("−15", "Back 15 seconds", player.durationMs > 0) { player.seekBy(-15_000) }
+                                PlayCircle(player.isPlaying, { player.toggle() }, 48)
+                                SkipButton("+30", "Forward 30 seconds", player.durationMs > 0) { player.seekBy(30_000) }
+                                Text(if (player.durationMs > 0) "${fmtClock(player.positionMs)} / ${fmtClock(player.durationMs)}" else "Loading…",
+                                    fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 8.dp))
+                            }
+                            PlayerSlider(player)
+                        } else {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PrimaryButton(if (live.downloaded) "Play" else "Stream", { player.play(live, showTitle, showArtUrl = showArt) }, icon = Icons.Default.PlayArrow)
+                                if (!live.downloaded) QuietButton("Download", { vm.download(live) }, icon = Icons.Default.Download)
+                                else QuietButton("Remove", { vm.clearRemoveError(); confirmRemove = true }, icon = Icons.Default.Delete, enabled = !vm.removing)
+                            }
+                        }
+                        if (!isCurrent) resumePositionMs(live, player.currentId, 0L)?.let {
+                            Spacer(Modifier.height(8.dp))
+                            Text("Resume at ${fmtClock(it)}", fontSize = 12.sp, color = c.muted)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextLink(if (live.kept) "Stop protecting" else "Protect from cleanup", { vm.toggleKept(live) }, arrow = false)
+                            TextLink(if (live.played) "Mark unplayed" else "Mark played", { vm.markPlayed(live, !live.played) }, arrow = false)
+                        }
+                        if (live.kept) Text("Automatic cleanup skips this episode. You can still remove it yourself.", fontSize = 12.sp, color = c.muted)
+                        if (!confirmRemove) vm.removeError?.let { Spacer(Modifier.height(8.dp)); Notice(it, c.danger) }
+                    }
+                    Spacer(Modifier.height(30.dp))
+                    Eyebrow("The big picture")
+                    Spacer(Modifier.height(6.dp))
+                    Text("At a glance", style = MaterialTheme.typography.headlineMedium, color = c.text)
+                    Spacer(Modifier.height(14.dp))
+                    val summary = live.summary
+                    val liveStream = vm.streamingSummary?.takeIf { vm.summarizing == live.id }
+                    when {
+                        liveStream != null -> {
+                            ProgressNote(copy.summaryBusy)
+                            if (liveStream.isNotBlank()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(liveStream, fontFamily = Serif, fontSize = 17.sp, lineHeight = 30.sp, color = c.text)
+                            }
+                        }
+                        summary != null -> {
+                            Text(summary, fontFamily = Serif, fontSize = 17.sp, lineHeight = 30.sp, color = c.text)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Written by AI. It can be wrong.", fontSize = 12.sp, color = c.muted)
+                            // Which model wrote an older summary is not stored, so the report says so.
+                            if (AiReports.available) TextLink("Report this summary", { reporting = true }, color = c.muted, arrow = false)
+                            if (reporting) ReportDialog("summary", summary, "${vm.activeModel.displayName} (selected when reported)") { reporting = false }
+                        }
+                        vm.summarizing == live.id -> ProgressNote(copy.summaryBusy)
+                        !vm.modelReady -> {
+                            Notice("Set up an AI model to summarize this episode.")
+                            Spacer(Modifier.height(10.dp))
+                            QuietButton("Choose a model", onManageModels, icon = Icons.Default.AutoAwesome, color = c.accent)
+                        }
+                        else -> {
+                            QuietButton(copy.summarize, { vm.summarize(live) }, icon = Icons.Default.AutoAwesome, color = c.accent)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                when (live.textSource) {
+                                    TextSource.FEED_TRANSCRIPT -> "From the episode's feed transcript."
+                                    TextSource.LOCAL_STT -> "From the on-device transcript."
+                                    TextSource.SHOW_NOTES -> "From show notes (this feed has no transcript)."
+                                    TextSource.NONE -> "From the title and description."
+                                } + " " + copy.summaryDisclosure,
+                                fontSize = 11.sp, color = c.muted,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(30.dp))
+                    Hairline()
+                    Spacer(Modifier.height(24.dp))
+                    Eyebrow("From the feed")
+                    Spacer(Modifier.height(6.dp))
+                    Text("Show notes", style = MaterialTheme.typography.headlineSmall, color = c.text)
+                    Spacer(Modifier.height(12.dp))
+                    Text(live.description.ifBlank { "None provided." }.take(2500), style = MaterialTheme.typography.bodyMedium, color = c.muted)
+                }
+            }
+        }
+    }
+}
+
+/** Confirms a deletion, stays open while it runs and shows why it failed. */
+@Composable
+private fun ConfirmRemoval(
+    title: String, confirm: String, vm: AppViewModel, onClose: () -> Unit, onConfirm: () -> Unit,
+    body: @Composable () -> Unit,
+) {
+    val c = Recall.colors
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = c.surface,
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                body()
+                vm.removeError?.let { Text(it, color = c.danger) }
+            }
         },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !vm.removing) { Text(if (vm.removing) "Removing…" else confirm, color = if (vm.removing) c.muted else c.danger) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(if (vm.removing) "Close" else "Cancel", color = c.text) } },
     )
+}
+
+@Composable
+private fun ProgressNote(text: String) {
+    val c = Recall.colors
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(c.accentSoft).padding(12.dp, 11.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(14.dp), color = c.accent, strokeWidth = 1.5.dp)
+        Spacer(Modifier.width(10.dp)); Text(text, fontSize = 12.sp, color = c.accent)
+    }
+}
+
+/** Muted note with an ochre rule, like the web app's `.chat-notice`. */
+@Composable
+private fun Notice(text: String, color: Color = Recall.colors.muted) {
+    val c = Recall.colors
+    Row(Modifier.fillMaxWidth().background(c.hero)) {
+        Box(Modifier.width(2.dp).heightIn(min = 40.dp).background(c.ochre))
+        Text(text, fontSize = 12.sp, lineHeight = 18.sp, color = color, modifier = Modifier.padding(12.dp, 11.dp))
+    }
 }
 
 // ---- Shows ----------------------------------------------------------------------------------------
 
 @Composable
-fun ShowsScreen(vm: AppViewModel, onOpen: (Show) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Text("Subscriptions", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(16.dp, 12.dp))
-        if (vm.shows.isEmpty()) Empty("No subscriptions", "Use the Add tab to find a podcast by name or link.")
-        else LazyColumn {
-            items(vm.shows, key = { it.id }) { s ->
-                Row(Modifier.fillMaxWidth().clickable { onOpen(s) }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Art(s.artUrl, 56); Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(s.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Keeps latest ${s.keepLatest}" + if (s.autoDelete) " · auto-delete" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+fun ShowsScreen(vm: AppViewModel, onAdd: () -> Unit = {}, gridState: LazyGridState = rememberLazyGridState(), onOpen: (Show) -> Unit) {
+    val c = Recall.colors
+    val minTile = 132.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    LazyVerticalGrid(
+        GridCells.Adaptive(minTile), Modifier.fillMaxSize(), state = gridState,
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(15.dp), verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(top = 14.dp)) {
+                Eyebrow("Your listening collection")
+                Spacer(Modifier.height(10.dp))
+                AccentTitle("Familiar voices.", "Endless places to go.")
+                Spacer(Modifier.height(12.dp))
+                Text(when (vm.shows.size) {
+                    0 -> "Nothing on your shelves yet."
+                    1 -> "1 show on this phone. Choose how many episodes to download."
+                    else -> "${vm.shows.size} shows on this phone. Choose a number of episodes or the full archive for each."
+                }, style = MaterialTheme.typography.bodyMedium, color = c.muted)
+            }
+        }
+        if (vm.shows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            EmptyState(Icons.Outlined.Podcasts, "Your shelves start here", "Find a show by name, link or a vague description.",
+                Modifier.padding(horizontal = 0.dp)) {
+                PrimaryButton("Find a podcast", onAdd, trailingIcon = Icons.AutoMirrored.Filled.ArrowForward)
+            }
+        }
+        items(vm.shows, key = { it.id }) { s ->
+            Column(Modifier.clip(RoundedCornerShape(6.dp)).clickable { onOpen(s) }) {
+                ShowArtBox(s.artUrl, s.title, Modifier.fillMaxWidth().aspectRatio(1.05f))
+                Spacer(Modifier.height(10.dp))
+                Text(s.title, style = MaterialTheme.typography.titleSmall, fontSize = 13.sp, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(episodeSelectionLabel(s.keepLatest), fontSize = 11.sp, color = c.muted, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(14.dp), tint = c.muted)
                 }
-                HorizontalDivider()
             }
         }
     }
@@ -197,136 +557,436 @@ fun ShowsScreen(vm: AppViewModel, onOpen: (Show) -> Unit) {
 
 @Composable
 fun ShowDetail(show: Show, vm: AppViewModel, player: PlayerState, onBack: () -> Unit, onOpen: (Episode) -> Unit) {
-    val eps = vm.store.episodes(show.id)
-    var keep by remember(show.id, show.keepLatest) { mutableIntStateOf(show.keepLatest) }
-    var confirm by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
-            Text(show.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        }
-        Card(Modifier.fillMaxWidth().padding(16.dp, 4.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Keep the latest $keep episode${if (keep == 1) "" else "s"} on this phone", style = MaterialTheme.typography.titleSmall)
-                Slider(value = keep.toFloat(), onValueChange = { keep = it.toInt() }, valueRange = 1f..10f, steps = 8,
-                    onValueChangeFinished = { vm.setPolicy(show, keep, show.autoDelete) })
+    val c = Recall.colors
+    val eps = vm.openShowEpisodes
+    var choosingEpisodes by rememberSaveable(show.id) { mutableStateOf(false) }
+    var confirm by rememberSaveable(show.id) { mutableStateOf(false) }
+    val loaded = eps.any { it.id == player.currentId }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                BackLink("All shows", onBack)
+                Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    ShowArt(show.artUrl, show.title, 100.dp)
+                    Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Delete automatically", style = MaterialTheme.typography.titleSmall)
-                        Text("Played episodes after a day, and ones older than the latest $keep. Pinned episodes are never deleted.", style = MaterialTheme.typography.bodySmall)
+                        if (show.author.isNotBlank()) Text(show.author, color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(4.dp))
+                        Text(show.title, fontFamily = Serif, fontSize = 26.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, color = c.text)
+                        Spacer(Modifier.height(6.dp))
+                        Text("${eps.size} episode${if (eps.size == 1) "" else "s"} known", fontSize = 11.sp, color = c.muted)
                     }
-                    Switch(checked = show.autoDelete, onCheckedChange = { vm.setPolicy(show, keep, it) })
                 }
-                TextButton(onClick = { confirm = true }) { Text("Unsubscribe and delete downloads") }
+                Spacer(Modifier.height(20.dp))
+                RecallCard(hero = true) {
+                    Eyebrow("On this phone", color = c.accent)
+                    Spacer(Modifier.height(8.dp))
+                    Text(episodeSelectionLabel(show.keepLatest),
+                        fontFamily = Serif, fontSize = 20.sp, color = c.text)
+                    TextButton(onClick = { choosingEpisodes = true }, enabled = vm.busy == null) {
+                        Text("Choose episodes", color = c.accent)
+                    }
+                    Hairline()
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(show.autoDelete, enabled = vm.busy == null, role = Role.Switch) { vm.setCleanupIncluded(show, it) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Include in cleanup", style = MaterialTheme.typography.titleSmall, color = c.text)
+                            Spacer(Modifier.height(2.dp))
+                            Text("Uses the cleanup rules in Storage. Protected episodes are skipped. " +
+                                if (vm.memorySettings.enabled) "Automatic cleanup is on." else "Automatic cleanup is paused.",
+                                fontSize = 12.sp, lineHeight = 17.sp, color = c.muted)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = show.autoDelete, onCheckedChange = null, enabled = vm.busy == null)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    TextLink("Unsubscribe and delete downloads", { vm.clearRemoveError(); confirm = true }, color = c.danger, arrow = false)
+                    if (!confirm) vm.removeError?.let { Spacer(Modifier.height(8.dp)); Notice(it, c.danger) }
+                }
             }
         }
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(eps, key = { it.id }) { ep -> EpisodeRow(ep, show.title, player, vm, onOpen); HorizontalDivider() }
-        }
+        item { SectionHeading("Every episode", "Episodes") { } }
+        items(eps, key = { it.id }) { ep -> EpisodeRow(ep, show.title, player, vm, onOpen) }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Unsubscribe from ${show.title}?") },
-        text = { Text("Its downloaded episodes are deleted from this phone.") },
-        confirmButton = { TextButton(onClick = { confirm = false; vm.unsubscribe(show); onBack() }) { Text("Unsubscribe") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+    if (choosingEpisodes) EpisodeSelectionDialog(
+        showTitle = show.title, initialCount = show.keepLatest, enabled = vm.busy == null,
+        onDismiss = { choosingEpisodes = false },
+        onConfirm = { count -> choosingEpisodes = false; vm.setEpisodeSelection(show, count) },
     )
+    if (confirm && loaded) AlertDialog(
+        onDismissRequest = { confirm = false },
+        containerColor = c.surface,
+        title = { Text("Stop playback first", style = MaterialTheme.typography.headlineSmall) },
+        text = { Text("An episode of ${show.title} is loaded in the player. Stop it to continue unsubscribing.", color = c.muted) },
+        confirmButton = { TextButton(onClick = { player.stop() }) { Text("Stop playback", color = c.accent) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", color = c.text) } },
+    )
+    else if (confirm) ConfirmRemoval(
+        title = "Unsubscribe from ${show.title}?", confirm = "Unsubscribe", vm = vm, onClose = { confirm = false },
+        onConfirm = { vm.unsubscribe(show) { confirm = false; onBack() } },
+    ) {
+        Text("This deletes the show from this phone with all its episodes, downloads, summaries and searchable text. " +
+            "Episodes you protected are deleted too. You can't undo this.", color = c.muted)
+    }
 }
 
 // ---- Add -------------------------------------------------------------------------------------------
 
 @Composable
-fun AddScreen(vm: AppViewModel) {
-    var query by rememberSaveable { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Add a podcast", style = MaterialTheme.typography.headlineMedium)
-        Text("Type a name, paste a link (Apple Podcasts, a website, an RSS feed), or describe it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Name, link or description") },
-            trailingIcon = { IconButton(onClick = { vm.search(query) }) { Icon(Icons.Default.Search, "Search") } },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.search(query) }),
+fun AddScreen(vm: AppViewModel, onOpenShow: (Show) -> Unit = {}) {
+    val c = Recall.colors
+    val focus = LocalFocusManager.current
+    val listState = rememberLazyListState()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val submit = { focus.clearFocus(); keyboard?.hide(); vm.search(vm.searchDraft) }
+    // Kept outside the list: the keyboard can push a row off screen, which would take its dialog with it.
+    var choosingFor by rememberSaveable { mutableStateOf<String?>(null) }
+    CloseKeyboardAfterDialog(choosingFor != null)
+    var waiting by remember { mutableStateOf(vm.searching) }
+    LaunchedEffect(vm.searching) {
+        if (vm.searching) waiting = true
+        else if (waiting) { waiting = false; listState.animateScrollToItem(1) }
+    }
+    LazyColumn(Modifier.fillMaxSize().imePadding(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Text("Find a podcast", style = MaterialTheme.typography.headlineMedium, color = c.text,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp).semantics { heading() })
+            RecallCard(Modifier.padding(horizontal = 16.dp), hero = true, padding = PaddingValues(14.dp)) {
+                OutlinedTextField(
+                    value = vm.searchDraft, onValueChange = { vm.searchDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Name or feed link") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(6.dp), colors = recallFieldColors(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() }),
+                )
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton(if (vm.searching) "Searching…" else "Search", submit, Modifier.fillMaxWidth(),
+                    enabled = vm.searchDraft.isNotBlank() && !vm.searching, trailingIcon = Icons.AutoMirrored.Filled.ArrowForward)
+                Spacer(Modifier.height(10.dp))
+                Text("A feed link opens directly. A name or description is searched in Apple's podcast directory. If nothing matches and an AI model is set up, it may rewrite your words, and the new terms are searched too.",
+                    fontSize = 11.sp, lineHeight = 16.sp, color = c.muted)
+            }
+        }
+        item(key = "outcome") {
+            val error = vm.searchError
+            when {
+                vm.searching -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp, 16.dp), color = c.accent, trackColor = c.accentSoft)
+                error != null -> Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+                    Notice(error, c.danger)
+                    Spacer(Modifier.height(10.dp))
+                    QuietButton("Try again", { vm.search(vm.searchedQuery) }, icon = Icons.Default.Refresh)
+                }
+                vm.candidates.isNotEmpty() -> SectionHeading("Results for “${vm.searchedQuery}”",
+                    if (vm.candidates.size == 1) "1 show found" else "${vm.candidates.size} shows found")
+                vm.searchedOnce -> EmptyState(Icons.Outlined.SearchOff, "No open feed found",
+                    "Nothing matched “${vm.searchedQuery}”. Some shows are exclusive to one app. Try another name, or paste the show's website or feed link.")
+            }
+        }
+        items(vm.candidates, key = { it.feedUrl }) { cand -> CandidateRow(cand, vm, onOpenShow) { choosingFor = cand.feedUrl } }
+    }
+    vm.candidates.firstOrNull { it.feedUrl == choosingFor }?.let { cand ->
+        EpisodeSelectionDialog(
+            showTitle = cand.title, confirmLabel = "Follow and download", enabled = vm.busy == null,
+            onDismiss = { choosingFor = null },
+            onConfirm = { count -> choosingFor = null; vm.subscribe(cand, count) },
         )
-        Spacer(Modifier.height(8.dp))
-        if (vm.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (vm.searchedOnce && !vm.searching && vm.candidates.isEmpty()) {
-            Text("No open podcast feed found. Some shows are exclusive to one app and have no public feed.", color = MaterialTheme.colorScheme.error)
-        }
-        LazyColumn {
-            items(vm.candidates, key = { it.feedUrl }) { c -> CandidateRow(c, vm); HorizontalDivider() }
-        }
     }
 }
 
 @Composable
-private fun CandidateRow(c: Candidate, vm: AppViewModel) {
-    val subscribed = vm.shows.any { it.feedUrl == c.feedUrl }
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Art(c.artUrl, 56); Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(c.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun CandidateRow(cand: Candidate, vm: AppViewModel, onOpenShow: (Show) -> Unit, onFollow: () -> Unit) {
+    val c = Recall.colors
+    val followed = vm.shows.firstOrNull { it.feedUrl == cand.feedUrl }
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            ShowArt(cand.artUrl, cand.title, 60.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(cand.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (cand.author.isNotBlank()) Text(cand.author, fontSize = 11.sp, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (followed != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Tag("Following", strong = true, icon = Icons.Default.Check)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            if (followed != null) TextLink("Open show", { onOpenShow(followed) }, arrow = false)
+            else PrimaryButton("Follow", onFollow, enabled = vm.busy == null)
         }
-        if (subscribed) Icon(Icons.Default.CheckCircle, "Subscribed", tint = MaterialTheme.colorScheme.primary)
-        else FilledTonalButton(onClick = { vm.subscribe(c) }, enabled = vm.busy == null) { Text("Subscribe") }
+        Hairline()
     }
 }
 
 // ---- Ask -------------------------------------------------------------------------------------------
 
+private val STARTERS = listOf(
+    "What were the big ideas this week?",
+    "Which episode talked about AI?",
+    "What should I listen to next?",
+)
+
 @Composable
-fun AskScreen(vm: AppViewModel, player: PlayerState) {
+fun AskScreen(vm: AppViewModel, player: PlayerState, onManageModels: () -> Unit = {}) {
+    val c = Recall.colors
     var q by rememberSaveable { mutableStateOf("") }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+    val copy = aiCopy(vm.activeModel.runtime, vm.aiSettings.localBaseUrl)
+    val listState = rememberLazyListState()
+    val focus = LocalFocusManager.current
+    val canAsk = vm.modelReady && !vm.aiBusy && q.isNotBlank()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val submit = { if (canAsk) { focus.clearFocus(); keyboard?.hide(); vm.ask(q) } }
+    // Bring the answer into view once per request, then leave the scroll position to the listener.
+    var shownRequest by rememberSaveable { mutableStateOf(vm.askRequest) }
+    LaunchedEffect(vm.askRequest) {
+        if (vm.askRequest != shownRequest) { shownRequest = vm.askRequest; listState.animateScrollToItem(1) }
+    }
+    // Kept outside the list for the same reason as in AddScreen.
+    var reporting by rememberSaveable(vm.askRequest) { mutableStateOf(false) }
+    CloseKeyboardAfterDialog(reporting)
+    LazyColumn(Modifier.fillMaxSize().imePadding(), state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
-            Text("Ask", style = MaterialTheme.typography.headlineMedium)
-            Text("Answers come from the episodes on this phone, written by an AI model that runs on this phone.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            ModelCard(vm)
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(value = q, onValueChange = { q = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask about your episodes") }, enabled = vm.modelReady, minLines = 2)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { vm.ask(q) }, enabled = vm.modelReady && !vm.aiBusy && q.isNotBlank()) { Text("Ask") }
-            if (vm.aiBusy) { Spacer(Modifier.height(12.dp)); Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Thinking on your phone…") } }
+            Text("Ask your episodes", style = MaterialTheme.typography.headlineMedium, color = c.text,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).semantics { heading() })
+            Text("Searches available transcripts and show notes.", fontSize = 13.sp, color = c.muted,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ModelCard(vm, onManageModels)
+                RecallCard(padding = PaddingValues(16.dp)) {
+                    OutlinedTextField(
+                        value = q, onValueChange = { q = it }, modifier = Modifier.fillMaxWidth(), enabled = vm.modelReady, minLines = 2,
+                        label = { Text("Your question") },
+                        placeholder = { Text("A topic, a question, a half-remembered story…", fontFamily = Serif, color = c.muted) },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = Serif, color = c.text),
+                        shape = RoundedCornerShape(6.dp), colors = recallFieldColors(),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() }),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(copy.place, fontSize = 11.sp, color = c.accent, modifier = Modifier.weight(1f))
+                        PrimaryButton("Ask", submit, enabled = canAsk, trailingIcon = Icons.AutoMirrored.Filled.ArrowForward)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(copy.askDisclosure, fontSize = 11.sp, lineHeight = 16.sp, color = c.muted)
+                }
+            }
         }
-        vm.answer?.let { a -> item { AnswerCard(a, vm, player) } }
+        if (vm.askedQuestion != null) item(key = "answer") { AnswerCard(vm, player) { reporting = true } }
+        else if (vm.modelReady) item(key = "suggestions") {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
+                Eyebrow("Try asking")
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    STARTERS.forEach { s ->
+                        Text(s, fontSize = 12.sp, color = c.muted, modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+                            .border(1.dp, c.border, RoundedCornerShape(24.dp)).clickable(role = Role.Button) { q = s }
+                            .padding(horizontal = 14.dp).wrapContentHeight())
+                    }
+                }
+            }
+        }
+    }
+    if (reporting) ReportDialog("answer", vm.answer?.text.orEmpty(), vm.answerModel) { reporting = false }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModelCard(vm: AppViewModel, onManageModels: () -> Unit) {
+    val c = Recall.colors
+    val spec = vm.activeModel
+    val copy = aiCopy(vm.activeModel.runtime, vm.aiSettings.localBaseUrl)
+    val status = vm.backendStatus
+    if (status is BackendStatus.Ready) {
+        RecallCard(hero = true, padding = PaddingValues(14.dp, 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(c.accent))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("${spec.displayName} ${copy.readyWord}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accent)
+                    val detail = vm.lastAiStats?.let { "${it.backendLabel} · ${"%.0f".format(it.charsPerSecond)} chars/s" }
+                        ?: copy.place
+                    Text(detail, fontSize = 11.sp, color = c.muted)
+                }
+                TextLink("Models", onManageModels, arrow = false)
+            }
+        }
+        return
+    }
+    val ui = vm.modelUi(spec)
+    RecallCard(hero = true) {
+        Eyebrow("AI setup", color = c.accent, dot = true)
+        Spacer(Modifier.height(10.dp))
+        Text(spec.displayName, style = MaterialTheme.typography.headlineSmall, color = c.text)
+        val note = ui.note ?: if (ui.primary == ModelAction.DOWNLOAD) "Needed once. You can also choose another model or provider." else null
+        if (note != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(note, style = MaterialTheme.typography.bodyMedium, color = c.muted)
+        }
+        Spacer(Modifier.height(14.dp))
+        ModelActions(spec, ui, vm, onConfigure = onManageModels) {
+            QuietButton(if (ui.primary == null && !ui.progress) "Choose a model" else "Other models", onManageModels)
+        }
     }
 }
 
 @Composable
-private fun ModelCard(vm: AppViewModel) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            if (vm.modelReady) Text("On-device model ready (Gemma 4 E2B)", style = MaterialTheme.typography.titleSmall)
-            else {
-                Text("On-device model needed", style = MaterialTheme.typography.titleSmall)
-                Text("A one-time 2.6 GB download. After that, summaries and answers never leave your phone. Use Wi-Fi.", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-                val p = vm.modelProgress
-                if (p == null) Button(onClick = { vm.downloadModel() }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("Download model") }
-                else { LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()); Text("${(p * 100).toInt()}%") }
+private fun AnswerCard(vm: AppViewModel, player: PlayerState, onReport: () -> Unit) {
+    val c = Recall.colors
+    val copy = aiCopy(vm.activeModel.runtime, vm.aiSettings.localBaseUrl)
+    val text = vm.answer?.text.orEmpty()
+    val sources = vm.answer?.sources.orEmpty()
+    val retry = { vm.askedQuestion?.let(vm::ask); Unit }
+    RecallCard(Modifier.padding(horizontal = 16.dp).padding(top = 20.dp), padding = PaddingValues(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow("You asked", Modifier.weight(1f))
+            if (sources.isNotEmpty()) Tag(if (sources.size == 1) "1 source" else "${sources.size} sources")
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(vm.askedQuestion.orEmpty(), style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(16.dp))
+        if (text.isNotBlank()) Text(text, fontSize = 15.sp, lineHeight = 27.sp, color = c.text)
+        val error = vm.askError
+        when {
+            vm.aiBusy -> { if (text.isNotBlank()) Spacer(Modifier.height(12.dp)); ProgressNote(copy.askBusy) }
+            error != null -> {
+                if (text.isNotBlank()) Spacer(Modifier.height(12.dp))
+                Notice(error, c.danger)
+                Spacer(Modifier.height(10.dp))
+                QuietButton("Try again", retry, icon = Icons.Default.Refresh, enabled = vm.modelReady)
+            }
+            text.isBlank() -> {
+                Notice("The model returned no answer. Try again or choose another model.")
+                Spacer(Modifier.height(10.dp))
+                QuietButton("Try again", retry, icon = Icons.Default.Refresh, enabled = vm.modelReady)
+            }
+            // Answers without sources are the app's own "nothing found" message, not AI output.
+            AiReports.available && sources.isNotEmpty() -> TextLink("Report this answer", onReport, color = c.muted, arrow = false)
+        }
+        if (sources.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp)); Hairline(); Spacer(Modifier.height(18.dp))
+            Text("Sources", fontFamily = Serif, fontSize = 22.sp, color = c.text)
+            Text("Check them. AI answers can be wrong.", fontSize = 12.sp, color = c.muted)
+            Spacer(Modifier.height(12.dp))
+            sources.forEach { SourceCard(it, vm, player) }
+        }
+    }
+}
+
+@Composable
+private fun SourceCard(s: Source, vm: AppViewModel, player: PlayerState) {
+    val c = Recall.colors
+    val origin = when (s.episode.textSource) {
+        TextSource.FEED_TRANSCRIPT -> "Transcript"
+        TextSource.LOCAL_STT -> "On-device transcript"
+        TextSource.SHOW_NOTES -> "Show notes"
+        TextSource.NONE -> "Description"
+    }
+    Surface(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(6.dp), color = c.bg, border = BorderStroke(1.dp, c.border)) {
+        Column(Modifier.padding(16.dp, 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${s.number}", fontFamily = Serif, fontSize = 18.sp, color = c.ochre)
+                Spacer(Modifier.width(10.dp))
+                Text(vm.showTitle(s.episode.showId), fontSize = 11.sp, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Tag(origin)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(s.episode.title, fontFamily = Serif, fontSize = 16.sp, lineHeight = 22.sp, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                Box(Modifier.width(2.dp).fillMaxHeight().background(c.border))
+                Text(excerpt(s.text), fontSize = 12.sp, lineHeight = 19.sp, color = c.muted, modifier = Modifier.padding(start = 11.dp))
+            }
+            val startMs = (s.startS * 1000).toLong().takeIf { it > 0L }
+            Row(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button) {
+                    val showArt = vm.shows.firstOrNull { it.id == s.episode.showId }?.artUrl
+                    player.play(s.episode, vm.showTitle(s.episode.showId), showArtUrl = showArt, startPositionMs = startMs)
+                }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.PlayArrow, null, Modifier.size(15.dp), tint = c.accent)
+                Spacer(Modifier.width(6.dp))
+                Text(if (startMs != null) "Play from ${fmtClock(startMs)}" else "Play episode", fontSize = 13.sp, color = c.accent)
             }
         }
     }
 }
 
+/** A short quotation. The ellipsis appears only when something was cut. */
+internal fun excerpt(text: String, max: Int = 280): String = text.trim().let { if (it.length <= max) it else it.take(max).trimEnd() + "…" }
+
+// ---- shared ----------------------------------------------------------------------------------------
+
 @Composable
-private fun AnswerCard(a: Answer, vm: AppViewModel, player: PlayerState) {
-    Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Text(a.text)
-            if (a.sources.isNotEmpty()) {
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Sources — check them, a small model can be wrong", style = MaterialTheme.typography.labelMedium)
-                a.sources.forEach { s ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                        Text("[${s.number}]", style = MaterialTheme.typography.labelLarge); Spacer(Modifier.width(8.dp))
+fun MiniPlayer(player: PlayerState, artUrl: String? = null, onOpen: () -> Unit = {}) {
+    if (player.title.isBlank()) return
+    val c = Recall.colors
+    Surface(
+        Modifier.fillMaxWidth().padding(10.dp, 6.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = c.hero,
+        border = BorderStroke(1.dp, c.border),
+        shadowElevation = 2.dp
+    ) {
+        BoxWithConstraints {
+            val compact = maxWidth < 380.dp || LocalDensity.current.fontScale > 1.2f
+            Column {
+                Row(
+                    Modifier.padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(6.dp))
+                            .clickable(onClickLabel = "Open player", role = Role.Button, onClick = onOpen),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ShowArt(artUrl, player.subtitle.ifBlank { player.title }, 42.dp)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(s.episode.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(s.text.take(160) + "…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                player.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontSize = 13.sp,
+                                color = c.text
+                            )
+                            Row {
+                                // The clock keeps its own space, so a long show name can never push it out.
+                                Text(player.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp, color = c.muted,
+                                    modifier = Modifier.weight(1f, fill = false))
+                                if (player.durationMs > 0) Text(
+                                    (if (player.subtitle.isBlank()) "" else " · ") + fmtClock(player.positionMs) +
+                                        if (compact) "" else " / ${fmtClock(player.durationMs)}",
+                                    maxLines = 1, softWrap = false, fontSize = 11.sp, color = c.muted,
+                                )
+                            }
                         }
-                        IconButton(onClick = { player.play(s.episode, vm.showTitle(s.episode.showId)); if (s.startS > 0) player.seekTo((s.startS * 1000).toLong()) }) { Icon(Icons.Default.PlayArrow, "Play from here") }
+                    }
+                    if (!compact) {
+                        IconButton(onClick = { player.openOutputSwitcher() }) {
+                            Icon(
+                                Icons.Default.SpeakerGroup,
+                                "Switch audio output",
+                                tint = c.muted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        SkipButton("−15", "Back 15 seconds", player.durationMs > 0) { player.seekBy(-15_000) }
+                    }
+                    PlayCircle(player.isPlaying, { player.toggle() }, 40)
+                    if (!compact) {
+                        SkipButton("+30", "Forward 30 seconds", player.durationMs > 0) { player.seekBy(30_000) }
+                    }
+                }
+                if (player.durationMs > 0) {
+                    val frac = (player.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f)
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(c.border)) {
+                        Box(Modifier.fillMaxWidth(frac).height(2.dp).background(c.accent))
                     }
                 }
             }
@@ -334,36 +994,34 @@ private fun AnswerCard(a: Answer, vm: AppViewModel, player: PlayerState) {
     }
 }
 
-// ---- shared ----------------------------------------------------------------------------------------
-
-@Composable
-fun Empty(title: String, body: String) {
-    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.titleLarge); Spacer(Modifier.height(8.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+/** Where an unfinished episode will pick up, or null when there is nothing useful to say. */
+internal fun resumePositionMs(ep: Episode, currentId: Long?, livePositionMs: Long): Long? {
+    val position = if (currentId == ep.id) livePositionMs else ep.positionMs
+    if (ep.played || position < 1000) return null
+    if (ep.durationS > 0 && position >= ep.durationS * 1000L - 5000) return null
+    return position
 }
 
+/** Previews the position while dragging and seeks once on release, so polling never fights the thumb. */
 @Composable
-fun MiniPlayer(player: PlayerState) {
-    if (player.title.isBlank()) return
-    Card(Modifier.fillMaxWidth().padding(8.dp, 4.dp), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(12.dp, 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(player.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                    Text(player.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                }
-                IconButton(onClick = { player.seekBy(-15_000) }) { Icon(Icons.Default.Replay10, "Back 15 seconds") }
-                IconButton(onClick = { player.toggle() }) { Icon(if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (player.isPlaying) "Pause" else "Play") }
-                IconButton(onClick = { player.seekBy(30_000) }) { Icon(Icons.Default.Forward30, "Forward 30 seconds") }
+private fun PlayerSlider(player: PlayerState) {
+    var drag by remember(player.currentId) { mutableStateOf<Float?>(null) }
+    if (player.durationMs <= 0) return
+    Slider(
+        value = (drag ?: player.positionMs.toFloat()).coerceIn(0f, player.durationMs.toFloat()),
+        onValueChange = { drag = it },
+        onValueChangeFinished = {
+            drag?.let {
+                player.seekTo(it.toLong())
+                player.positionMs = it.toLong()
             }
-            if (player.durationMs > 0) {
-                Slider(value = player.positionMs.toFloat().coerceAtMost(player.durationMs.toFloat()), onValueChange = { player.seekTo(it.toLong()) }, valueRange = 0f..player.durationMs.toFloat())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(fmtClock(player.positionMs), style = MaterialTheme.typography.labelSmall); Text(fmtClock(player.durationMs), style = MaterialTheme.typography.labelSmall)
-                }
-            }
+            drag = null
+        },
+        valueRange = 0f..player.durationMs.toFloat(),
+        colors = recallSliderColors(),
+        modifier = Modifier.semantics {
+            contentDescription = "Playback position"
+            stateDescription = fmtClock((drag ?: player.positionMs.toFloat()).toLong())
         }
-    }
+    )
 }

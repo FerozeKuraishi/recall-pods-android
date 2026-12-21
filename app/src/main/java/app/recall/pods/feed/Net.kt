@@ -6,10 +6,16 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.net.URLEncoder
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-/** All network access to public podcast feeds and the iTunes directory. No cloud AI is involved. */
+/** The server refused the file, or it is the wrong file. Trying again would not help. */
+class DownloadRejected(message: String) : IOException(message)
+
+/** All network access to public podcast feeds, directory search, and opt-in model downloads. */
 object Net {
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).followRedirects(true).build()
@@ -19,35 +25,97 @@ object Net {
     fun getString(url: String): String {
         val req = Request.Builder().url(url).header("User-Agent", UA).build()
         client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code} for $url")
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code} for $url")
             return r.body.string()
         }
     }
 
     fun fetchFeed(url: String): ParsedFeed = FeedParser.parse(getString(url))
 
-    /** Streams [url] into [dest] via a .part file so an interrupted download never looks complete. */
-    fun download(url: String, dest: File, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
+    /**
+     * Streams [url] into [dest] via a `.part` file. Supports HTTP Range resume when [resume] is
+     * true, optional Bearer auth (e.g. Hugging Face token), and optional SHA-256 verification.
+     */
+    fun download(
+        url: String,
+        dest: File,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+        bearerToken: String? = null,
+        resume: Boolean = false,
+        expectedSha256: String? = null,
+    ) {
         dest.parentFile?.mkdirs()
         val part = File(dest.path + ".part")
-        val req = Request.Builder().url(url).header("User-Agent", UA).build()
-        client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code} for $url")
-            val total = r.body.contentLength()
+        val existingBytes = if (resume && part.isFile) part.length() else 0L
+
+        val reqBuilder = Request.Builder().url(url).header("User-Agent", UA)
+        if (!bearerToken.isNullOrBlank()) reqBuilder.header("Authorization", "Bearer ${bearerToken.trim()}")
+        if (existingBytes > 0L) reqBuilder.header("Range", "bytes=$existingBytes-")
+
+        client.newCall(reqBuilder.build()).execute().use { r ->
+            // 416 means our partial file is already past EOF; start clean.
+            if (r.code == 416 && existingBytes > 0L) {
+                part.delete()
+                return download(url, dest, onProgress, bearerToken, resume = false, expectedSha256 = expectedSha256)
+            }
+            if (r.code in 400..499 && r.code != 408 && r.code != 429) throw DownloadRejected("HTTP ${r.code} for $url")
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code} for $url")
+
+            val appending = existingBytes > 0L && r.code == 206
+            val contentLen = r.body.contentLength()
+            val total = when {
+                appending -> parseTotalFromContentRange(r.header("Content-Range"))
+                    ?: if (contentLen > 0) existingBytes + contentLen else -1L
+                else -> contentLen
+            }
+            var done = if (appending) existingBytes else 0L
+            onProgress(done, total)
+
             r.body.byteStream().use { input ->
-                part.outputStream().use { out ->
+                FileOutputStream(part, appending).use { out ->
                     val buf = ByteArray(64 * 1024)
-                    var done = 0L
                     while (true) {
                         val n = input.read(buf)
                         if (n < 0) break
-                        out.write(buf, 0, n); done += n
+                        out.write(buf, 0, n)
+                        done += n
                         onProgress(done, total)
                     }
                 }
             }
         }
-        if (!part.renameTo(dest)) { part.copyTo(dest, overwrite = true); part.delete() }
+
+        if (!expectedSha256.isNullOrBlank()) {
+            val actual = sha256Hex(part)
+            if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
+                part.delete()
+                throw DownloadRejected("Checksum mismatch for ${dest.name} (expected ${expectedSha256.take(12)}…, got ${actual.take(12)}…)")
+            }
+        }
+        if (!part.renameTo(dest)) {
+            part.copyTo(dest, overwrite = true)
+            part.delete()
+        }
+    }
+
+    internal fun parseTotalFromContentRange(header: String?): Long? {
+        if (header.isNullOrBlank()) return null
+        val slash = header.lastIndexOf('/')
+        if (slash < 0 || slash + 1 >= header.length) return null
+        return header.substring(slash + 1).trim().toLongOrNull()
+    }
+
+    internal fun sha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** iTunes Search API: free, no key. */
@@ -69,6 +137,6 @@ object Net {
                 title = o.optString("collectionName"), author = o.optString("artistName"), feedUrl = feed,
                 artUrl = o.optString("artworkUrl600").ifBlank { null },
             )
-        }
+        }.distinctBy { it.feedUrl } // the directory can list one feed under several entries (e.g. BBC shows)
     }
 }
