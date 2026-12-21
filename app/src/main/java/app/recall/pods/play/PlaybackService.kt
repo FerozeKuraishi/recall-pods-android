@@ -92,7 +92,7 @@ class PlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) {
                     val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
-                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    val pos = positionToSave(player)
                     scope.launch(Dispatchers.IO) { store.setPosition(id, pos) }
                 }
             }
@@ -101,15 +101,15 @@ class PlaybackService : MediaSessionService() {
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason != Player.DISCONTINUITY_REASON_SEEK || player.isPlaying) return
                 val id = newPosition.mediaItem?.mediaId?.toLongOrNull() ?: return
-                scope.launch(Dispatchers.IO) { store.setPosition(id, newPosition.positionMs.coerceAtLeast(0L)) }
+                val pos = positionToSave(newPosition.positionMs, player.duration)
+                scope.launch(Dispatchers.IO) { store.setPosition(id, pos) }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
                     val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
-                    val pos = player.currentPosition.coerceAtLeast(0L)
                     scope.launch(Dispatchers.IO) {
-                        store.setPosition(id, pos)
+                        store.setPosition(id, 0L)
                         store.markPlayed(id, true)
                         store.episode(id)?.let { Sync.applyPolicy(this@PlaybackService, it.showId) }
                     }
@@ -122,12 +122,15 @@ class PlaybackService : MediaSessionService() {
                 delay(5_000)
                 if (player.isPlaying) {
                     val id = player.currentMediaItem?.mediaId?.toLongOrNull()
-                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    val pos = positionToSave(player)
                     if (id != null) launch(Dispatchers.IO) { store.setPosition(id, pos) }
                 }
             }
         }
     }
+
+    private fun positionToSave(p: Player): Long =
+        positionToSave(p.currentPosition, p.duration, ended = p.playbackState == Player.STATE_ENDED)
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
@@ -141,8 +144,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         val p = session?.player
         val id = p?.currentMediaItem?.mediaId?.toLongOrNull()
-        val pos = p?.currentPosition?.coerceAtLeast(0L) ?: 0L
-        if (id != null) Store.get(this).setPosition(id, pos)
+        if (id != null) Store.get(this).setPosition(id, positionToSave(p))
         scope.cancel()
         session?.run { player.release(); release() }
         session = null
