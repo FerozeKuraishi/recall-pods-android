@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Many podcast feeds (BBC among them) still publish artwork and audio on plain http:// URLs.
+  Android blocks cleartext by default, which left covers blank and episodes unplayable, so
+  cleartext is allowed for feed media. Feeds, the directory and model downloads use https.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

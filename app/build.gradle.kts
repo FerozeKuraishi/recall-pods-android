@@ -13,8 +13,39 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["appLabel"] = "Recall Pods"
+        // HTTPS address that receives "Report this answer" submissions as JSON. Reporting is hidden while empty.
+        val reportUrl = providers.gradleProperty("RECALL_REPORT_URL").getOrElse("")
+        buildConfigField("String", "AI_REPORT_URL", "\"$reportUrl\"")
     }
-    buildFeatures { compose = true }
+    // The published privacy policy is also bundled, so the in-app copy always matches it.
+    sourceSets["main"].assets.directories.add(rootProject.file("docs/legal").path)
+    // The upload key lives outside the repo. Set RECALL_STORE_FILE and RECALL_STORE_PASSWORD in
+    // ~/.gradle/gradle.properties. Without them release builds still work but stay unsigned.
+    signingConfigs {
+        providers.gradleProperty("RECALL_STORE_FILE").orNull?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = providers.gradleProperty("RECALL_STORE_PASSWORD").get()
+                keyAlias = "upload"
+                keyPassword = storePassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["appLabel"] = "Recall Pods (Debug)"
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -35,11 +66,14 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("androidx.mediarouter:mediarouter:1.7.0")
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.17.1")
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

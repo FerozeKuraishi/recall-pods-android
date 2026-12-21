@@ -15,7 +15,7 @@ object FeedParser {
     fun parse(xml: String): ParsedFeed {
         val handler = Handler()
         val parser = SAXParserFactory.newInstance().newSAXParser()
-        parser.parse(InputSource(StringReader(xml.trimStart('﻿', ' ', '\n', '\r', '\t'))), handler)
+        parser.parse(InputSource(StringReader(xml.trimStart('\uFEFF', ' ', '\n', '\r', '\t'))), handler)
         if (handler.channelTitle.isBlank() && handler.items.isEmpty()) {
             throw IllegalArgumentException("Not a podcast feed")
         }

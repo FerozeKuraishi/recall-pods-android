@@ -1,11 +1,22 @@
 package app.recall.pods.play
 
+import android.app.PendingIntent
 import android.content.Intent
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import app.recall.pods.MainActivity
+import app.recall.pods.R
 import app.recall.pods.data.Store
+import app.recall.pods.data.Sync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,22 +25,94 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Background audio with lock-screen / notification controls; remembers where you stopped. */
+/**
+ * Background audio with lock-screen / pull-down Quick Settings media controls, Bluetooth <-> speaker
+ * Output Switcher chip, and automatic AudioFocus pause/resume when other apps play audio.
+ */
+@OptIn(UnstableApi::class) // Media3 marks the notification, button and session helpers used here as unstable.
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this).setHandleAudioBecomingNoisy(true).setSeekBackIncrementMs(15_000)
-            .setSeekForwardIncrementMs(30_000).build()
-        session = MediaSession.Builder(this, player).build()
+
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this)
+                .build()
+                .apply { setSmallIcon(R.drawable.ic_notification) },
+        )
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+            .build()
+
+        val player = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setSeekBackIncrementMs(15_000)
+            .setSeekForwardIncrementMs(30_000)
+            .build()
+
+        val openAppIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val back15 = CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15)
+            .setDisplayName("Back 15 seconds")
+            .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+            .setSlots(CommandButton.SLOT_BACK)
+            .build()
+
+        val forward30 = CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
+            .setDisplayName("Forward 30 seconds")
+            .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+            .setSlots(CommandButton.SLOT_FORWARD)
+            .build()
+
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(openAppIntent)
+            .setMediaButtonPreferences(listOf(back15, forward30))
+            .build()
+
         val store = Store.get(this)
 
         player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                PlaybackFiles.protect(mediaItem?.mediaId?.toLongOrNull())
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) {
+                    val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    scope.launch(Dispatchers.IO) { store.setPosition(id, pos) }
+                }
+            }
+
+            /** The timer below only saves while playing, so a seek made while paused is saved here. */
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason != Player.DISCONTINUITY_REASON_SEEK || player.isPlaying) return
+                val id = newPosition.mediaItem?.mediaId?.toLongOrNull() ?: return
+                scope.launch(Dispatchers.IO) { store.setPosition(id, newPosition.positionMs.coerceAtLeast(0L)) }
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
-                    player.currentMediaItem?.mediaId?.toLongOrNull()?.let { store.markPlayed(it, true) }
+                    val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    scope.launch(Dispatchers.IO) {
+                        store.setPosition(id, pos)
+                        store.markPlayed(id, true)
+                        store.episode(id)?.let { Sync.applyPolicy(this@PlaybackService, it.showId) }
+                    }
                 }
             }
         })
@@ -37,7 +120,11 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             while (isActive) {
                 delay(5_000)
-                if (player.isPlaying) player.currentMediaItem?.mediaId?.toLongOrNull()?.let { store.setPosition(it, player.currentPosition) }
+                if (player.isPlaying) {
+                    val id = player.currentMediaItem?.mediaId?.toLongOrNull()
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    if (id != null) launch(Dispatchers.IO) { store.setPosition(id, pos) }
+                }
             }
         }
     }
@@ -46,13 +133,20 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+        if (p == null || !isPlaybackOngoing || p.mediaItemCount == 0) {
+            pauseAllPlayersAndStopSelf()
+        }
     }
 
     override fun onDestroy() {
+        val p = session?.player
+        val id = p?.currentMediaItem?.mediaId?.toLongOrNull()
+        val pos = p?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        if (id != null) Store.get(this).setPosition(id, pos)
         scope.cancel()
         session?.run { player.release(); release() }
         session = null
+        PlaybackFiles.protect(null)
         super.onDestroy()
     }
 }

@@ -1,12 +1,37 @@
 package app.recall.pods.model
 
+enum class TextSource {
+    NONE,
+    SHOW_NOTES,
+    FEED_TRANSCRIPT,
+    LOCAL_STT;
+
+    companion object {
+        fun fromDb(raw: String?): TextSource =
+            entries.firstOrNull { it.name == raw } ?: NONE
+    }
+}
+
+enum class TranscriptionStatus {
+    NONE,
+    QUEUED,
+    RUNNING,
+    DONE,
+    FAILED;
+
+    companion object {
+        fun fromDb(raw: String?): TranscriptionStatus =
+            entries.firstOrNull { it.name == raw } ?: NONE
+    }
+}
+
 data class Show(
     val id: Long,
     val title: String,
     val author: String,
     val feedUrl: String,
     val artUrl: String?,
-    /** Newest N episodes of this show that are kept on the phone. */
+    /** Newest N episodes to download, or Retention.ALL_EPISODES (-1) for the full archive. */
     val keepLatest: Int,
     /** When false nothing is ever deleted automatically for this show. */
     val autoDelete: Boolean,
@@ -31,6 +56,10 @@ data class Episode(
     val transcriptUrl: String?,
     val hasTranscript: Boolean,
     val summary: String?,
+    val downloadedAt: Long? = null,
+    val autoDownloadBlocked: Boolean = false,
+    val textSource: TextSource = TextSource.NONE,
+    val transcriptionStatus: TranscriptionStatus = TranscriptionStatus.NONE,
 ) {
     val downloaded: Boolean get() = filePath != null
 }

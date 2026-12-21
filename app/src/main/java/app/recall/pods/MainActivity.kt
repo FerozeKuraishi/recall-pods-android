@@ -1,35 +1,35 @@
 package app.recall.pods
 
-import android.Manifest
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,19 +38,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import app.recall.pods.model.Episode
+import androidx.compose.ui.unit.sp
+import app.recall.pods.ai.Ask
 import app.recall.pods.ui.AddScreen
+import app.recall.pods.ui.AiModelsDialog
 import app.recall.pods.ui.AppViewModel
 import app.recall.pods.ui.AskScreen
+import app.recall.pods.ui.BrandHeader
 import app.recall.pods.ui.EpisodeDialog
+import app.recall.pods.ui.Hairline
 import app.recall.pods.ui.LatestScreen
+import app.recall.pods.ui.MemorySaverScreen
 import app.recall.pods.ui.MiniPlayer
+import app.recall.pods.ui.Recall
+import app.recall.pods.ui.RecallTheme
 import app.recall.pods.ui.ShowDetail
 import app.recall.pods.ui.ShowsScreen
 import app.recall.pods.ui.rememberPlayer
+import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.RefreshWorker
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -59,76 +71,125 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         RefreshWorker.schedule(this)
+        CleanupWorker.schedule(this)
         setContent { RecallTheme { AppRoot(vm) } }
     }
 
-    override fun onResume() { super.onResume(); vm.reload() }
+    override fun onResume() {
+        super.onResume()
+        vm.reload()
+        vm.refreshAiState()
+    }
+}
+
+/** [titled] pages already show their own name as the heading. */
+private enum class Tab(val label: String, val titled: Boolean = false) {
+    Latest("Latest", titled = true), Shows("Shows"), Add("Add"), Ask("Ask"), Storage("Storage", titled = true)
+}
+
+/** Which destination names fit on one line in the navigation bar at this width and text size. */
+private class NavLabels(private val widths: Map<String, Int>, private val slot: Int) {
+    val allFit = widths.values.all { it <= slot }
+    fun fits(label: String) = widths.getValue(label) <= slot
 }
 
 @Composable
-fun RecallTheme(content: @Composable () -> Unit) {
-    val ctx = LocalContext.current
-    val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-    MaterialTheme(colorScheme = scheme, content = content)
+private fun rememberNavLabels(): NavLabels {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp)
+    val density = LocalDensity.current
+    val width = LocalWindowInfo.current.containerSize.width
+    return remember(style, density, width) {
+        // Material puts 8 dp between the items. The extra 4 dp keeps the outer labels off the screen edges.
+        val slot = with(density) { (width - (8.dp * (Tab.entries.size - 1)).roundToPx()) / Tab.entries.size - 4.dp.roundToPx() }
+        NavLabels(Tab.entries.associate { it.label to measurer.measure(it.label, style, softWrap = false, maxLines = 1).size.width }, slot)
+    }
 }
-
-private enum class Tab(val label: String) { Latest("Latest"), Shows("Shows"), Add("Add"), Ask("Ask") }
 
 @Composable
 fun AppRoot(vm: AppViewModel) {
+    val c = Recall.colors
     val player = rememberPlayer()
     var tab by rememberSaveable { mutableStateOf(Tab.Latest) }
-    var openShow by rememberSaveable { mutableStateOf<Long?>(null) }
-    var openEp by remember { mutableStateOf<Episode?>(null) }
+    val showsGrid = rememberLazyGridState()
+    var showAiModels by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val goAdd = { tab = Tab.Add; vm.selectShow(null) }
+    val closeShow = { vm.selectShow(null) }
 
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    // The service saves positions and finished episodes, so read them back once playback stops or changes.
+    LaunchedEffect(player.isPlaying, player.currentId) {
+        if (!player.isPlaying) { delay(700); vm.reload() }
     }
+    val navLabels = rememberNavLabels()
+
     LaunchedEffect(vm.message) { vm.message?.let { snackbar.showSnackbar(it); vm.message = null } }
 
     Scaffold(
+        containerColor = c.bg,
         snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                BrandHeader(page = tab.label.takeUnless { tab.titled || navLabels.fits(it) })
+                Hairline()
+            }
+        },
         bottomBar = {
             Column {
-                MiniPlayer(player)
-                NavigationBar {
+                val nowPlaying = player.currentId?.let { id -> vm.inbox.firstOrNull { it.id == id } }
+                val nowArt = nowPlaying?.artUrl ?: nowPlaying?.let { ep -> vm.shows.firstOrNull { it.id == ep.showId }?.artUrl }
+                    ?: vm.shows.firstOrNull { it.title == player.subtitle }?.artUrl
+                MiniPlayer(player, nowArt) { player.currentId?.let { vm.openEpisodeById(it) } }
+                Hairline()
+                NavigationBar(containerColor = c.sidebar, tonalElevation = 0.dp) {
                     Tab.entries.forEach { t ->
+                        val labelled = navLabels.fits(t.label) && (navLabels.allFit || tab == t)
                         NavigationBarItem(
-                            selected = tab == t, onClick = { tab = t; openShow = null },
+                            selected = tab == t, onClick = { tab = t; vm.selectShow(null) },
                             icon = {
                                 Icon(
                                     when (t) {
-                                        Tab.Latest -> Icons.Default.Inbox
-                                        Tab.Shows -> Icons.Default.Subscriptions
-                                        Tab.Add -> Icons.Default.Add
-                                        Tab.Ask -> Icons.Default.AutoAwesome
+                                        Tab.Latest -> Icons.Outlined.Inbox
+                                        Tab.Shows -> Icons.Outlined.GridView
+                                        Tab.Add -> Icons.Outlined.AddCircleOutline
+                                        Tab.Ask -> Icons.Outlined.AutoAwesome
+                                        Tab.Storage -> Icons.Outlined.Storage
                                     },
-                                    t.label,
+                                    contentDescription = t.label.takeUnless { labelled },
                                 )
                             },
-                            label = { Text(t.label) },
+                            label = if (labelled) ({ Text(t.label, fontSize = 11.sp, maxLines = 1, softWrap = false) }) else null,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = c.accent, selectedTextColor = c.accent, indicatorColor = c.accentSoft,
+                                unselectedIconColor = c.muted, unselectedTextColor = c.muted,
+                            ),
                         )
                     }
                 }
             }
         },
     ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
+        Column(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
             vm.busy?.let {
-                Text(it, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 4.dp))
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                Text(it, fontSize = 12.sp, color = c.accent, modifier = Modifier.padding(20.dp, 8.dp, 20.dp, 4.dp))
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp), color = c.accent, trackColor = c.accentSoft)
             }
-            val show = openShow?.let { vm.store.show(it) }
+            val selectedShow = vm.openShowId?.let { id -> vm.shows.firstOrNull { it.id == id } }
+            BackHandler(enabled = tab == Tab.Shows && selectedShow != null) { closeShow() }
             when {
-                tab == Tab.Latest -> LatestScreen(vm, player) { openEp = it }
-                tab == Tab.Shows && show != null -> ShowDetail(show, vm, player, onBack = { openShow = null }) { openEp = it }
-                tab == Tab.Shows -> ShowsScreen(vm) { openShow = it.id }
-                tab == Tab.Add -> AddScreen(vm)
-                else -> AskScreen(vm, player)
+                tab == Tab.Latest -> LatestScreen(vm, player, onAdd = goAdd) { vm.openEpisodeDetail(it) }
+                tab == Tab.Shows && selectedShow != null -> ShowDetail(selectedShow, vm, player, onBack = closeShow) { vm.openEpisodeDetail(it) }
+                tab == Tab.Shows -> ShowsScreen(vm, onAdd = goAdd, gridState = showsGrid) { vm.selectShow(it.id) }
+                tab == Tab.Add -> AddScreen(vm) { tab = Tab.Shows; vm.selectShow(it.id) }
+                tab == Tab.Storage -> MemorySaverScreen(vm, player)
+                else -> AskScreen(vm, player, onManageModels = { showAiModels = true })
             }
         }
     }
-    openEp?.let { EpisodeDialog(it, vm, player) { openEp = null } }
+    vm.openEpisode?.let { ep ->
+        EpisodeDialog(ep, vm, player, onManageModels = { showAiModels = true }) { vm.openEpisodeDetail(null) }
+    }
+    if (showAiModels) {
+        AiModelsDialog(vm) { showAiModels = false }
+    }
 }

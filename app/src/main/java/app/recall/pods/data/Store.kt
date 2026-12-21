@@ -9,12 +9,16 @@ import app.recall.pods.model.Chunk
 import app.recall.pods.model.Episode
 import app.recall.pods.model.ParsedFeed
 import app.recall.pods.model.Show
+import app.recall.pods.model.TextSource
+import app.recall.pods.model.TranscriptionStatus
+import app.recall.pods.play.PlaybackFiles
 import app.recall.pods.policy.EpState
+import app.recall.pods.policy.Retention
 import java.io.File
 
 /** All persistent state: subscriptions, episodes and the text chunks used for search. */
 class Store private constructor(private val context: Context) :
-    SQLiteOpenHelper(context, "recall-pods.db", null, 1) {
+    SQLiteOpenHelper(context, "recall-pods.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -32,6 +36,9 @@ class Store private constructor(private val context: Context) :
                 file_path TEXT, played INTEGER NOT NULL DEFAULT 0, played_at INTEGER,
                 kept INTEGER NOT NULL DEFAULT 0, position_ms INTEGER NOT NULL DEFAULT 0,
                 transcript_url TEXT, has_transcript INTEGER NOT NULL DEFAULT 0, summary TEXT,
+                downloaded_at INTEGER, auto_download_blocked INTEGER NOT NULL DEFAULT 0,
+                text_source TEXT NOT NULL DEFAULT 'NONE',
+                transcription_status TEXT NOT NULL DEFAULT 'NONE',
                 UNIQUE(show_id, guid))""",
         )
         db.execSQL("CREATE INDEX idx_ep_show_pub ON episodes(show_id, pub_ts DESC)")
@@ -43,7 +50,25 @@ class Store private constructor(private val context: Context) :
         db.execSQL("CREATE INDEX idx_chunks_ep ON chunks(episode_id)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE episodes ADD COLUMN downloaded_at INTEGER")
+            db.execSQL("ALTER TABLE episodes ADD COLUMN auto_download_blocked INTEGER NOT NULL DEFAULT 0")
+            // Existing downloads receive a full grace period after the upgrade.
+            db.execSQL("UPDATE episodes SET downloaded_at=? WHERE file_path IS NOT NULL", arrayOf(System.currentTimeMillis()))
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE episodes ADD COLUMN text_source TEXT NOT NULL DEFAULT 'NONE'")
+            db.execSQL("ALTER TABLE episodes ADD COLUMN transcription_status TEXT NOT NULL DEFAULT 'NONE'")
+            db.execSQL(
+                """UPDATE episodes SET text_source = CASE
+                    WHEN has_transcript = 1 AND transcript_url IS NOT NULL THEN 'FEED_TRANSCRIPT'
+                    WHEN has_transcript = 1 THEN 'SHOW_NOTES'
+                    ELSE 'NONE' END""",
+            )
+        }
+    }
+
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
 
     // ---- shows ----------------------------------------------------------------------------
@@ -66,6 +91,7 @@ class Store private constructor(private val context: Context) :
 
     @Synchronized
     fun subscribe(feedUrl: String, feed: ParsedFeed, keepLatest: Int = 3): Long {
+        require(keepLatest >= 0 || keepLatest == Retention.ALL_EPISODES) { "Invalid episode count" }
         val cv = ContentValues().apply {
             put("title", feed.title); put("author", feed.author); put("feed_url", feedUrl)
             put("art_url", feed.artUrl); put("keep_latest", keepLatest); put("added_at", System.currentTimeMillis())
@@ -76,24 +102,32 @@ class Store private constructor(private val context: Context) :
         return showId
     }
 
-    fun setPolicy(showId: Long, keepLatest: Int, autoDelete: Boolean) {
+    @Synchronized
+    fun setCleanupIncluded(showId: Long, included: Boolean) {
         writableDatabase.update(
             "shows",
-            ContentValues().apply { put("keep_latest", keepLatest); put("auto_delete", if (autoDelete) 1 else 0) },
+            ContentValues().apply { put("auto_delete", if (included) 1 else 0) },
             "id=?", arrayOf("$showId"),
         )
     }
 
+    @Synchronized
+    fun setEpisodeSelection(showId: Long, keepLatest: Int) {
+        require(keepLatest > 0 || keepLatest == Retention.ALL_EPISODES) { "Choose a positive episode count or all episodes" }
+        writableDatabase.update("shows", ContentValues().apply { put("keep_latest", keepLatest) }, "id=?", arrayOf("$showId"))
+    }
+
     /** Unsubscribing deletes the show, its episodes' rows and their audio files. */
     fun unsubscribe(showId: Long) {
-        episodes(showId).forEach { deleteFile(it) }
+        check(episodes(showId).all { deleteFile(it) }) { "Some downloads could not be removed. Stop playback and try again." }
         writableDatabase.delete("shows", "id=?", arrayOf("$showId"))
     }
 
     // ---- episodes ---------------------------------------------------------------------------
 
     private val epCols = "id,show_id,guid,title,pub_ts,audio_url,duration_s,description,art_url,file_path," +
-        "played,played_at,kept,position_ms,transcript_url,has_transcript,summary"
+        "played,played_at,kept,position_ms,transcript_url,has_transcript,summary,downloaded_at,auto_download_blocked," +
+        "text_source,transcription_status"
 
     private fun epOf(c: Cursor) = Episode(
         id = c.getLong(0), showId = c.getLong(1), guid = c.getString(2), title = c.getString(3), pubTs = c.getLong(4),
@@ -101,6 +135,9 @@ class Store private constructor(private val context: Context) :
         filePath = c.getString(9), played = c.getInt(10) == 1, playedAt = if (c.isNull(11)) null else c.getLong(11),
         kept = c.getInt(12) == 1, positionMs = c.getLong(13), transcriptUrl = c.getString(14),
         hasTranscript = c.getInt(15) == 1, summary = c.getString(16),
+        downloadedAt = if (c.isNull(17)) null else c.getLong(17), autoDownloadBlocked = c.getInt(18) == 1,
+        textSource = TextSource.fromDb(c.getString(19)),
+        transcriptionStatus = TranscriptionStatus.fromDb(c.getString(20)),
     )
 
     private fun query(where: String, args: Array<String>, order: String, limit: Int? = null): List<Episode> =
@@ -112,13 +149,15 @@ class Store private constructor(private val context: Context) :
     fun episode(id: Long): Episode? = query("id=?", arrayOf("$id"), "id").firstOrNull()
 
     /** The home screen: what is on the phone (or about to be), newest first. */
-    fun inbox(): List<Episode> = query("file_path IS NOT NULL OR (played=0 AND id IN (${latestIdsSql()}))", emptyArray(), "pub_ts DESC")
+    fun inbox(): List<Episode> = query("file_path IS NOT NULL OR (played=0 AND auto_download_blocked=0 AND id IN (${latestIdsSql()}))", emptyArray(), "pub_ts DESC")
 
     /** Episodes whose text can be searched: anything with transcript chunks or show notes. */
     fun searchable(): List<Episode> = query("has_transcript=1", emptyArray(), "pub_ts DESC")
 
     private fun latestIdsSql() = """SELECT e.id FROM episodes e JOIN shows s ON s.id=e.show_id WHERE
-        (SELECT COUNT(*) FROM episodes n WHERE n.show_id=e.show_id AND n.pub_ts>e.pub_ts) < s.keep_latest"""
+        s.keep_latest = ${Retention.ALL_EPISODES} OR
+        (SELECT COUNT(*) FROM episodes n WHERE n.show_id=e.show_id AND
+            (n.pub_ts>e.pub_ts OR (n.pub_ts=e.pub_ts AND n.id>e.id))) < s.keep_latest"""
 
     @Synchronized
     fun upsertEpisodes(showId: Long, feed: ParsedFeed): Int {
@@ -140,13 +179,16 @@ class Store private constructor(private val context: Context) :
     }
 
     fun states(showId: Long): List<EpState> = episodes(showId).map {
-        EpState(it.id, it.pubTs, it.downloaded, it.played, it.playedAt, it.kept)
+        EpState(it.id, it.pubTs, it.downloaded, it.played, it.playedAt, it.kept, it.downloadedAt, it.autoDownloadBlocked)
     }
 
-    fun setFile(id: Long, path: String?) = update(id) { if (path == null) putNull("file_path") else put("file_path", path) }
-    fun setKept(id: Long, kept: Boolean) = update(id) { put("kept", if (kept) 1 else 0) }
+    fun setFile(id: Long, path: String) = update(id) {
+        put("file_path", path); put("downloaded_at", System.currentTimeMillis()); put("auto_download_blocked", 0)
+    }
+    @Synchronized fun setKept(id: Long, kept: Boolean) = update(id) { put("kept", if (kept) 1 else 0) }
     fun setPosition(id: Long, ms: Long) = update(id) { put("position_ms", ms) }
     fun setSummary(id: Long, summary: String) = update(id) { put("summary", summary) }
+    fun setTranscriptionStatus(id: Long, status: TranscriptionStatus) = update(id) { put("transcription_status", status.name) }
     fun markPlayed(id: Long, played: Boolean) = update(id) {
         put("played", if (played) 1 else 0)
         if (played) put("played_at", System.currentTimeMillis()) else putNull("played_at")
@@ -156,16 +198,33 @@ class Store private constructor(private val context: Context) :
         writableDatabase.update("episodes", ContentValues().apply(f), "id=?", arrayOf("$id"))
     }
 
-    /** Removes the audio file and the data derived from it; the episode row stays (it can come back). */
-    fun deleteFile(e: Episode) {
-        e.filePath?.let { runCatching { File(it).delete() } }
-        setFile(e.id, null)
+    /** Keep history and searchable text; only forget a file after it was actually removed. */
+    @Synchronized
+    fun deleteFile(e: Episode, automatic: Boolean = false): Boolean = PlaybackFiles.removeIfIdle(e.id) {
+        val live = episode(e.id) ?: return@removeIfIdle true
+        if (automatic && (live.kept || show(live.showId)?.autoDelete != true)) return@removeIfIdle false
+        live.filePath?.let { path ->
+            val file = File(path)
+            // Only app-owned episode audio may be purged, even if a stored path is invalid.
+            if (file.canonicalFile != Sync.episodeFile(context, live.id).canonicalFile) return@removeIfIdle false
+            if (file.exists() && !file.delete()) return@removeIfIdle false
+        }
+        update(live.id) { putNull("file_path"); putNull("downloaded_at"); put("auto_download_blocked", 1) }
+        true
+    }
+
+    @Synchronized
+    fun deleteUnfinished(id: Long): Boolean = PlaybackFiles.removeIfIdle(id) {
+        val ep = episode(id) ?: return@removeIfIdle false
+        if (ep.kept || show(ep.showId)?.autoDelete != true) return@removeIfIdle false
+        val file = File(Sync.episodeFile(context, id).path + ".part")
+        file.isFile && file.delete()
     }
 
     // ---- search chunks -----------------------------------------------------------------------
 
     @Synchronized
-    fun replaceChunks(episodeId: Long, chunks: List<Pair<Double, String>>) {
+    fun replaceChunks(episodeId: Long, chunks: List<Pair<Double, String>>, source: TextSource = TextSource.SHOW_NOTES) {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -175,8 +234,15 @@ class Store private constructor(private val context: Context) :
                     put("episode_id", episodeId); put("start_s", start); put("text", text)
                 })
             }
-            db.update("episodes", ContentValues().apply { put("has_transcript", if (chunks.isEmpty()) 0 else 1) },
-                "id=?", arrayOf("$episodeId"))
+            val effectiveSource = if (chunks.isEmpty()) TextSource.NONE else source
+            db.update(
+                "episodes",
+                ContentValues().apply {
+                    put("has_transcript", if (chunks.isEmpty()) 0 else 1)
+                    put("text_source", effectiveSource.name)
+                },
+                "id=?", arrayOf("$episodeId"),
+            )
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
