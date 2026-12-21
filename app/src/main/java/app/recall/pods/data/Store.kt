@@ -187,7 +187,9 @@ class Store private constructor(private val context: Context) :
     }
     @Synchronized fun setKept(id: Long, kept: Boolean) = update(id) { put("kept", if (kept) 1 else 0) }
     fun setPosition(id: Long, ms: Long) = update(id) { put("position_ms", ms) }
-    fun setSummary(id: Long, summary: String) = update(id) { put("summary", summary) }
+    fun setSummary(id: Long, summary: String?) = update(id) {
+        if (summary != null) put("summary", summary) else putNull("summary")
+    }
     fun setTranscriptionStatus(id: Long, status: TranscriptionStatus) = update(id) { put("transcription_status", status.name) }
     fun markPlayed(id: Long, played: Boolean) = update(id) {
         put("played", if (played) 1 else 0)

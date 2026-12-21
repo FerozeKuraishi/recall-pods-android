@@ -14,9 +14,11 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         manifestPlaceholders["appLabel"] = "Recall Pods"
-        // HTTPS address that receives "Report this answer" submissions as JSON. Reporting is hidden while empty.
+        // HTTPS address that receives "Report this answer" submissions as JSON, or support email fallback.
         val reportUrl = providers.gradleProperty("RECALL_REPORT_URL").getOrElse("")
+        val reportEmail = providers.gradleProperty("RECALL_SUPPORT_EMAIL").getOrElse("")
         buildConfigField("String", "AI_REPORT_URL", "\"$reportUrl\"")
+        buildConfigField("String", "AI_REPORT_EMAIL", "\"$reportEmail\"")
     }
     // The published privacy policy is also bundled, so the in-app copy always matches it.
     sourceSets["main"].assets.directories.add(rootProject.file("docs/legal").path)

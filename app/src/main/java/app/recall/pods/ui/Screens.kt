@@ -353,11 +353,14 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
             Text("The audio is deleted from this phone. The episode, its summary and its searchable text stay. It won't download again unless you choose Download.", color = c.muted)
         }
         Surface(Modifier.fillMaxSize(), color = c.bg) {
-            LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(20.dp)) {
-                item {
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
                     BackLink("Back", onClose)
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.Top) {
+                }
+                Hairline()
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
+                    item {
+                        Row(verticalAlignment = Alignment.Top) {
                         ShowArt(live.artUrl ?: vm.shows.firstOrNull { it.id == live.showId }?.artUrl, showTitle.ifBlank { live.title }, 92.dp)
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
@@ -428,8 +431,13 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                             Text(summary, fontFamily = Serif, fontSize = 17.sp, lineHeight = 30.sp, color = c.text)
                             Spacer(Modifier.height(8.dp))
                             Text("Written by AI. It can be wrong.", fontSize = 12.sp, color = c.muted)
-                            // Which model wrote an older summary is not stored, so the report says so.
-                            if (AiReports.available) TextLink("Report this summary", { reporting = true }, color = c.muted, arrow = false)
+                            Spacer(Modifier.height(4.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (vm.modelReady) TextLink("Rewrite summary", { vm.regenerateSummary(live) }, arrow = false)
+                                TextLink("Clear summary", { vm.clearSummary(live) }, color = c.muted, arrow = false)
+                                // Which model wrote an older summary is not stored, so the report says so.
+                                if (AiReports.available) TextLink("Report this summary", { reporting = true }, color = c.muted, arrow = false)
+                            }
                             if (reporting) ReportDialog("summary", summary, "${vm.activeModel.displayName} (selected when reported)") { reporting = false }
                         }
                         vm.summarizing == live.id -> ProgressNote(copy.summaryBusy)
@@ -460,6 +468,7 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                     Text("Show notes", style = MaterialTheme.typography.headlineSmall, color = c.text)
                     Spacer(Modifier.height(12.dp))
                     Text(live.description.ifBlank { "None provided." }.take(2500), style = MaterialTheme.typography.bodyMedium, color = c.muted)
+                    }
                 }
             }
         }

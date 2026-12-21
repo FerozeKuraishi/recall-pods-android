@@ -109,16 +109,27 @@ class UxHelpersTest {
         assertThrows(IOException::class.java) { Discover.firstHits(none, down) }
     }
 
-    @Test fun `reports only go to an https address`() {
+    @Test fun `reports only go to an https address or a valid support email`() {
         assertTrue(AiReports.isValidEndpoint("https://example.com/report"))
         for (bad in listOf("", "https://", "http://example.com")) assertFalse(bad, AiReports.isValidEndpoint(bad))
+        assertTrue(AiReports.isValidEmail("support@recallpods.app"))
+        assertTrue(AiReports.isValidEmail("recallpods.app@gmail.com"))
+        for (bad in listOf("", "CONTACT_EMAIL_HERE", "plainaddress", "a@b", "a@b.", "a@.com", "a b@example.com")) {
+            assertFalse(bad, AiReports.isValidEmail(bad))
+        }
     }
 
     @Test fun `a report is limited to its stated fields`() {
-        val json = AiReport("answer", ReportReason.OFFENSIVE, " note ", "text", "model", "1.0").fields()
+        val report = AiReport("answer", ReportReason.OFFENSIVE, " note ", "text", "model", "1.0")
+        val json = report.fields()
         assertEquals(setOf("kind", "reason", "note", "output", "model", "appVersion"), json.keys)
         assertEquals("OFFENSIVE", json["reason"])
         assertEquals("note", json["note"])
+        assertTrue(report.toEmailSubject().contains("answer"))
+        val body = report.toEmailBody()
+        assertTrue(body.contains("Reason: Offensive or hateful (OFFENSIVE)"))
+        assertTrue(body.contains("Note:\nnote"))
+        assertTrue(body.contains("AI response:\ntext"))
         val long = AiReport("summary", ReportReason.OTHER, "a".repeat(1200), "b".repeat(5000), "model", "1.0").fields()
         assertEquals(1000, long.getValue("note").length)
         assertEquals(4000, long.getValue("output").length)

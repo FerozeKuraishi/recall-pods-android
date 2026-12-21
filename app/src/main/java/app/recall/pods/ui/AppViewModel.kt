@@ -562,6 +562,23 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun clearSummary(ep: Episode) {
+        if (summarizing == ep.id) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { store.setSummary(ep.id, null) }
+            reload()
+        }
+    }
+
+    fun regenerateSummary(ep: Episode) {
+        if (summarizing != null) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { store.setSummary(ep.id, null) }
+            reload()
+            summarize(ep)
+        }
+    }
+
     /** The question the answer on screen belongs to, separate from the text being typed. */
     var askedQuestion by mutableStateOf<String?>(null); private set
     var askError by mutableStateOf<String?>(null); private set

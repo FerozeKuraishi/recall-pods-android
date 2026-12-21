@@ -34,7 +34,7 @@ Android's built-in AI uses Google's ML Kit. ML Kit does not send your questions 
 
 ## Reporting an AI response
 
-If you report an AI response, the app sends the developer your reason, your note if you add one, the AI response, the model name and the app version. A form service delivers the report. Your question and your subscriptions are not added to it. An AI response can repeat details from your question, so check it before you send. Reports are used only to review and improve the app's AI features.
+If you report an AI response, the app prepares a report for the developer with your reason, your note if you add one, the AI response, the model name and the app version. Unless a report service is configured, the app opens your email app with a draft addressed to the contact email above so you can review and send it yourself. Your question and your subscriptions are not added to the report. An AI response can repeat details from your question, so check it before you send. Reports are used only to review and improve the app's AI features.
 
 ## Permissions
 
