@@ -159,7 +159,9 @@ class UxHelpersTest {
 
     @Test fun `the bundled policy has no markup the app cannot show`() {
         val file = listOf(File("../docs/legal/privacy-policy.md"), File("docs/legal/privacy-policy.md")).first { it.isFile }
-        val lines = parsePolicy(file.readText())
+        val raw = file.readText()
+        assertFalse("Placeholder contact email must be replaced", raw.contains("CONTACT_EMAIL_HERE"))
+        val lines = parsePolicy(raw)
         assertEquals(PolicyLine.Heading("Privacy policy for Recall Pods", 1), lines.first())
         val text = lines.joinToString("\n")
         for (markup in listOf("**", "](", "`", "###")) assertFalse(markup, text.contains(markup))

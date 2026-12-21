@@ -16,7 +16,7 @@ android {
         manifestPlaceholders["appLabel"] = "Recall Pods"
         // HTTPS address that receives "Report this answer" submissions as JSON, or support email fallback.
         val reportUrl = providers.gradleProperty("RECALL_REPORT_URL").getOrElse("")
-        val reportEmail = providers.gradleProperty("RECALL_SUPPORT_EMAIL").getOrElse("")
+        val reportEmail = providers.gradleProperty("RECALL_SUPPORT_EMAIL").getOrElse("recallpodssupport@gmail.com")
         buildConfigField("String", "AI_REPORT_URL", "\"$reportUrl\"")
         buildConfigField("String", "AI_REPORT_EMAIL", "\"$reportEmail\"")
     }

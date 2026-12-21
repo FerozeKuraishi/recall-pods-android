@@ -17,6 +17,9 @@
 - **App name** *(max 30 chars)*:
   `Recall Pods`
 
+- **Support email** *(Store settings → Store listing contact details)*:
+  `recallpodssupport@gmail.com`
+
 - **Short description** *(max 80 chars — 76 chars)*:
   `Private podcast player with on-device AI summaries and cited transcript Q&A.`
 

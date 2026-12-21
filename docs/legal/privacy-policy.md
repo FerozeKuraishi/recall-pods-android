@@ -1,8 +1,8 @@
 # Privacy policy for Recall Pods
 
-Effective date: 2026-12-20
+Effective date: 2026-12-21
 
-Contact: CONTACT_EMAIL_HERE
+Contact: recallpodssupport@gmail.com
 
 Recall Pods is an Android podcast app. It has no account and no ads. The developer runs no server that receives your subscriptions, listening history, questions or summaries.
 
