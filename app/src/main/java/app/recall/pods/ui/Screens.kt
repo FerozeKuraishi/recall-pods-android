@@ -998,7 +998,6 @@ fun MiniPlayer(player: PlayerState, artUrl: String? = null, onOpen: () -> Unit =
 internal fun resumePositionMs(ep: Episode, currentId: Long?, livePositionMs: Long): Long? {
     val position = if (currentId == ep.id) livePositionMs else ep.positionMs
     if (ep.played || position < 1000) return null
-    if (ep.durationS > 0 && position >= ep.durationS * 1000L - 5000) return null
     return position
 }
 
