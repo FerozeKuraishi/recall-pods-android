@@ -7,6 +7,7 @@ import app.recall.pods.ai.ReportReason
 import app.recall.pods.ai.RuntimeKind
 import app.recall.pods.data.CleanupFile
 import app.recall.pods.model.Episode
+import app.recall.pods.play.positionToSave
 import app.recall.pods.policy.Retention
 import app.recall.pods.ui.PolicyLine
 import app.recall.pods.ui.aiCopy
@@ -58,8 +59,9 @@ class UxHelpersTest {
         assertNull(resumePositionMs(episode(positionMs = 999), null, 0))
         assertEquals(1000L, resumePositionMs(episode(positionMs = 1000), null, 0))
         assertEquals(84_999L, resumePositionMs(episode(positionMs = 84_999), null, 0))
-        assertNull(resumePositionMs(episode(positionMs = 85_000), null, 0))
-        assertNull(resumePositionMs(episode(positionMs = 500_000), null, 0))
+        // The feed says 90 seconds, but inserted ads can make the real audio longer.
+        assertEquals(85_000L, resumePositionMs(episode(positionMs = 85_000), null, 0))
+        assertEquals(500_000L, resumePositionMs(episode(positionMs = 500_000), null, 0))
         assertNull(resumePositionMs(episode(positionMs = 25_000, played = true), null, 0))
         assertEquals(25_000L, resumePositionMs(episode(positionMs = 25_000, durationS = 0), null, 0))
     }
@@ -70,6 +72,17 @@ class UxHelpersTest {
         assertEquals(0L, startPosition(episode(positionMs = 90_000, played = true)))
         assertEquals(0L, startPosition(episode(positionMs = -1)))
         assertEquals(500_000L, startPosition(episode(positionMs = 500_000, durationS = 0)))
+    }
+
+    @Test fun `audio longer than the feed says keeps its place`() {
+        // 26:28 in the feed, 31:42 in the file.
+        val real = 1_902_000L
+        assertEquals(1_700_000L, startPosition(episode(positionMs = positionToSave(1_700_000, real), durationS = 1588)))
+        assertEquals(1_896_999L, positionToSave(1_896_999, real))
+        assertEquals(0L, positionToSave(1_897_000, real))
+        assertEquals(0L, positionToSave(1_700_000, real, ended = true))
+        assertEquals(1_700_000L, positionToSave(1_700_000, durationMs = Long.MIN_VALUE + 1)) // Length not known yet.
+        assertEquals(0L, positionToSave(-1, real))
     }
 
     @Test fun `unticked files are left out and nothing is added`() {

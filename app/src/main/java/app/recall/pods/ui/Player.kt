@@ -25,9 +25,12 @@ import com.google.common.util.concurrent.MoreExecutors
 import java.io.File
 import kotlinx.coroutines.delay
 
-/** The saved position, or the beginning when the episode was already heard to the end. */
+/**
+ * The saved position. The feed's length can be shorter than the real audio, so it never overrides the position of an
+ * unfinished episode. It is only used for played ones, because older versions saved the end as their position.
+ */
 internal fun startPosition(ep: Episode): Long =
-    if (ep.durationS > 0 && ep.positionMs >= ep.durationS * 1000L - 5000) 0L else ep.positionMs.coerceAtLeast(0L)
+    if (ep.played && ep.durationS > 0 && ep.positionMs >= ep.durationS * 1000L - 5000) 0L else ep.positionMs.coerceAtLeast(0L)
 
 /** Thin wrapper over the MediaController that talks to [PlaybackService]. */
 class PlayerState(private val context: Context) {
