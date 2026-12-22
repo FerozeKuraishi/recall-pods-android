@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.foundation.layout.size
 import app.recall.pods.data.Store
 import app.recall.pods.feed.Net
+import app.recall.pods.feed.ResponseTooLarge
 import app.recall.pods.model.Candidate
+import app.recall.pods.model.Chunk
 import app.recall.pods.model.Episode
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -28,6 +30,9 @@ object Discover {
             // 1) It might be a feed itself.
             attempt { Net.fetchFeed(text) }.onSuccess { feed ->
                 return listOf(Candidate(feed.title, feed.author, text, feed.artUrl))
+            }.onFailure { e ->
+                // Too large is final: loading it again as a web page would only download more of it.
+                if (e is ResponseTooLarge) throw e
             }
             // 2) An Apple Podcasts link carries the directory id.
             appleId.find(text)?.let { m ->
@@ -97,7 +102,7 @@ object Summarizer {
 
     /** Streams progressive summary text and persists the final summary in [store]. */
     fun summarizeStream(context: Context, store: Store, ep: Episode): Flow<String> = flow {
-        val text = store.transcriptText(ep.id).ifBlank { ep.title + ". " + ep.description }
+        val text = withContext(Dispatchers.IO) { store.transcriptText(ep.id) }.ifBlank { ep.title + ". " + ep.description }
         // Every part of this summary goes to the provider chosen when it started.
         val ai = AiRuntime.session(context)
         val windowChars = windowCharsForContext(ai.contextTokens)
@@ -153,8 +158,7 @@ object Ask {
 
     /** Emits sources immediately, then streams updated [Answer] snapshots as tokens arrive. */
     fun askStream(context: Context, store: Store, question: String): Flow<Answer> = flow {
-        val chunks = store.allChunks()
-        val hits = Bm25.rank(question, chunks.map { it.text }, topK = 5)
+        val hits = retrieve(store, question, topK = 5)
         if (hits.isEmpty()) {
             emit(Answer("I could not find anything about that in the episodes on this phone.", emptyList()))
             return@flow
@@ -162,11 +166,7 @@ object Ask {
 
         val ai = AiRuntime.session(context)
         val maxExcerpt = excerptCharsForContext(ai.contextTokens)
-        val eps = store.searchable().associateBy { it.id }
-        val sources = hits.mapIndexedNotNull { i, idx ->
-            val c = chunks[idx]
-            eps[c.episodeId]?.let { Source(i + 1, it, c.startS, c.text.take(maxExcerpt)) }
-        }
+        val sources = hits.mapIndexed { i, (c, ep) -> Source(i + 1, ep, c.startS, c.text.take(maxExcerpt)) }
         emit(Answer("", sources))
 
         val evidence = sources.joinToString("\n\n") { "[${it.number}] (${it.episode.title})\n${it.text}" }
@@ -177,6 +177,35 @@ object Ask {
 
         ai.streamComplete(CompletionRequest(system, prompt)).collect { partial ->
             emit(Answer(partial, sources))
+        }
+    }
+
+    private const val PAGE = 2000
+
+    /**
+     * The best [topK] excerpts and their episodes. The database is read a page at a time on the IO
+     * threads and scored on the CPU threads, never on the main thread, and only the scores of
+     * matching excerpts are kept between pages.
+     */
+    internal suspend fun retrieve(store: Store, question: String, topK: Int): List<Pair<Chunk, Episode>> {
+        val scorer = Bm25.Scorer(question)
+        if (scorer.isEmpty) return emptyList()
+        var afterEpisode = -1L
+        var afterId = -1L
+        while (true) {
+            val page = withContext(Dispatchers.IO) { store.chunkTextPage(afterEpisode, afterId, PAGE) }
+            if (page.isEmpty()) break
+            withContext(Dispatchers.Default) { page.forEach { scorer.add(it.id, it.text) } }
+            afterEpisode = page.last().episodeId
+            afterId = page.last().id
+            if (page.size < PAGE) break
+        }
+        val top = withContext(Dispatchers.Default) { scorer.top(topK) }
+        if (top.isEmpty()) return emptyList()
+        return withContext(Dispatchers.IO) {
+            val chunks = store.chunksById(top)
+            val eps = store.searchableById(chunks.values.map { it.episodeId }.toSet())
+            top.mapNotNull { id -> chunks[id]?.let { c -> eps[c.episodeId]?.let { c to it } } }
         }
     }
 

@@ -2,6 +2,12 @@ package app.recall.pods.ai
 
 import android.content.Context
 
+/** Creates its value at the first [get] and returns that same value for the rest of the process. */
+class OncePerProcess<T : Any> {
+    @Volatile private var value: T? = null
+    fun get(create: () -> T): T = value ?: synchronized(this) { value ?: create().also { value = it } }
+}
+
 /** Persistence hook for [CrashGuard]; pure interface so JVM unit tests need no Android runtime. */
 interface CrashGuardStore {
     fun getInProgress(): String?

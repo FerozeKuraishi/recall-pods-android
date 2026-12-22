@@ -23,6 +23,15 @@ internal fun nextId(lastIssued: Long, maxPresent: Long): Long = maxOf(lastIssued
 internal fun sameEpisode(saved: Episode, live: Episode?): Boolean =
     live != null && live.id == saved.id && live.showId == saved.showId && live.guid == saved.guid
 
+/** What a partly failed unsubscribe did: the show stays, and some downloads may already be gone. */
+internal fun unsubscribeFailure(failed: Int, downloaded: Int): String {
+    val removed = (downloaded - failed).coerceAtLeast(0)
+    val noun = if (downloaded == 1) "download" else "downloads"
+    return "$failed of $downloaded $noun could not be removed, so you are still subscribed." +
+        (if (removed > 0) " The other $removed ${if (removed == 1) "was" else "were"} removed from this phone." else "") +
+        " Try again."
+}
+
 /** All persistent state: subscriptions, episodes and the text chunks used for search. */
 class Store private constructor(private val context: Context) :
     SQLiteOpenHelper(context, "recall-pods.db", null, 4) {
@@ -164,9 +173,19 @@ class Store private constructor(private val context: Context) :
         writableDatabase.update("shows", ContentValues().apply { put("keep_latest", keepLatest) }, "id=?", arrayOf("$showId"))
     }
 
-    /** Unsubscribing deletes the show, its episodes' rows and their audio files. */
+    /**
+     * Unsubscribing deletes the show, its episodes' rows and their audio files. The show stays if any
+     * file can't be removed, and the message says how many were removed anyway.
+     */
     fun unsubscribe(showId: Long) {
-        check(episodes(showId).all { deleteFile(it) }) { "Some downloads could not be removed. Stop playback and try again." }
+        val eps = episodes(showId)
+        // Checked before anything is deleted: a loaded episode would stop the removal halfway.
+        check(eps.none { it.id == PlaybackFiles.episodeId }) {
+            "An episode of this show is loaded in the player. Stop playback and try again."
+        }
+        val downloaded = eps.count { it.filePath != null }
+        val failed = eps.count { !deleteFile(it) }
+        check(failed == 0) { unsubscribeFailure(failed, downloaded) }
         writableDatabase.delete("shows", "id=?", arrayOf("$showId"))
     }
 
@@ -198,9 +217,6 @@ class Store private constructor(private val context: Context) :
     /** The home screen: what is on the phone (or about to be), newest first. */
     fun inbox(): List<Episode> = query("file_path IS NOT NULL OR (played=0 AND auto_download_blocked=0 AND id IN (${latestIdsSql()}))", emptyArray(), "pub_ts DESC")
 
-    /** Episodes whose text can be searched: anything with transcript chunks or show notes. */
-    fun searchable(): List<Episode> = query("has_transcript=1", emptyArray(), "pub_ts DESC")
-
     private fun latestIdsSql() = """SELECT e.id FROM episodes e JOIN shows s ON s.id=e.show_id WHERE
         s.keep_latest = ${Retention.ALL_EPISODES} OR
         (SELECT COUNT(*) FROM episodes n WHERE n.show_id=e.show_id AND
@@ -219,6 +235,16 @@ class Store private constructor(private val context: Context) :
                     put("art_url", e.artUrl); put("transcript_url", e.transcriptUrl)
                 }
                 if (insertWithNewId(db, "episodes", cv) > 0) added++
+                // A known episode keeps its id, download and listening state, but follows the feed when
+                // the host moves the audio or the transcript (old addresses often stop working). Text taken
+                // from show notes is indexed again when a new transcript link appears; a transcript is kept.
+                else db.execSQL(
+                    """UPDATE episodes SET audio_url=?, transcript_url=?,
+                        has_transcript=CASE WHEN ? IS NOT NULL AND transcript_url IS NOT ? AND text_source IN ('NONE','SHOW_NOTES')
+                            THEN 0 ELSE has_transcript END
+                        WHERE show_id=? AND guid=? AND (audio_url IS NOT ? OR transcript_url IS NOT ?)""",
+                    arrayOf<Any?>(e.audioUrl, e.transcriptUrl, e.transcriptUrl, e.transcriptUrl, showId, e.guid, e.audioUrl, e.transcriptUrl),
+                )
             }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
@@ -305,9 +331,34 @@ class Store private constructor(private val context: Context) :
         } finally { db.endTransaction() }
     }
 
-    fun allChunks(): List<Chunk> = readableDatabase.rawQuery(
-        "SELECT episode_id,start_s,text FROM chunks ORDER BY episode_id,id", null,
-    ).use { c -> buildList { while (c.moveToNext()) add(Chunk(c.getLong(0), c.getDouble(1), c.getString(2))) } }
+    /** One row of searchable text, with the row id that ranking refers to. */
+    data class ChunkText(val id: Long, val episodeId: Long, val text: String)
+
+    /**
+     * Searchable text a page at a time, ordered by episode and then row: rows after the
+     * (episode, row) pair given, so a large library is never loaded at once.
+     */
+    fun chunkTextPage(afterEpisodeId: Long, afterId: Long, limit: Int): List<ChunkText> = readableDatabase.rawQuery(
+        // A row value lets SQLite seek straight to the page in idx_chunks_ep (which ends in id) instead of scanning from the start.
+        "SELECT id,episode_id,text FROM chunks WHERE (episode_id,id)>(?,?) ORDER BY episode_id,id LIMIT ?",
+        arrayOf("$afterEpisodeId", "$afterId", "$limit"),
+    ).use { c -> buildList { while (c.moveToNext()) add(ChunkText(c.getLong(0), c.getLong(1), c.getString(2))) } }
+
+    /** The chunks with these row ids. */
+    fun chunksById(ids: Collection<Long>): Map<Long, Chunk> {
+        if (ids.isEmpty()) return emptyMap()
+        return readableDatabase.rawQuery(
+            "SELECT id,episode_id,start_s,text FROM chunks WHERE id IN (${ids.joinToString(",") { "?" }})",
+            ids.map { "$it" }.toTypedArray(),
+        ).use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), Chunk(c.getLong(1), c.getDouble(2), c.getString(3))) } }
+    }
+
+    /** Searchable episodes with these ids. */
+    fun searchableById(ids: Collection<Long>): Map<Long, Episode> {
+        if (ids.isEmpty()) return emptyMap()
+        return query("has_transcript=1 AND id IN (${ids.joinToString(",") { "?" }})", ids.map { "$it" }.toTypedArray(), "id")
+            .associateBy { it.id }
+    }
 
     fun transcriptText(episodeId: Long): String = readableDatabase.rawQuery(
         "SELECT text FROM chunks WHERE episode_id=? ORDER BY id", arrayOf("$episodeId"),
