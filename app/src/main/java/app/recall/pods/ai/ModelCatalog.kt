@@ -145,6 +145,8 @@ data class AiSettings(
     val localModelName: String = "granite4.2:8b",
     val localFastModelName: String = "",
     val localApiKey: String = "",
+    /** The origin ([ServerOrigin]) the key was entered for. A key with no origin is never sent. */
+    val localApiKeyOrigin: String = "",
 )
 
 class AiPreferences(context: Context) {
@@ -161,6 +163,7 @@ class AiPreferences(context: Context) {
             localModelName = prefs.getString("local_model_name", "granite4.2:8b").orEmpty(),
             localFastModelName = prefs.getString("local_fast_model_name", "").orEmpty(),
             localApiKey = prefs.getString("local_api_key", "").orEmpty(),
+            localApiKeyOrigin = prefs.getString("local_api_key_origin", "").orEmpty(),
         )
     }
 
@@ -173,6 +176,7 @@ class AiPreferences(context: Context) {
             .putString("local_model_name", settings.localModelName.trim())
             .putString("local_fast_model_name", settings.localFastModelName.trim())
             .putString("local_api_key", settings.localApiKey.trim())
+            .putString("local_api_key_origin", if (settings.localApiKey.isBlank()) "" else settings.localApiKeyOrigin)
             .apply()
     }
 }

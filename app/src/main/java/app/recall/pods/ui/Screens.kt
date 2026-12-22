@@ -431,6 +431,9 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                             Text(summary, fontFamily = Serif, fontSize = 17.sp, lineHeight = 30.sp, color = c.text)
                             Spacer(Modifier.height(8.dp))
                             Text("Written by AI. It can be wrong.", fontSize = 12.sp, color = c.muted)
+                            // Where a rewrite would send the episode text, before it can be tapped.
+                            if (vm.modelReady) Text("Rewrite summary: " + copy.summaryDisclosure.replaceFirstChar { it.lowercase() },
+                                fontSize = 12.sp, color = c.muted)
                             Spacer(Modifier.height(4.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (vm.modelReady) TextLink("Rewrite summary", { vm.regenerateSummary(live) }, arrow = false)

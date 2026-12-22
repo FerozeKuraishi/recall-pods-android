@@ -524,12 +524,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Contacts the server only when asked to. */
-    fun probeLocalServer(baseUrl: String, apiKey: String) {
+    fun probeLocalServer(baseUrl: String, apiKey: String, keyOrigin: String) {
         clearLocalServer()
         checkingLocalServer = true
         serverJob = viewModelScope.launch {
             try {
-                val found = LocalHttpBackend.fetchModels(baseUrl, apiKey)
+                val found = LocalHttpBackend.fetchModels(baseUrl, apiKey, keyOrigin)
                 localServerModels = found
                 if (found.isEmpty()) localServerError = "Connected, but no chat models were reported."
             } catch (e: CancellationException) { throw e }

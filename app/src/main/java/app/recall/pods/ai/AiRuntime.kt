@@ -10,6 +10,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Coordinates the active provider-agnostic [LlmBackend], device capability profiling,
@@ -30,8 +32,22 @@ object AiRuntime {
 
     fun settings(context: Context): AiSettings = AiPreferences(context.applicationContext).read()
 
+    /** Goes up on every settings save, so a job started under older settings knows to stop. */
+    private val generation = AtomicLong()
+
     fun saveSettings(context: Context, settings: AiSettings) {
         AiPreferences(context.applicationContext).save(settings)
+        generation.incrementAndGet()
+    }
+
+    /**
+     * The backend for one job (an answer, a summary, one search rewrite), fixed when the job starts.
+     * A model server's address and key are copied, and the job stops if the settings change.
+     */
+    suspend fun session(context: Context): AiSession {
+        val started = generation.get()
+        val b = backend(context)
+        return AiSession(if (b is LocalHttpBackend) b.pinned() else b) { generation.get() == started }
     }
 
     fun activeSpec(context: Context): ModelSpec =
@@ -158,4 +174,26 @@ object AiRuntime {
         }
         ModelCatalog.all(context).first { it.fileName == safeName }
     }
+}
+
+/** The AI settings changed while a job was running, so it stopped instead of switching destination. */
+class AiSettingsChanged : IOException("The AI settings changed, so this was stopped. Try again.")
+
+/** One job's backend. Every call first checks that the settings it started under still apply. */
+class AiSession internal constructor(private val backend: LlmBackend, private val stillCurrent: () -> Boolean) {
+    val contextTokens: Int get() = backend.contextTokens
+
+    suspend fun isReady(): Boolean = backend.status() is BackendStatus.Ready
+
+    fun streamComplete(req: CompletionRequest): Flow<String> = kotlinx.coroutines.flow.flow {
+        ensureCurrent()
+        backend.streamComplete(req).collect { ensureCurrent(); emit(it) }
+    }
+
+    suspend fun complete(system: String, prompt: String, temperature: Double = 0.3, fast: Boolean = false): String {
+        ensureCurrent()
+        return backend.complete(CompletionRequest(system, prompt, temperature, fast = fast)).also { ensureCurrent() }
+    }
+
+    private fun ensureCurrent() { if (!stillCurrent()) throw AiSettingsChanged() }
 }
