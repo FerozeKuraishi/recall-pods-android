@@ -22,7 +22,7 @@ object Transcripts {
             val lines = block.lines()
             val idx = lines.indexOfFirst { timeLine.containsMatchIn(it) }
             if (idx < 0) continue
-            val m = timeLine.find(lines[idx])!!.groupValues
+            val m = timeLine.find(lines[idx])?.groupValues ?: continue
             val body = lines.drop(idx + 1).joinToString(" ") { it.replace(Regex("<[^>]+>"), "").trim() }.trim()
             if (body.isNotEmpty()) out += Segment(seconds(m[1], m[2], m[3], m[4]), seconds(m[5], m[6], m[7], m[8]), body)
         }

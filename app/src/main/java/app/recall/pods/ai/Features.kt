@@ -6,7 +6,10 @@ import app.recall.pods.data.Store
 import app.recall.pods.feed.Net
 import app.recall.pods.model.Candidate
 import app.recall.pods.model.Episode
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -41,10 +44,11 @@ object Discover {
     /** Plain directory search first; the model only rewrites vague input into a better query. */
     private suspend fun searchWithFallback(context: Context, term: String): List<Candidate> {
         val direct = attempt { Net.searchDirectory(term) }
-        if (!direct.getOrNull().isNullOrEmpty() || !AiRuntime.isReady(context)) return firstHits(direct)
+        if (!direct.getOrNull().isNullOrEmpty()) return firstHits(direct)
+        val ai = AiRuntime.session(context)
+        if (!ai.isReady()) return firstHits(direct)
         val rewritten = attempt {
-            AiRuntime.complete(
-                context,
+            ai.complete(
                 "You turn a person's description of a podcast into a short search query of the most likely show title " +
                     "or distinctive keywords. Reply with only the query, no quotes, no explanation.",
                 term, temperature = 0.1, fast = true,
@@ -87,20 +91,22 @@ object Summarizer {
         "Write 3 to 5 plain sentences, then a short bullet list of key topics. No preamble."
 
     /** Scales prompt window size cleanly to the active model's context budget. */
+    /** Clamped before the arithmetic, so a huge reported context can't wrap around. Same results otherwise. */
     internal fun windowCharsForContext(contextTokens: Int): Int =
-        ((contextTokens - 768).coerceAtLeast(1024) * 2).coerceIn(2400, 7500)
+        (contextTokens.coerceIn(1968, 4518) - 768) * 2
 
     /** Streams progressive summary text and persists the final summary in [store]. */
     fun summarizeStream(context: Context, store: Store, ep: Episode): Flow<String> = flow {
         val text = store.transcriptText(ep.id).ifBlank { ep.title + ". " + ep.description }
-        val windowChars = windowCharsForContext(AiRuntime.contextTokens(context))
+        // Every part of this summary goes to the provider chosen when it started.
+        val ai = AiRuntime.session(context)
+        val windowChars = windowCharsForContext(ai.contextTokens)
         val windows = text.chunked(windowChars).let { w ->
             if (w.size <= MAX_WINDOWS) w else (0 until MAX_WINDOWS).map { w[it * (w.size - 1) / (MAX_WINDOWS - 1)] }
         }
         var finalSummary = ""
         if (windows.size == 1) {
-            AiRuntime.streamComplete(
-                context,
+            ai.streamComplete(
                 CompletionRequest(SYSTEM, "Summarize this episode \"${ep.title}\":\n\n${windows[0]}"),
             ).collect { partial ->
                 finalSummary = partial
@@ -109,10 +115,9 @@ object Summarizer {
         } else {
             val parts = windows.mapIndexed { idx, chunk ->
                 emit("Reading part ${idx + 1} of ${windows.size}…")
-                AiRuntime.complete(context, SYSTEM, "Summarize this part of the episode \"${ep.title}\":\n\n$chunk", fast = true)
+                ai.complete(SYSTEM, "Summarize this part of the episode \"${ep.title}\":\n\n$chunk", fast = true)
             }
-            AiRuntime.streamComplete(
-                context,
+            ai.streamComplete(
                 CompletionRequest(
                     SYSTEM,
                     "These are summaries of consecutive parts of one episode. Merge them into one summary " +
@@ -124,8 +129,12 @@ object Summarizer {
                 emit(partial)
             }
         }
-        if (finalSummary.isNotBlank()) store.setSummary(ep.id, finalSummary)
+        // One write, after the model finished. Failures before this leave the saved summary alone.
+        val toSave = summaryToSave(finalSummary) ?: throw IOException("The model returned an empty summary.")
+        withContext(Dispatchers.IO) { store.saveSummary(ep, toSave) }
     }
+
+    internal fun summaryToSave(text: String): String? = text.trim().ifEmpty { null }
 
     suspend fun summarize(context: Context, store: Store, ep: Episode): String {
         var last = ""
@@ -151,7 +160,8 @@ object Ask {
             return@flow
         }
 
-        val maxExcerpt = excerptCharsForContext(AiRuntime.contextTokens(context))
+        val ai = AiRuntime.session(context)
+        val maxExcerpt = excerptCharsForContext(ai.contextTokens)
         val eps = store.searchable().associateBy { it.id }
         val sources = hits.mapIndexedNotNull { i, idx ->
             val c = chunks[idx]
@@ -165,7 +175,7 @@ object Ask {
             "Answer in at most 4 short sentences and cite excerpt numbers like [1] after the claims they support."
         val prompt = "Question: $question\n\nExcerpts:\n$evidence"
 
-        AiRuntime.streamComplete(context, CompletionRequest(system, prompt)).collect { partial ->
+        ai.streamComplete(CompletionRequest(system, prompt)).collect { partial ->
             emit(Answer(partial, sources))
         }
     }

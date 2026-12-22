@@ -36,6 +36,10 @@ object Net {
      * Streams [url] into [dest] via a `.part` file. Supports HTTP Range resume when [resume] is
      * true, optional Bearer auth (e.g. Hugging Face token), and optional SHA-256 verification.
      */
+    /** The token goes only to an https address. OkHttp also drops it when a redirect changes host or scheme. */
+    internal fun bearerHeader(url: String, token: String?): String? =
+        token?.trim()?.takeIf { it.isNotEmpty() && url.trim().startsWith("https://", ignoreCase = true) }?.let { "Bearer $it" }
+
     fun download(
         url: String,
         dest: File,
@@ -49,7 +53,7 @@ object Net {
         val existingBytes = if (resume && part.isFile) part.length() else 0L
 
         val reqBuilder = Request.Builder().url(url).header("User-Agent", UA)
-        if (!bearerToken.isNullOrBlank()) reqBuilder.header("Authorization", "Bearer ${bearerToken.trim()}")
+        bearerHeader(url, bearerToken)?.let { reqBuilder.header("Authorization", it) }
         if (existingBytes > 0L) reqBuilder.header("Range", "bytes=$existingBytes-")
 
         client.newCall(reqBuilder.build()).execute().use { r ->

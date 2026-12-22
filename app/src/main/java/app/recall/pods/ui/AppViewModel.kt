@@ -32,6 +32,7 @@ import app.recall.pods.data.MemorySaverPreferences
 import app.recall.pods.data.StorageSnapshot
 import app.recall.pods.data.Store
 import app.recall.pods.data.Sync
+import app.recall.pods.data.sameEpisode
 import app.recall.pods.feed.Net
 import app.recall.pods.model.Candidate
 import app.recall.pods.model.Episode
@@ -107,6 +108,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var answer by mutableStateOf<Answer?>(null); private set
     var summarizing by mutableStateOf<Long?>(null); private set
     var streamingSummary by mutableStateOf<String?>(null); private set
+    /** The last failed summary: episode id and message. Cleared when another attempt starts. */
+    var summaryError by mutableStateOf<Pair<Long, String>?>(null); private set
 
     private var lastObservedWorkState: WorkInfo.State? = null
 
@@ -166,6 +169,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun openEpisodeDetail(ep: Episode?) {
         openEpisode = ep
         clearRemoveError()
+        // A failure from an earlier visit is stale once you open another page.
+        if (summaryError?.first != ep?.id) summaryError = null
         if (ep == null) return
         viewModelScope.launch {
             val live = withContext(Dispatchers.IO) { store.episode(ep.id) }
@@ -399,7 +404,50 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         } finally { busy = null }
     }
 
-    fun unsubscribe(show: Show, onDone: () -> Unit = {}) = remove(onDone) { Sync.unsubscribe(app, show.id) }
+    fun unsubscribe(show: Show, onDone: () -> Unit = {}) =
+        remove({ forgetShow(show.id); onDone() }) { Sync.unsubscribe(app, show.id) }
+
+    /**
+     * After a show is deleted nothing on screen, and nothing still running, may point at its
+     * episodes. Runs only when the deletion succeeded, so a failed one leaves sources usable.
+     */
+    private fun forgetShow(showId: Long) {
+        when {
+            // The sources of an answer in progress aren't known yet, so it is stopped either way.
+            aiBusy -> {
+                stopAsk()
+                askError = "A show was removed while this answer was being written. Ask again."
+            }
+            answerCitesShow(answer, showId) -> {
+                stopAsk()
+                askError = "This answer quoted a show you unsubscribed from, so it was removed. Ask again."
+            }
+        }
+        if (summarizingEpisode?.showId == showId) summaryJob?.cancel()
+        if (openEpisode?.showId == showId) openEpisode = null
+    }
+
+    /** Ends the current answer. Anything the old request still emits is ignored. */
+    private fun stopAsk() {
+        askToken++
+        askJob?.cancel()
+        aiBusy = false
+        answer = null
+    }
+
+    /**
+     * Plays the episode as it is stored now, read off the main thread, so a source or row on screen
+     * that belongs to a deleted show can't stream its cached address or reach another show.
+     */
+    fun playLive(ep: Episode, play: (Episode) -> Unit) {
+        viewModelScope.launch {
+            val live = try { withContext(Dispatchers.IO) { store.episode(ep.id) } }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { null }
+            if (sameEpisode(ep, live)) play(live!!)
+            else message = "This episode is no longer in your library."
+        }
+    }
 
     fun setEpisodeSelection(show: Show, keepLatest: Int) = launchIO {
         busy = "Updating episodes for ${show.title}..."
@@ -520,12 +568,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Contacts the server only when asked to. */
-    fun probeLocalServer(baseUrl: String, apiKey: String) {
+    fun probeLocalServer(baseUrl: String, apiKey: String, keyOrigin: String) {
         clearLocalServer()
         checkingLocalServer = true
         serverJob = viewModelScope.launch {
             try {
-                val found = LocalHttpBackend.fetchModels(baseUrl, apiKey)
+                val found = LocalHttpBackend.fetchModels(baseUrl, apiKey, keyOrigin)
                 localServerModels = found
                 if (found.isEmpty()) localServerError = "Connected, but no chat models were reported."
             } catch (e: CancellationException) { throw e }
@@ -542,19 +590,30 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         localServerError = null
     }
 
+    private var summaryJob: Job? = null
+    private var summarizingEpisode: Episode? = null
+
     fun summarize(ep: Episode) {
         if (summarizing != null) return
         summarizing = ep.id
+        summarizingEpisode = ep
         streamingSummary = ""
-        viewModelScope.launch {
+        summaryError = null
+        summaryJob = viewModelScope.launch {
             try {
                 Summarizer.summarizeStream(app, store, ep).collect { partial ->
                     streamingSummary = partial
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { message = "Could not summarize: ${e.message}" }
+            catch (e: Exception) {
+                val text = "Could not summarize: ${e.message}"
+                summaryError = ep.id to text
+                // The episode page shows it inline; elsewhere it still needs saying.
+                if (openEpisode?.id != ep.id) message = text
+            }
             finally {
                 summarizing = null
+                summarizingEpisode = null
                 streamingSummary = null
                 lastAiStats = AiRuntime.lastStats
                 reload()
@@ -564,20 +623,15 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun clearSummary(ep: Episode) {
         if (summarizing == ep.id) return
+        if (summaryError?.first == ep.id) summaryError = null
         viewModelScope.launch {
             withContext(Dispatchers.IO) { store.setSummary(ep.id, null) }
             reload()
         }
     }
 
-    fun regenerateSummary(ep: Episode) {
-        if (summarizing != null) return
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.setSummary(ep.id, null) }
-            reload()
-            summarize(ep)
-        }
-    }
+    /** The saved summary stays until the new one is complete; only Clear summary deletes it. */
+    fun regenerateSummary(ep: Episode) = summarize(ep)
 
     /** The question the answer on screen belongs to, separate from the text being typed. */
     var askedQuestion by mutableStateOf<String?>(null); private set
@@ -587,25 +641,30 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     /** The model that was asked, which may no longer be the selected one. */
     var answerModel by mutableStateOf(""); private set
 
+    private var askJob: Job? = null
+    /** Identifies the current request; a stopped one can't write its late output. */
+    private var askToken = 0L
+
     fun ask(question: String) {
         if (aiBusy || question.isBlank()) return
         val q = question.trim()
+        val token = ++askToken
         aiBusy = true
         answer = null
         askError = null
         askedQuestion = q
         answerModel = activeModel.displayName
         askRequest++
-        viewModelScope.launch {
+        askJob = viewModelScope.launch {
             try {
                 Ask.askStream(app, store, q).collect { partial ->
-                    answer = partial
+                    if (token == askToken) answer = partial
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                askError = "The answer could not be finished. Check the AI model or server and try again."
+                if (token == askToken) askError = "The answer could not be finished. Check the AI model or server and try again."
             } finally {
-                aiBusy = false
+                if (token == askToken) aiBusy = false
                 lastAiStats = AiRuntime.lastStats
             }
         }
@@ -635,3 +694,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         val installed: Set<String>,
     )
 }
+
+/** Whether [answer] quotes any episode of [showId]. */
+internal fun answerCitesShow(answer: Answer?, showId: Long): Boolean =
+    answer?.sources?.any { it.episode.showId == showId } == true

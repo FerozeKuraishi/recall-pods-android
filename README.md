@@ -2,8 +2,11 @@
 
 An Android podcast app that stays light: subscribe to shows, get the **latest
 episodes** automatically, and let old ones **delete themselves**. The AI features
-(find a show, summarize, search and ask) run **on the phone** with Gemma 4 E2B
-through LiteRT-LM. No cloud AI, no account.
+(find a show, summarize, search and ask) can run **on the phone** (Gemma 4 through
+LiteRT-LM, or Android's built-in Gemini Nano), or on a model server you run yourself.
+No account, and no AI service run by the developer. What leaves the phone is listed in the
+[privacy policy](docs/legal/privacy-policy.md) and, in detail, in
+[store-listing/PLAY_CONSOLE_GUIDE.md](store-listing/PLAY_CONSOLE_GUIDE.md).
 
 It is the pocket companion to [Recall](../Podcasts/app), the desktop library. The phone
 app starts empty and keeps only what you choose; the desktop keeps everything.
@@ -68,10 +71,12 @@ Set these in your user-level `~/.gradle/gradle.properties`, never in this repo:
 |---|---|
 | `RECALL_STORE_FILE` | Path to the upload keystore (key alias `upload`). Without it the bundle is unsigned |
 | `RECALL_STORE_PASSWORD` | Password for the keystore and the key |
-| `RECALL_REPORT_URL` | HTTPS address that receives reports about AI text. Without it the Report buttons are hidden |
+| `RECALL_REPORT_URL` | HTTPS address that receives reports about AI text, sent from inside the app. Release builds stop with an error without a valid one |
+| `RECALL_SUPPORT_EMAIL` | Optional support address for "Email support instead". Defaults to the address in the privacy policy |
+| `RECALL_ALLOW_MISSING_REPORT_URL` | `true` allows a release build without a report address, for local testing only. Never upload such a build |
 
-The privacy policy is [docs/legal/privacy-policy.md](docs/legal/privacy-policy.md). The app shows the same file, so
-replace `CONTACT_EMAIL_HERE` before releasing.
+The privacy policy is [docs/legal/privacy-policy.md](docs/legal/privacy-policy.md). The app shows the same file, and the
+published copy comes from `main`, so update both together.
 
 ## Status
 

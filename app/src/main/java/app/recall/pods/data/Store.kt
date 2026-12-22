@@ -16,11 +16,19 @@ import app.recall.pods.policy.EpState
 import app.recall.pods.policy.Retention
 import java.io.File
 
+/** The next id: above every id handed out before ([lastIssued]) and every row still present ([maxPresent]). */
+internal fun nextId(lastIssued: Long, maxPresent: Long): Long = maxOf(lastIssued, maxPresent, 0L) + 1
+
+/** [live] is the row [saved] was read from: still there, in the same show, for the same feed item. */
+internal fun sameEpisode(saved: Episode, live: Episode?): Boolean =
+    live != null && live.id == saved.id && live.showId == saved.showId && live.guid == saved.guid
+
 /** All persistent state: subscriptions, episodes and the text chunks used for search. */
 class Store private constructor(private val context: Context) :
-    SQLiteOpenHelper(context, "recall-pods.db", null, 3) {
+    SQLiteOpenHelper(context, "recall-pods.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
+        createIdCounters(db)
         db.execSQL(
             """CREATE TABLE shows(
                 id INTEGER PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL DEFAULT '',
@@ -67,6 +75,39 @@ class Store private constructor(private val context: Context) :
                     ELSE 'NONE' END""",
             )
         }
+        if (oldVersion < 4) {
+            createIdCounters(db)
+            // Ids deleted before this version can't be known, except from audio files left behind.
+            val fileMax = File(context.filesDir, "episodes").list().orEmpty()
+                .maxOfOrNull { it.substringBefore('.').toLongOrNull() ?: 0L } ?: 0L
+            db.execSQL("INSERT OR REPLACE INTO id_counters(name, last_id) SELECT 'shows', IFNULL(MAX(id), 0) FROM shows")
+            db.execSQL(
+                "INSERT OR REPLACE INTO id_counters(name, last_id) SELECT 'episodes', MAX(IFNULL(MAX(id), 0), ?) FROM episodes",
+                arrayOf(fileMax),
+            )
+        }
+    }
+
+    /**
+     * SQLite gives a new row the highest id plus one, so deleting a show frees its ids for the next
+     * subscription. The player, saved positions, summaries and audio file names all refer to an
+     * episode by id, so a reused id would hand one show's state to another. These counters make
+     * every show and episode id new.
+     */
+    private fun createIdCounters(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS id_counters(name TEXT PRIMARY KEY, last_id INTEGER NOT NULL)")
+    }
+
+    /** Inserts with an id never used before in [table]. Returns the id, or -1 if a unique key already exists. */
+    private fun insertWithNewId(db: SQLiteDatabase, table: String, cv: ContentValues): Long {
+        val counter = db.rawQuery("SELECT last_id FROM id_counters WHERE name=?", arrayOf(table))
+            .use { if (it.moveToFirst()) it.getLong(0) else 0L }
+        val maxId = db.rawQuery("SELECT IFNULL(MAX(id), 0) FROM $table", null).use { it.moveToFirst(); it.getLong(0) }
+        val id = nextId(counter, maxId)
+        cv.put("id", id)
+        if (db.insertWithOnConflict(table, null, cv, SQLiteDatabase.CONFLICT_IGNORE) <= 0) return -1
+        db.execSQL("INSERT OR REPLACE INTO id_counters(name, last_id) VALUES(?, ?)", arrayOf<Any>(table, id))
+        return id
     }
 
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
@@ -96,8 +137,14 @@ class Store private constructor(private val context: Context) :
             put("title", feed.title); put("author", feed.author); put("feed_url", feedUrl)
             put("art_url", feed.artUrl); put("keep_latest", keepLatest); put("added_at", System.currentTimeMillis())
         }
-        val id = writableDatabase.insertWithOnConflict("shows", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
-        val showId = if (id > 0) id else shows().first { it.feedUrl == feedUrl }.id
+        val db = writableDatabase
+        val showId: Long
+        db.beginTransaction()
+        try {
+            val id = insertWithNewId(db, "shows", cv)
+            showId = if (id > 0) id else shows().first { it.feedUrl == feedUrl }.id
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
         upsertEpisodes(showId, feed)
         return showId
     }
@@ -171,7 +218,7 @@ class Store private constructor(private val context: Context) :
                     put("audio_url", e.audioUrl); put("duration_s", e.durationS); put("description", e.description)
                     put("art_url", e.artUrl); put("transcript_url", e.transcriptUrl)
                 }
-                if (db.insertWithOnConflict("episodes", null, cv, SQLiteDatabase.CONFLICT_IGNORE) > 0) added++
+                if (insertWithNewId(db, "episodes", cv) > 0) added++
             }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
@@ -190,6 +237,15 @@ class Store private constructor(private val context: Context) :
     fun setSummary(id: Long, summary: String?) = update(id) {
         if (summary != null) put("summary", summary) else putNull("summary")
     }
+    /**
+     * Saves a finished summary only while [ep] is still the same episode of the same show, so a
+     * summary that finishes after an unsubscribe can't land on a row SQLite has since reused.
+     */
+    fun saveSummary(ep: Episode, summary: String): Boolean =
+        writableDatabase.update(
+            "episodes", ContentValues().apply { put("summary", summary) },
+            "id=? AND show_id=? AND guid=?", arrayOf("${ep.id}", "${ep.showId}", ep.guid),
+        ) > 0
     fun setTranscriptionStatus(id: Long, status: TranscriptionStatus) = update(id) { put("transcription_status", status.name) }
     fun markPlayed(id: Long, played: Boolean) = update(id) {
         put("played", if (played) 1 else 0)

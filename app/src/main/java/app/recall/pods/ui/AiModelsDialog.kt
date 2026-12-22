@@ -82,6 +82,8 @@ import app.recall.pods.ai.DeviceProfiler
 import app.recall.pods.ai.ModelCatalog
 import app.recall.pods.ai.ModelSpec
 import app.recall.pods.ai.RuntimeKind
+import app.recall.pods.ai.ServerCheck
+import app.recall.pods.ai.ServerPolicy
 import app.recall.pods.model.Show
 import kotlinx.coroutines.launch
 
@@ -101,7 +103,13 @@ fun AiModelsDialog(vm: AppViewModel, onClose: () -> Unit) {
     var localUrl by remember(settings.localBaseUrl) { mutableStateOf(settings.localBaseUrl) }
     var localModel by remember(settings.localModelName) { mutableStateOf(settings.localModelName) }
     var localFastModel by remember(settings.localFastModelName) { mutableStateOf(settings.localFastModelName) }
-    var localKey by remember(settings.localApiKey) { mutableStateOf(settings.localApiKey) }
+    // A saved key is offered again only together with the address it was entered for.
+    val savedKeyUsable = settings.localApiKey.isNotBlank() && settings.localApiKeyOrigin.isNotBlank()
+    var localKey by remember(settings.localApiKey, settings.localApiKeyOrigin) { mutableStateOf(if (savedKeyUsable) settings.localApiKey else "") }
+    var keyOrigin by remember(settings.localApiKeyOrigin) { mutableStateOf(if (savedKeyUsable) settings.localApiKeyOrigin else "") }
+    val urlCheck = ServerPolicy.check(localUrl)
+    val urlOrigin = ServerPolicy.originOf(localUrl)
+    val keyProblem = ServerPolicy.problem(localUrl, localKey, keyOrigin)
     var hfToken by remember(settings.hfToken) { mutableStateOf(settings.hfToken) }
 
     var advanced by rememberSaveable { mutableStateOf(false) }
@@ -162,21 +170,40 @@ fun AiModelsDialog(vm: AppViewModel, onClose: () -> Unit) {
                             Spacer(Modifier.height(8.dp))
                             Text("Connect to a model server you run, such as Ollama or LM Studio on your computer. Enter its address, for example http://192.168.1.20:11434. The phone must be able to reach it.",
                                 fontSize = 12.sp, lineHeight = 18.sp, color = c.muted)
+                            Spacer(Modifier.height(4.dp))
+                            Text("Plain http:// works only for this phone and your home network; other servers need https://. An API key needs https://, unless the server runs on this phone. Changing the address clears the key.",
+                                fontSize = 12.sp, lineHeight = 18.sp, color = c.muted)
                             Spacer(Modifier.height(10.dp))
                             OutlinedTextField(
-                                value = localUrl, onValueChange = { localUrl = it; vm.clearLocalServer() }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                value = localUrl, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                onValueChange = {
+                                    localUrl = it; vm.clearLocalServer()
+                                    // The key belongs to one address: a different or invalid address drops it.
+                                    if (ServerPolicy.originOf(it) != keyOrigin) { localKey = ""; keyOrigin = "" }
+                                },
                                 label = { Text("Server address") }, placeholder = { Text("http://192.168.1.20:11434") }, colors = fieldColors,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                             )
+                            (urlCheck as? ServerCheck.Blocked)?.takeIf { localUrl.isNotBlank() }?.let {
+                                Spacer(Modifier.height(4.dp))
+                                Text(it.reason, fontSize = 12.sp, color = c.ochre)
+                            }
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
-                                value = localKey, onValueChange = { localKey = it; vm.clearLocalServer() }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                value = localKey, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = urlOrigin.isNotEmpty(),
+                                onValueChange = { localKey = it; keyOrigin = if (it.isBlank()) "" else urlOrigin; vm.clearLocalServer() },
                                 label = { Text("API key (optional)") }, colors = fieldColors,
                                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             )
+                            val keyNote = keyProblem?.takeIf { localKey.isNotBlank() }
+                                ?: "Your saved API key needs to be entered again.".takeIf { settings.localApiKey.isNotBlank() && !savedKeyUsable && localKey.isBlank() }
+                            keyNote?.let {
+                                Spacer(Modifier.height(4.dp))
+                                Text(it, fontSize = 12.sp, color = c.ochre)
+                            }
                             Spacer(Modifier.height(10.dp))
-                            QuietButton(if (vm.checkingLocalServer) "Connecting…" else "Fetch models", { vm.probeLocalServer(localUrl, localKey) },
-                                icon = Icons.Default.Refresh, enabled = !vm.checkingLocalServer && safeServerLabel(localUrl) != null)
+                            QuietButton(if (vm.checkingLocalServer) "Connecting…" else "Fetch models", { vm.probeLocalServer(localUrl, localKey, keyOrigin) },
+                                icon = Icons.Default.Refresh, enabled = !vm.checkingLocalServer && keyProblem == null)
                             vm.localServerError?.let {
                                 Spacer(Modifier.height(6.dp))
                                 Text(it, fontSize = 12.sp, color = c.ochre)
@@ -246,10 +273,11 @@ fun AiModelsDialog(vm: AppViewModel, onClose: () -> Unit) {
                                         localModelName = localModel.trim(),
                                         localFastModelName = localFastModel.trim(),
                                         localApiKey = localKey.trim(),
+                                        localApiKeyOrigin = if (localKey.isBlank()) "" else keyOrigin,
                                     ),
                                 )
                                 scope.launch { listState.animateScrollToItem(0) }
-                            }, enabled = safeServerLabel(localUrl) != null && localModel.isNotBlank())
+                            }, enabled = keyProblem == null && localModel.isNotBlank())
                         }
                         Spacer(Modifier.height(14.dp))
                         QuietButton(if (advanced) "Hide advanced settings" else "Advanced settings", { advanced = !advanced })

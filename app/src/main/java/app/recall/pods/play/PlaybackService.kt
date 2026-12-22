@@ -17,6 +17,8 @@ import app.recall.pods.MainActivity
 import app.recall.pods.R
 import app.recall.pods.data.Store
 import app.recall.pods.data.Sync
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -80,6 +82,14 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(openAppIntent)
             .setMediaButtonPreferences(listOf(back15, forward30))
+            .setCallback(object : MediaSession.Callback {
+                // setMediaItems also comes through here.
+                override fun onAddMediaItems(
+                    mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
+                ): ListenableFuture<MutableList<MediaItem>> =
+                    if (mayLoadMedia(controller.packageName, packageName)) super.onAddMediaItems(mediaSession, controller, mediaItems)
+                    else Futures.immediateFailedFuture(SecurityException("Only Recall Pods can choose what plays."))
+            })
             .build()
 
         val store = Store.get(this)

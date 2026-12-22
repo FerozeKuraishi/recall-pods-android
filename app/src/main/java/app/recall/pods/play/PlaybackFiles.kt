@@ -12,6 +12,14 @@ object PlaybackFiles {
 }
 
 /**
+ * Whether a controller may load audio into the player. Any controller (Bluetooth, lock screen, Android
+ * Auto) may play, pause and seek, but only this app may choose what is loaded: the player saves
+ * positions and played state under the loaded item's episode id, and played episodes can be cleaned up.
+ */
+internal fun mayLoadMedia(controllerPackage: String, ownPackage: String): Boolean =
+    controllerPackage.isNotEmpty() && controllerPackage == ownPackage
+
+/**
  * Where an episode should start next time: the beginning once it has been heard to the end, otherwise where it stopped.
  * [durationMs] must be the player's own length (zero or less when unknown). The length in a feed is often shorter than
  * the real audio, because hosts insert ads.

@@ -315,7 +315,10 @@ fun EpisodeRow(ep: Episode, showTitle: String, player: PlayerState, vm: AppViewM
                 Icon(if (ep.kept) Icons.Default.PushPin else Icons.Outlined.PushPin, if (ep.kept) "Stop protecting from cleanup" else "Protect from cleanup",
                     tint = if (ep.kept) c.ochre else c.muted, modifier = Modifier.size(20.dp))
             }
-            PlayCircle(playing, { if (player.currentId == ep.id) player.toggle() else player.play(ep, showTitle, showArtUrl = showArt) })
+            PlayCircle(playing, {
+                if (player.currentId == ep.id) player.toggle()
+                else vm.playLive(ep) { player.play(it, showTitle, showArtUrl = showArt) }
+            })
         }
         Hairline()
     }
@@ -395,7 +398,7 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                             PlayerSlider(player)
                         } else {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PrimaryButton(if (live.downloaded) "Play" else "Stream", { player.play(live, showTitle, showArtUrl = showArt) }, icon = Icons.Default.PlayArrow)
+                                PrimaryButton(if (live.downloaded) "Play" else "Stream", { vm.playLive(live) { player.play(it, showTitle, showArtUrl = showArt) } }, icon = Icons.Default.PlayArrow)
                                 if (!live.downloaded) QuietButton("Download", { vm.download(live) }, icon = Icons.Default.Download)
                                 else QuietButton("Remove", { vm.clearRemoveError(); confirmRemove = true }, icon = Icons.Default.Delete, enabled = !vm.removing)
                             }
@@ -431,6 +434,9 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                             Text(summary, fontFamily = Serif, fontSize = 17.sp, lineHeight = 30.sp, color = c.text)
                             Spacer(Modifier.height(8.dp))
                             Text("Written by AI. It can be wrong.", fontSize = 12.sp, color = c.muted)
+                            // Where a rewrite would send the episode text, before it can be tapped.
+                            if (vm.modelReady) Text("Rewrite summary: " + copy.summaryDisclosure.replaceFirstChar { it.lowercase() },
+                                fontSize = 12.sp, color = c.muted)
                             Spacer(Modifier.height(4.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (vm.modelReady) TextLink("Rewrite summary", { vm.regenerateSummary(live) }, arrow = false)
@@ -458,6 +464,16 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                                 } + " " + copy.summaryDisclosure,
                                 fontSize = 11.sp, color = c.muted,
                             )
+                        }
+                    }
+                    // A failed attempt leaves any saved summary in place and says so here.
+                    vm.summaryError?.takeIf { it.first == live.id && vm.summarizing != live.id }?.let { (_, error) ->
+                        Spacer(Modifier.height(12.dp))
+                        Notice(error, c.danger)
+                        if (summary != null) Text("Your saved summary was kept.", fontSize = 12.sp, color = c.muted)
+                        if (vm.modelReady) {
+                            Spacer(Modifier.height(4.dp))
+                            TextLink("Try again", { vm.summarize(live) }, arrow = false)
                         }
                     }
                     Spacer(Modifier.height(30.dp))
@@ -913,7 +929,7 @@ private fun SourceCard(s: Source, vm: AppViewModel, player: PlayerState) {
             Row(
                 Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button) {
                     val showArt = vm.shows.firstOrNull { it.id == s.episode.showId }?.artUrl
-                    player.play(s.episode, vm.showTitle(s.episode.showId), showArtUrl = showArt, startPositionMs = startMs)
+                    vm.playLive(s.episode) { player.play(it, vm.showTitle(it.showId), showArtUrl = showArt, startPositionMs = startMs) }
                 }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
