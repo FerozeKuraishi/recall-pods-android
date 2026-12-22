@@ -147,7 +147,22 @@ data class AiSettings(
     val localApiKey: String = "",
     /** The origin ([ServerOrigin]) the key was entered for. A key with no origin is never sent. */
     val localApiKeyOrigin: String = "",
+    /** Whether a model has been saved, as opposed to [selectedModelId] being the built-in default. */
+    val modelChosen: Boolean = false,
 )
+
+/**
+ * A phone where Gemini Nano is already ready starts with it instead of a 2.5 GB download. This applies
+ * only while no model has been saved, and never takes over from a default model whose file is on the
+ * phone or downloading.
+ */
+internal fun shouldDefaultToSystemAi(
+    settings: AiSettings,
+    systemAiReady: Boolean,
+    defaultInstalled: Boolean,
+    defaultDownloading: Boolean,
+): Boolean = !settings.modelChosen && systemAiReady &&
+    settings.selectedModelId == ModelCatalog.GEMMA_4_E2B_ID && !defaultInstalled && !defaultDownloading
 
 class AiPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("ai-settings", Context.MODE_PRIVATE)
@@ -164,6 +179,7 @@ class AiPreferences(context: Context) {
             localFastModelName = prefs.getString("local_fast_model_name", "").orEmpty(),
             localApiKey = prefs.getString("local_api_key", "").orEmpty(),
             localApiKeyOrigin = prefs.getString("local_api_key_origin", "").orEmpty(),
+            modelChosen = prefs.contains("selected_model"),
         )
     }
 

@@ -27,6 +27,7 @@ import app.recall.pods.ai.ModelCatalog
 import app.recall.pods.ai.ModelSpec
 import app.recall.pods.ai.RuntimeKind
 import app.recall.pods.ai.Summarizer
+import app.recall.pods.ai.shouldDefaultToSystemAi
 import app.recall.pods.data.CleanupFile
 import app.recall.pods.data.MemorySaverPreferences
 import app.recall.pods.data.StorageSnapshot
@@ -198,14 +199,23 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshAiState() {
+        val fileDownloading = downloadingModelId != null
         viewModelScope.launch {
             val state = withContext(Dispatchers.IO) {
                 val facts = DeviceProfiler.inspect(app)
+                val aiCore = AiRuntime.aiCoreStatus(app)
+                val default = ModelCatalog.findById(app, ModelCatalog.GEMMA_4_E2B_ID)
+                if (shouldDefaultToSystemAi(
+                        AiRuntime.settings(app),
+                        systemAiReady = aiCore is BackendStatus.Ready,
+                        defaultInstalled = ModelCatalog.isDownloaded(app, default),
+                        defaultDownloading = fileDownloading || modelDownloadPending(),
+                    )
+                ) AiRuntime.switchModel(app, ModelCatalog.GEMINI_NANO_ID)
                 val settings = AiRuntime.settings(app)
                 val allModels = ModelCatalog.all(app)
                 val spec = AiRuntime.activeSpec(app)
                 val status = AiRuntime.status(app)
-                val aiCore = AiRuntime.aiCoreStatus(app)
                 val failed = AiRuntime.crashGuard(app).failedKeys()
                 val installed = allModels.filter { it.isFileBacked && ModelCatalog.isDownloaded(app, it) }.map { it.id }.toSet()
                 AiSnapshot(facts, settings, allModels, spec, status, aiCore, failed, AiRuntime.lastStats, installed)
@@ -221,6 +231,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             installedModels = state.installed
         }
     }
+
+    /** Whether a model file download is queued or running, even if this screen has not heard of it yet. */
+    private fun modelDownloadPending(): Boolean = runCatching {
+        WorkManager.getInstance(app).getWorkInfosForUniqueWork(ModelDownloadWorker.WORK_NAME).get().any { !it.state.isFinished }
+    }.getOrDefault(true)
 
     internal fun modelUi(spec: ModelSpec): ModelUi = modelUi(
         ModelState(
