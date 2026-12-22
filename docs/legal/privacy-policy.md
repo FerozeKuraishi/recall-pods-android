@@ -4,7 +4,7 @@ Effective date: 2026-12-21
 
 Contact: recallpodssupport@gmail.com
 
-Recall Pods is an Android podcast app. It has no account and no ads. The developer runs no server that receives your subscriptions, listening history, questions or summaries.
+Recall Pods is an Android podcast app. It has no account and no ads. The developer runs no server that receives your subscriptions, listening history or questions. The developer receives something from the app only when you choose to send a report about an AI response, as described below.
 
 ## What stays on your phone
 
@@ -19,22 +19,26 @@ The app keeps these in its private storage. Android backup is turned off for the
 
 Every service the app connects to can see your internet address and basic request details, as with any website.
 
-- Podcast hosts provide feeds, cover art, audio and transcripts. Some hosts still use connections that are not encrypted.
+- Podcast hosts provide feeds, cover art, audio and transcripts. Some hosts still use connections that are not encrypted. Hosts often pass audio requests through services that count downloads, and those services see the same request details.
 - Apple's podcast directory receives the words you search for. If a search finds nothing and you have set up an AI model, the model may reword your search and the new words are sent too.
 - If you paste a link to a web page, the app opens that page to find the podcast.
-- Hugging Face provides AI models you choose to download. If you entered a token, it is sent with the download.
+- Hugging Face provides AI models you choose to download. If you entered a token, it is sent with the download, and only over an encrypted connection.
 
 ## AI features
 
 With a downloaded model or Android's built-in AI, your questions, transcripts and summaries are processed on your phone.
 
-If you set up your own model server, your questions, matching excerpts, episode text and podcast searches that need rewording are sent to that server. Its operator is responsible for how they are handled.
+If you set up your own model server, your questions, matching excerpts, episode text and podcast searches that need rewording are sent to that server. Its operator is responsible for how they are handled. A server outside your home network must use an encrypted (https) connection. A server on your home network may use an unencrypted one. An API key you enter is sent only to the address it was entered for, and never over an unencrypted connection unless the server runs on your phone.
 
-Android's built-in AI uses Google's ML Kit. ML Kit does not send your questions or its answers to Google. It does send Google information for diagnostics and usage analytics, such as device and app details, performance measurements and an identifier for this installation of the app.
+Android's built-in AI uses Google's ML Kit, which runs the model on your phone. ML Kit sends Google information for diagnostics and usage analytics, such as device and app details, performance measurements and an identifier for this installation of the app. The app checks whether built-in AI is available each time it starts, so this can happen even if you never use it.
 
 ## Reporting an AI response
 
-If you report an AI response, the app prepares a report for the developer with your reason, your note if you add one, the AI response, the model name and the app version. Unless a report service is configured, the app opens your email app with a draft addressed to the contact email above so you can review and send it yourself. Your question and your subscriptions are not added to the report. An AI response can repeat details from your question, so check it before you send. Reports are used only to review and improve the app's AI features.
+If you report an AI response, the app sends a report to the developer's report service over an encrypted connection. The report contains your reason, your note if you add one, the AI response, the model name, the app version and a random report number. Before you send it, the app shows exactly what will be sent.
+
+Your question, your subscriptions and your settings are not added to the report. An AI response can repeat details from your question, so check it before you send. Reports are used only to review and improve the app's AI features.
+
+You can also choose to email a report instead. The app then opens your email app with a draft to the contact email above, and nothing is sent unless you send that email.
 
 ## Permissions
 
