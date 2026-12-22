@@ -1,5 +1,7 @@
 package app.recall.pods.ai
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -34,8 +36,21 @@ object AiRuntime {
      * guard created while a GPU or NPU is still starting would read that start as a crash.
      */
     fun crashGuard(context: Context): CrashGuard = guard.get {
-        CrashGuard(PrefsCrashGuardStore(context.applicationContext), "${BuildConfig.VERSION_NAME}-${BuildConfig.VERSION_CODE}")
+        val app = context.applicationContext
+        CrashGuard(PrefsCrashGuardStore(app), "${BuildConfig.VERSION_NAME}-${BuildConfig.VERSION_CODE}") { lastExitWasCrash(app) }
     }
+
+    /**
+     * Whether this app's previous process ended in a crash or freeze, rather than being closed or killed
+     * for memory. Unknown counts as a crash, which only costs an accelerator or a model file a retry.
+     */
+    private fun lastExitWasCrash(context: Context): Boolean = runCatching {
+        val am = context.getSystemService(ActivityManager::class.java)
+        val last = am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()
+        last == null || last.reason in setOf(
+            ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR,
+        )
+    }.getOrDefault(true)
 
     fun settings(context: Context): AiSettings = AiPreferences(context.applicationContext).read()
 

@@ -56,7 +56,9 @@ class LiteRtLmBackend(
             return BackendStatus.Unavailable("LiteRT-LM requires a 64-bit device (arm64-v8a or x86_64); this device is ${facts.primaryAbi}.")
         }
         return if (ModelCatalog.isDownloaded(context, spec)) {
-            BackendStatus.Ready
+            val file = ModelCatalog.fileFor(context, spec)
+            if (file != null && crashGuard.isFailed(openKey(file))) BackendStatus.Unavailable(openFailureMessage(spec))
+            else BackendStatus.Ready
         } else if (spec.downloadUrl != null) {
             BackendStatus.NeedsDownload(spec.sizeBytes)
         } else {
@@ -129,13 +131,18 @@ class LiteRtLmBackend(
         runCatching { existing?.close() }
         engine = null
 
+        val open = openKey(file)
+        if (crashGuard.isFailed(open)) throw ModelOpenFailed(openFailureMessage(spec))
         val cache = File(context.cacheDir, "litertlm").apply { mkdirs() }.absolutePath
         val maxTokens = DeviceProfiler.contextBudget(facts, spec)
         var lastError: Throwable? = null
+        // A file nobody verified is the likely cause when even CPU fails, so that failure is remembered.
+        val unverified = spec.sha256 == null
 
         for (acc in candidates) {
-            val key = crashGuard.keyFor(spec.id, acc)
-            if (acc != Accelerator.CPU) crashGuard.beginInit(key)
+            // CPU is the last resort, so a crash there means this file cannot be opened on this phone.
+            val key = if (acc == Accelerator.CPU) open else crashGuard.keyFor(spec.id, acc)
+            crashGuard.beginInit(key)
             val created = runCatching {
                 val backend = when (acc) {
                     Accelerator.NPU -> Backend.NPU(context.applicationInfo.nativeLibraryDir)
@@ -152,7 +159,7 @@ class LiteRtLmBackend(
                 ).also { it.initialize() }
             }
             if (created.isSuccess) {
-                if (acc != Accelerator.CPU) crashGuard.markSuccess(key)
+                crashGuard.markSuccess(key)
                 val eng = created.getOrThrow()
                 engine = eng
                 loadedModelPath = file.absolutePath
@@ -161,11 +168,17 @@ class LiteRtLmBackend(
                 return eng
             } else {
                 lastError = created.exceptionOrNull()
-                if (acc != Accelerator.CPU) crashGuard.markFailed(key)
+                if (acc != Accelerator.CPU || unverified) crashGuard.markFailed(key) else crashGuard.markSuccess(key)
             }
         }
-        throw IllegalStateException("Could not initialize ${spec.displayName}: ${lastError?.message ?: "unknown error"}", lastError)
+        throw ModelOpenFailed(
+            if (unverified) openFailureMessage(spec)
+            else "${spec.displayName} could not be started on this phone. Try again, or choose another model.",
+            lastError,
+        )
     }
+
+    private fun openKey(file: File): String = crashGuard.openKey(spec.id, "${file.length()}-${file.lastModified()}")
 
     private fun readDebugBackendOverride(): Accelerator? {
         if (!BuildConfig.DEBUG) return null
