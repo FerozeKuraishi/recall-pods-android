@@ -6,7 +6,10 @@ import app.recall.pods.data.Store
 import app.recall.pods.feed.Net
 import app.recall.pods.model.Candidate
 import app.recall.pods.model.Episode
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -124,8 +127,12 @@ object Summarizer {
                 emit(partial)
             }
         }
-        if (finalSummary.isNotBlank()) store.setSummary(ep.id, finalSummary)
+        // One write, after the model finished. Failures before this leave the saved summary alone.
+        val toSave = summaryToSave(finalSummary) ?: throw IOException("The model returned an empty summary.")
+        withContext(Dispatchers.IO) { store.saveSummary(ep, toSave) }
     }
+
+    internal fun summaryToSave(text: String): String? = text.trim().ifEmpty { null }
 
     suspend fun summarize(context: Context, store: Store, ep: Episode): String {
         var last = ""

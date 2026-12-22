@@ -49,6 +49,35 @@ class AiUtilsTest {
         assertEquals("World", LocalHttpBackend.parseNonStreamingContent(full))
     }
 
+    @Test fun streamIsCompleteOnlyAfterAnEndSignal() {
+        fun read(vararg lines: String): Pair<String, Boolean> {
+            val reader = LocalHttpBackend.SseReader()
+            val text = StringBuilder()
+            for (line in lines) {
+                text.append(reader.read(line))
+                if (reader.finished) break
+            }
+            return text.toString() to reader.finished
+        }
+        val part = """data: {"choices":[{"delta":{"content":"Part"},"finish_reason":null}]}"""
+        val stop = """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"""
+        val lastWithStop = """data: {"choices":[{"delta":{"content":" end"},"finish_reason":"stop"}]}"""
+        // The connection closed mid-answer: no [DONE] and no finish_reason.
+        assertEquals("Part" to false, read(part))
+        assertEquals("Part" to true, read(part, "data: [DONE]"))
+        assertEquals("Part" to true, read(part, stop))
+        assertEquals("Part end" to true, read(part, lastWithStop))
+        assertEquals("" to false, read(": keep-alive", ""))
+        // Nothing after the end signal is used.
+        assertEquals("Part" to true, read(part, "data: [DONE]", part))
+    }
+
+    @Test fun onlyNonBlankSummariesAreSaved() {
+        assertEquals("A summary.", Summarizer.summaryToSave("  A summary.\n"))
+        assertNull(Summarizer.summaryToSave(""))
+        assertNull(Summarizer.summaryToSave(" \n "))
+    }
+
     @Test fun parsesOllamaTagsAndFiltersEmbeddingModels() {
         val tags = """{"models":[{"name":"granite4.2:8b"},{"name":"nomic-embed-text:latest"},{"name":"granite-embedding:30m"},{"name":"gemma4:26b"}]}"""
         assertEquals(listOf("granite4.2:8b", "gemma4:26b"), LocalHttpBackend.parseOllamaTags(tags))

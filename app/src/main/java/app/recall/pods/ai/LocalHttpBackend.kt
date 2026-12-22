@@ -77,13 +77,10 @@ class LocalHttpBackend(
             }
             val contentType = resp.header("Content-Type").orEmpty()
             if (contentType.contains("text/event-stream", ignoreCase = true)) {
+                val reader = SseReader()
                 resp.body.charStream().buffered().useLines { lines ->
                     for (line in lines) {
-                        val trimmed = line.trim()
-                        if (!trimmed.startsWith("data:")) continue
-                        val data = trimmed.removePrefix("data:").trim()
-                        if (data == "[DONE]") break
-                        val piece = parseSseDelta(data)
+                        val piece = reader.read(line)
                         if (piece.isNotEmpty()) {
                             raw.append(piece)
                             val cleaned = cleanModelOutput(raw.toString())
@@ -92,8 +89,11 @@ class LocalHttpBackend(
                                 emit(cleaned)
                             }
                         }
+                        if (reader.finished) break
                     }
                 }
+                // A connection that closes mid-answer must not pass for a finished one.
+                if (!reader.finished) throw IOException("The server stopped before the answer was finished.")
             } else {
                 val body = resp.body.string()
                 val text = parseNonStreamingContent(body)
@@ -108,6 +108,23 @@ class LocalHttpBackend(
     }.flowOn(Dispatchers.IO)
 
     override suspend fun unload() { /* Stateless HTTP client; nothing held in RAM. */ }
+
+    /** Reads OpenAI-style SSE lines and records whether the server said the answer was complete. */
+    internal class SseReader {
+        var finished = false
+            private set
+
+        /** The text in [line], or "" for comments, keep-alives and anything after the end. */
+        fun read(line: String): String {
+            if (finished) return ""
+            val trimmed = line.trim()
+            if (!trimmed.startsWith("data:")) return ""
+            val data = trimmed.removePrefix("data:").trim()
+            if (data == "[DONE]") { finished = true; return "" }
+            if (hasFinishReason(data)) finished = true
+            return parseSseDelta(data)
+        }
+    }
 
     companion object {
         private val probeClient = Net.client.newBuilder()
@@ -168,6 +185,12 @@ class LocalHttpBackend(
             choice.optJSONObject("delta")?.optString("content").orEmpty()
                 .ifEmpty { choice.optJSONObject("message")?.optString("content").orEmpty() }
         }.getOrDefault("")
+
+        /** True when an SSE chunk carries a finish_reason, which ends the answer as [DONE] does. */
+        internal fun hasFinishReason(json: String): Boolean = runCatching {
+            val choice = JSONObject(json).optJSONArray("choices")?.optJSONObject(0) ?: return false
+            choice.has("finish_reason") && !choice.isNull("finish_reason") && choice.optString("finish_reason").isNotBlank()
+        }.getOrDefault(false)
 
         internal fun parseNonStreamingContent(json: String): String = runCatching {
             val choices = JSONObject(json).optJSONArray("choices") ?: return ""

@@ -190,6 +190,15 @@ class Store private constructor(private val context: Context) :
     fun setSummary(id: Long, summary: String?) = update(id) {
         if (summary != null) put("summary", summary) else putNull("summary")
     }
+    /**
+     * Saves a finished summary only while [ep] is still the same episode of the same show, so a
+     * summary that finishes after an unsubscribe can't land on a row SQLite has since reused.
+     */
+    fun saveSummary(ep: Episode, summary: String): Boolean =
+        writableDatabase.update(
+            "episodes", ContentValues().apply { put("summary", summary) },
+            "id=? AND show_id=? AND guid=?", arrayOf("${ep.id}", "${ep.showId}", ep.guid),
+        ) > 0
     fun setTranscriptionStatus(id: Long, status: TranscriptionStatus) = update(id) { put("transcription_status", status.name) }
     fun markPlayed(id: Long, played: Boolean) = update(id) {
         put("played", if (played) 1 else 0)

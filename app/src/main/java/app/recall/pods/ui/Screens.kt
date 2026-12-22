@@ -460,6 +460,16 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                             )
                         }
                     }
+                    // A failed attempt leaves any saved summary in place and says so here.
+                    vm.summaryError?.takeIf { it.first == live.id && vm.summarizing != live.id }?.let { (_, error) ->
+                        Spacer(Modifier.height(12.dp))
+                        Notice(error, c.danger)
+                        if (summary != null) Text("Your saved summary was kept.", fontSize = 12.sp, color = c.muted)
+                        if (vm.modelReady) {
+                            Spacer(Modifier.height(4.dp))
+                            TextLink("Try again", { vm.summarize(live) }, arrow = false)
+                        }
+                    }
                     Spacer(Modifier.height(30.dp))
                     Hairline()
                     Spacer(Modifier.height(24.dp))

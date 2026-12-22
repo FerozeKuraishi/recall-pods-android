@@ -107,6 +107,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var answer by mutableStateOf<Answer?>(null); private set
     var summarizing by mutableStateOf<Long?>(null); private set
     var streamingSummary by mutableStateOf<String?>(null); private set
+    /** The last failed summary: episode id and message. Cleared when another attempt starts. */
+    var summaryError by mutableStateOf<Pair<Long, String>?>(null); private set
 
     private var lastObservedWorkState: WorkInfo.State? = null
 
@@ -166,6 +168,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun openEpisodeDetail(ep: Episode?) {
         openEpisode = ep
         clearRemoveError()
+        // A failure from an earlier visit is stale once you open another page.
+        if (summaryError?.first != ep?.id) summaryError = null
         if (ep == null) return
         viewModelScope.launch {
             val live = withContext(Dispatchers.IO) { store.episode(ep.id) }
@@ -546,13 +550,19 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         if (summarizing != null) return
         summarizing = ep.id
         streamingSummary = ""
+        summaryError = null
         viewModelScope.launch {
             try {
                 Summarizer.summarizeStream(app, store, ep).collect { partial ->
                     streamingSummary = partial
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { message = "Could not summarize: ${e.message}" }
+            catch (e: Exception) {
+                val text = "Could not summarize: ${e.message}"
+                summaryError = ep.id to text
+                // The episode page shows it inline; elsewhere it still needs saying.
+                if (openEpisode?.id != ep.id) message = text
+            }
             finally {
                 summarizing = null
                 streamingSummary = null
@@ -564,20 +574,15 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun clearSummary(ep: Episode) {
         if (summarizing == ep.id) return
+        if (summaryError?.first == ep.id) summaryError = null
         viewModelScope.launch {
             withContext(Dispatchers.IO) { store.setSummary(ep.id, null) }
             reload()
         }
     }
 
-    fun regenerateSummary(ep: Episode) {
-        if (summarizing != null) return
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.setSummary(ep.id, null) }
-            reload()
-            summarize(ep)
-        }
-    }
+    /** The saved summary stays until the new one is complete; only Clear summary deletes it. */
+    fun regenerateSummary(ep: Episode) = summarize(ep)
 
     /** The question the answer on screen belongs to, separate from the text being typed. */
     var askedQuestion by mutableStateOf<String?>(null); private set
