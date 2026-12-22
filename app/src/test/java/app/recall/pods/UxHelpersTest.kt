@@ -123,8 +123,18 @@ class UxHelpersTest {
     }
 
     @Test fun `reports only go to an https address or a valid support email`() {
-        assertTrue(AiReports.isValidEndpoint("https://example.com/report"))
-        for (bad in listOf("", "https://", "http://example.com")) assertFalse(bad, AiReports.isValidEndpoint(bad))
+        for (good in listOf("https://example.com/report", "https://reports.example.com:8443/v1/ai?app=pods")) {
+            assertTrue(good, AiReports.isValidEndpoint(good, allowLoopbackHttp = false))
+        }
+        for (bad in listOf("", "https://", "http://example.com", "https://user:pass@example.com/report",
+            "https://token@example.com/report", "ftp://example.com/report", "https:///report", "https://exa mple.com/",
+            "https://example.com/report#frag", "http://127.0.0.1:18767/report")) {
+            assertFalse(bad, AiReports.isValidEndpoint(bad, allowLoopbackHttp = false))
+        }
+        // Debug builds may post to a fake receiver on this device, and nowhere else over http.
+        assertTrue(AiReports.isValidEndpoint("http://127.0.0.1:18767/report", allowLoopbackHttp = true))
+        assertTrue(AiReports.isValidEndpoint("http://localhost:18767/report", allowLoopbackHttp = true))
+        assertFalse(AiReports.isValidEndpoint("http://192.168.1.20/report", allowLoopbackHttp = true))
         assertTrue(AiReports.isValidEmail("support@recallpods.app"))
         assertTrue(AiReports.isValidEmail("recallpods.app@gmail.com"))
         for (bad in listOf("", "CONTACT_EMAIL_HERE", "plainaddress", "a@b", "a@b.", "a@.com", "a b@example.com")) {

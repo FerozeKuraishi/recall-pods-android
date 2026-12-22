@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -53,6 +55,28 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+// A release without a report receiver would leave "Report this answer" without in-app delivery.
+// Debug builds skip this. RECALL_ALLOW_MISSING_REPORT_URL=true allows a release build for local
+// testing only; such a build must not be uploaded.
+val reportUrlProperty = providers.gradleProperty("RECALL_REPORT_URL").orElse("")
+val allowMissingReportUrl = providers.gradleProperty("RECALL_ALLOW_MISSING_REPORT_URL").map { it == "true" }.orElse(false)
+val checkReportEndpoint = tasks.register("checkReportEndpoint") {
+    val url = reportUrlProperty
+    val allowMissing = allowMissingReportUrl
+    doLast {
+        val value = url.get().trim()
+        val parsed: URI? = runCatching { URI(value) }.getOrNull()
+        val valid = parsed != null && parsed.scheme.equals("https", ignoreCase = true) && !parsed.host.isNullOrBlank() &&
+            parsed.rawUserInfo == null && parsed.rawFragment == null
+        if (!valid && !allowMissing.get()) throw GradleException(
+            "Release builds need RECALL_REPORT_URL: an https address with a host and no credentials in it, " +
+                "for the service that receives AI reports. Set it in ~/.gradle/gradle.properties (outside this repository). " +
+                "For a local test build that will not be uploaded, pass -PRECALL_ALLOW_MISSING_REPORT_URL=true.",
+        )
+    }
+}
+tasks.configureEach { if (name == "preReleaseBuild") dependsOn(checkReportEndpoint) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
