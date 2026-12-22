@@ -3,6 +3,7 @@ package app.recall.pods
 import app.recall.pods.ai.Accelerator
 import app.recall.pods.ai.CrashGuard
 import app.recall.pods.ai.CrashGuardStore
+import app.recall.pods.ai.OncePerProcess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,6 +35,25 @@ class CrashGuardTest {
             listOf(Accelerator.CPU),
             secondRun.candidateOrder("gemma-4-e2b", Accelerator.AUTO, isEmulator = false),
         )
+    }
+
+    /** Coming back to the app while the GPU is still starting must not count as a crash. */
+    @Test fun aScreenAskingDuringGpuStartDoesNotDemoteIt() {
+        val store = MemoryStore()
+        val process = OncePerProcess<CrashGuard>()
+        val guard = { process.get { CrashGuard(store, "0.1.0-1") } }
+        val key = guard().keyFor("gemma-4-e2b", Accelerator.GPU)
+        guard().beginInit(key)
+        // The models screen refreshes and asks for failed accelerators mid-start.
+        assertFalse(key in guard().failedKeys())
+        assertTrue(guard() === guard())
+        guard().markSuccess(key)
+        assertFalse(guard().isFailed(key))
+
+        // A real crash is still caught by the next process.
+        guard().beginInit(key)
+        val nextProcess = OncePerProcess<CrashGuard>()
+        assertTrue(nextProcess.get { CrashGuard(store, "0.1.0-1") }.isFailed(key))
     }
 
     @Test fun clearsSentinelOnSuccessAndResetsOnNewAppVersion() {

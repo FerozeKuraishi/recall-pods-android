@@ -34,6 +34,7 @@ import app.recall.pods.data.Store
 import app.recall.pods.data.Sync
 import app.recall.pods.data.sameEpisode
 import app.recall.pods.feed.Net
+import app.recall.pods.feed.ResponseTooLarge
 import app.recall.pods.model.Candidate
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
@@ -324,8 +325,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun refresh() = launchIO {
         busy = "Checking for new episodes…"
-        val results = Sync.refreshAll(app)
-        busy = null
+        // Cleared even when the check fails, so the screen doesn't stay busy.
+        val results = try { Sync.refreshAll(app) } finally { busy = null }
         val failed = results.filter { it.error != null }
         message = "${results.sumOf { it.newEpisodes }} new, ${results.sumOf { it.downloaded }} downloaded, " +
             "${results.sumOf { it.deleted }} removed" + if (failed.isEmpty()) "" else " · ${count(failed.size, "show")} failed: ${failed.first().error}"
@@ -384,6 +385,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 candidates = withContext(Dispatchers.IO) { Discover.find(app, query) }
                 searchedOnce = true
             } catch (e: CancellationException) { throw e }
+            catch (e: ResponseTooLarge) { searchError = "This link is too large to load (more than ${e.limitBytes / (1024 * 1024)} MB), so it can't be added." }
             catch (e: Exception) { searchError = "The search could not be finished. Check your connection or the link, then try again." }
             finally { searching = false }
         }

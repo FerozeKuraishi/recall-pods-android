@@ -27,8 +27,15 @@ object AiRuntime {
     var lastStats: InferenceStats? = null
         private set
 
-    fun crashGuard(context: Context): CrashGuard =
+    private val guard = OncePerProcess<CrashGuard>()
+
+    /**
+     * The one guard for this process. Its prior-crash check runs once, at the first call. A second
+     * guard created while a GPU or NPU is still starting would read that start as a crash.
+     */
+    fun crashGuard(context: Context): CrashGuard = guard.get {
         CrashGuard(PrefsCrashGuardStore(context.applicationContext), "${BuildConfig.VERSION_NAME}-${BuildConfig.VERSION_CODE}")
+    }
 
     fun settings(context: Context): AiSettings = AiPreferences(context.applicationContext).read()
 

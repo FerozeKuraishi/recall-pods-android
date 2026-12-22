@@ -4,6 +4,7 @@ import app.recall.pods.model.Candidate
 import app.recall.pods.model.ParsedFeed
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -15,6 +16,10 @@ import java.util.concurrent.TimeUnit
 /** The server refused the file, or it is the wrong file. Trying again would not help. */
 class DownloadRejected(message: String) : IOException(message)
 
+/** A text response bigger than the app will hold in memory, counted after decompression. */
+class ResponseTooLarge(val limitBytes: Long) :
+    IOException("Too large to load: more than ${limitBytes / (1024 * 1024)} MB.")
+
 /** All network access to public podcast feeds, directory search, and opt-in model downloads. */
 object Net {
     val client: OkHttpClient = OkHttpClient.Builder()
@@ -22,15 +27,30 @@ object Net {
 
     private const val UA = "RecallPods/0.1 (personal podcast app)"
 
-    fun getString(url: String): String {
+    /** Feeds with a long archive are the largest text the app reads. */
+    const val MAX_FEED_BYTES = 24L * 1024 * 1024
+    /** Transcripts, web pages and directory answers. */
+    const val MAX_TEXT_BYTES = 8L * 1024 * 1024
+
+    fun getString(url: String, maxBytes: Long = MAX_TEXT_BYTES): String {
         val req = Request.Builder().url(url).header("User-Agent", UA).build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code} for $url")
-            return r.body.string()
+            return readBounded(r.body, maxBytes)
         }
     }
 
-    fun fetchFeed(url: String): ParsedFeed = FeedParser.parse(getString(url))
+    /**
+     * Reads at most [maxBytes] of the decoded body. OkHttp unzips gzip itself, so a small compressed
+     * response that expands past the limit is refused too, before it is turned into a String.
+     */
+    internal fun readBounded(body: ResponseBody, maxBytes: Long): String {
+        if (body.contentLength() > maxBytes) throw ResponseTooLarge(maxBytes)
+        if (body.source().request(maxBytes + 1)) throw ResponseTooLarge(maxBytes)
+        return body.string() // everything is buffered now; this applies the charset and any byte order mark
+    }
+
+    fun fetchFeed(url: String): ParsedFeed = FeedParser.parse(getString(url, MAX_FEED_BYTES))
 
     /**
      * Streams [url] into [dest] via a `.part` file. Supports HTTP Range resume when [resume] is
