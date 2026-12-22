@@ -311,7 +311,7 @@ fun AiModelsDialog(vm: AppViewModel, onClose: () -> Unit) {
                             }
                             if (vm.crashGuardFailed.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
-                                Text("Turned off after a crash: ${vm.crashGuardFailed.joinToString()}", fontSize = 12.sp, color = c.ochre)
+                                Text("Turned off after a failed start: ${vm.crashGuardFailed.joinToString()}", fontSize = 12.sp, color = c.ochre)
                                 Spacer(Modifier.height(6.dp))
                                 QuietButton("Allow them again", { vm.resetCrashGuard() })
                             }

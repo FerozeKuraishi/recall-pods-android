@@ -31,11 +31,16 @@ class PrefsCrashGuardStore(context: Context) : CrashGuardStore {
 }
 
 /**
- * Protects against native SIGSEGV / driver crashes during GPU or NPU engine initialization across
- * diverse Android OEMs and emulators. Before initializing an accelerator we synchronously commit
- * a sentinel; if the process dies natively, the next run automatically demotes that accelerator.
+ * Protects against native SIGSEGV / driver crashes while a model starts, across diverse Android OEMs
+ * and emulators. Before starting we synchronously commit a sentinel; if the process then crashes, the
+ * next run demotes that accelerator, or, for a start on CPU, marks that model file as unopenable.
+ * [lastExitWasCrash] tells a crash apart from the app being closed or killed for memory mid-start.
  */
-class CrashGuard(private val store: CrashGuardStore, private val scopeVersion: String) {
+class CrashGuard(
+    private val store: CrashGuardStore,
+    private val scopeVersion: String,
+    private val lastExitWasCrash: () -> Boolean = { true },
+) {
     init {
         if (store.getScope() != scopeVersion) {
             store.setScopeSync(scopeVersion)
@@ -46,12 +51,13 @@ class CrashGuard(private val store: CrashGuardStore, private val scopeVersion: S
         }
     }
 
-    /** If a previous run died mid-init, record that accelerator key as failed. */
+    /** If a previous run crashed mid-init, record that key as failed. Returns the key it recorded. */
     fun recoverFromPriorCrash(): String? {
         val crashed = store.getInProgress() ?: return null
-        store.setFailedSync(store.getFailed() + crashed)
+        val wasCrash = lastExitWasCrash()
+        if (wasCrash) store.setFailedSync(store.getFailed() + crashed)
         store.setInProgressSync(null)
-        return crashed
+        return crashed.takeIf { wasCrash }
     }
 
     fun isFailed(key: String): Boolean = key in store.getFailed()
@@ -62,6 +68,7 @@ class CrashGuard(private val store: CrashGuardStore, private val scopeVersion: S
         store.setInProgressSync(key)
     }
 
+    /** The start ended (it worked, or failed without crashing); nothing is recorded. */
     fun markSuccess(key: String) {
         if (store.getInProgress() == key) store.setInProgressSync(null)
     }
@@ -103,4 +110,32 @@ class CrashGuard(private val store: CrashGuardStore, private val scopeVersion: S
     }
 
     fun keyFor(modelId: String, acc: Accelerator): String = "$modelId:${acc.name}"
+
+    /**
+     * The key for opening one exact model file on CPU. [fileStamp] changes when the file is replaced, so
+     * importing it again gives it a fresh try.
+     */
+    fun openKey(modelId: String, fileStamp: String): String = "$OPEN$modelId@$fileStamp"
+
+    companion object {
+        const val OPEN = "open:"
+    }
 }
+
+/** A model that LiteRT-LM could not open or start. The message is written for the listener. */
+class ModelOpenFailed(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
+
+/**
+ * Why a model that is on the phone cannot be used. An imported file was never checked, so it may be damaged
+ * or not a LiteRT-LM model; a downloaded one passed its checksum, so the phone is the likelier cause.
+ */
+internal fun openFailureMessage(spec: ModelSpec): String =
+    if (spec.sha256 == null) "This model file could not be opened. It may be damaged or not a LiteRT-LM model. " +
+        "Import it again, or choose another model."
+    else "${spec.displayName} closed the app while starting, so it is turned off on this phone. " +
+        "Choose another model, or allow it again under Accelerator in AI models."
+
+/** How a crash guard key reads on screen, such as "Gemma 4 E2B on GPU" or "opening fake". */
+internal fun crashGuardLabel(key: String, nameOf: (String) -> String): String =
+    if (key.startsWith(CrashGuard.OPEN)) "opening ${nameOf(key.removePrefix(CrashGuard.OPEN).substringBeforeLast('@'))}"
+    else "${nameOf(key.substringBeforeLast(':'))} on ${key.substringAfterLast(':')}"

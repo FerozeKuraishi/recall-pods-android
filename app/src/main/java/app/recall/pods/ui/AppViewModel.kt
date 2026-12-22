@@ -24,7 +24,9 @@ import app.recall.pods.ai.Discover
 import app.recall.pods.ai.InferenceStats
 import app.recall.pods.ai.LocalHttpBackend
 import app.recall.pods.ai.ModelCatalog
+import app.recall.pods.ai.ModelOpenFailed
 import app.recall.pods.ai.ModelSpec
+import app.recall.pods.ai.crashGuardLabel
 import app.recall.pods.ai.RuntimeKind
 import app.recall.pods.ai.Summarizer
 import app.recall.pods.ai.shouldDefaultToSystemAi
@@ -216,7 +218,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 val allModels = ModelCatalog.all(app)
                 val spec = AiRuntime.activeSpec(app)
                 val status = AiRuntime.status(app)
-                val failed = AiRuntime.crashGuard(app).failedKeys()
+                val failed = AiRuntime.crashGuard(app).failedKeys().map { key ->
+                    crashGuardLabel(key) { id -> allModels.firstOrNull { it.id == id }?.displayName ?: id }
+                }.toSet()
                 val installed = allModels.filter { it.isFileBacked && ModelCatalog.isDownloaded(app, it) }.map { it.id }.toSet()
                 AiSnapshot(facts, settings, allModels, spec, status, aiCore, failed, AiRuntime.lastStats, installed)
             }
@@ -623,7 +627,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                val text = "Could not summarize: ${e.message}"
+                val text = (e as? ModelOpenFailed)?.message ?: "Could not summarize: ${e.message}"
+                if (e is ModelOpenFailed) refreshAiState()
                 summaryError = ep.id to text
                 // The episode page shows it inline; elsewhere it still needs saying.
                 if (openEpisode?.id != ep.id) message = text
@@ -679,7 +684,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if (token == askToken) askError = "The answer could not be finished. Check the AI model or server and try again."
+                if (token == askToken) askError = (e as? ModelOpenFailed)?.message
+                    ?: "The answer could not be finished. Check the AI model or server and try again."
+                // The model card should now say why the model cannot be used.
+                if (e is ModelOpenFailed) refreshAiState()
             } finally {
                 if (token == askToken) aiBusy = false
                 lastAiStats = AiRuntime.lastStats
