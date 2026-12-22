@@ -41,7 +41,8 @@ internal fun modelUi(s: ModelState): ModelUi {
         spec.isFileBacked && s.fileDownloadId == spec.id ->
             ModelUi(selected, note("Downloading. You can pause and resume later."), ModelAction.PAUSE, progress = true)
 
-        spec.runtime == RuntimeKind.MLKIT_GENAI && s.systemDownloading ->
+        // A fresh check that finds the model ready wins over a download that has not reported back yet.
+        spec.runtime == RuntimeKind.MLKIT_GENAI && s.systemDownloading && !ready ->
             ModelUi(selected, "Android is setting this up. It continues in the background.", progress = true)
 
         s.compatibility == Compatibility.UNSUPPORTED -> {
