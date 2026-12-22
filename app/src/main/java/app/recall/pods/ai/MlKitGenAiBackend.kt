@@ -44,9 +44,15 @@ class MlKitGenAiBackend(
         }
     }
 
-    suspend fun downloadSystemModel(onProgress: (Long) -> Unit = {}): Boolean = lock.withLock {
+    /**
+     * Follows ML Kit's download until it ends. The lock is held only to get the client: the download can
+     * stay open for hours while Android waits for wifi, charging and an idle phone, and [status] must
+     * still answer meanwhile.
+     */
+    suspend fun downloadSystemModel(onProgress: (Long) -> Unit = {}): Boolean {
+        val model = lock.withLock { clientLocked() }
         var ok = false
-        clientLocked().download().collect { st ->
+        model.download().collect { st ->
             when (st) {
                 is DownloadStatus.DownloadProgress -> onProgress(st.totalBytesDownloaded)
                 is DownloadStatus.DownloadCompleted -> ok = true
@@ -54,7 +60,7 @@ class MlKitGenAiBackend(
                 else -> {}
             }
         }
-        ok
+        return ok
     }
 
     override fun streamComplete(req: CompletionRequest): Flow<String> = flow {
@@ -85,6 +91,11 @@ class MlKitGenAiBackend(
             onStats(InferenceStats(activeAcceleratorLabel, finalText.length * 1000.0 / elapsed, elapsed))
         }
     }.flowOn(Dispatchers.Default)
+
+    companion object {
+        /** How often the model's status is checked while Android sets it up. */
+        const val READY_CHECK_MS = 30_000L
+    }
 
     override suspend fun unload() {
         lock.withLock {

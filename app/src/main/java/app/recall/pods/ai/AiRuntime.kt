@@ -98,7 +98,11 @@ object AiRuntime {
 
     suspend fun downloadAiCoreModel(context: Context, onProgress: (Long) -> Unit = {}): Boolean {
         val ml = lock.withLock { mlKitBackend ?: MlKitGenAiBackend { lastStats = it }.also { mlKitBackend = it } }
-        return ml.downloadSystemModel(onProgress)
+        return awaitSystemModel(
+            download = { ml.downloadSystemModel(onProgress) },
+            isReady = { ml.status() is BackendStatus.Ready },
+            everyMs = MlKitGenAiBackend.READY_CHECK_MS,
+        )
     }
 
     fun streamComplete(context: Context, req: CompletionRequest): Flow<String> = kotlinx.coroutines.flow.flow {
