@@ -113,7 +113,7 @@ object FeedParser {
             try {
                 val f = SimpleDateFormat(p, Locale.US)
                 f.isLenient = true
-                return f.parse(s)!!.time
+                f.parse(s)?.time?.let { return it }
             } catch (_: Exception) { }
         }
         return 0L

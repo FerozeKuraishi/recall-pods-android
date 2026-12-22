@@ -91,8 +91,9 @@ object Summarizer {
         "Write 3 to 5 plain sentences, then a short bullet list of key topics. No preamble."
 
     /** Scales prompt window size cleanly to the active model's context budget. */
+    /** Clamped before the arithmetic, so a huge reported context can't wrap around. Same results otherwise. */
     internal fun windowCharsForContext(contextTokens: Int): Int =
-        ((contextTokens - 768).coerceAtLeast(1024) * 2).coerceIn(2400, 7500)
+        (contextTokens.coerceIn(1968, 4518) - 768) * 2
 
     /** Streams progressive summary text and persists the final summary in [store]. */
     fun summarizeStream(context: Context, store: Store, ep: Episode): Flow<String> = flow {
