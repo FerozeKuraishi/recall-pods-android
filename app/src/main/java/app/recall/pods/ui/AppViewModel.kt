@@ -44,6 +44,7 @@ import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
 import app.recall.pods.policy.DownloadPolicy
 import app.recall.pods.policy.MemorySaverSettings
+import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
 import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.ModelDownloadWorker
@@ -79,8 +80,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         message = text
     }
 
-    private fun postError(tag: String, text: String, error: Throwable? = null) {
-        AppLogs.record(tag, text, error)
+    private fun postError(tag: String, event: String, text: String, error: Throwable? = null) {
+        AppLogs.record(tag, event, error)
         messageIsError = true
         message = text
     }
@@ -177,7 +178,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 val err = e.message ?: "Could not read your library."
-                AppLogs.record("Library", err, e)
+                AppLogs.record("Library", "library_load_failed", e)
                 libraryError = err
                 return@launch
             }
@@ -233,7 +234,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         storageJob = viewModelScope.launch {
             try { storage = withContext(Dispatchers.IO) { Sync.storageSnapshot(app) } }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { storage = null; postError("Storage", "Could not check storage: ${e.message}", e) }
+            catch (e: Exception) { storage = null; postError("Storage", "storage_check_failed", "Could not check storage: ${e.message}", e) }
             finally { if (isActive) storageLoading = false }
         }
     }
@@ -331,7 +332,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         modelProgress = null
                         if (wasRunning) {
                             val err = info.outputData.getString(ModelDownloadWorker.KEY_ERROR) ?: "Unknown error"
-                            postError("ModelDownload", "Model download failed: $err")
+                            postError("ModelDownload", "model_download_failed", "Model download failed: $err")
                             refreshAiState()
                         }
                     }
@@ -375,7 +376,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun launchIO(block: suspend () -> Unit) = viewModelScope.launch(Dispatchers.IO) {
         try { block() } catch (e: CancellationException) { throw e }
         catch (e: WifiOnlyBlocked) { postInfo(e.message ?: "Downloads are set to Wi-Fi only.") }
-        catch (e: Exception) { postError("App", e.message ?: e.javaClass.simpleName, e) }
+        catch (e: Exception) { postError("App", "action_failed", e.message ?: e.javaClass.simpleName, e) }
         withContext(Dispatchers.Main) { reload() }
     }
 
@@ -391,7 +392,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             "${results.sumOf { it.deleted }} removed" +
             (if (skipped > 0) " · $skipped waiting for Wi-Fi (change in Storage)" else "") +
             if (failed.isEmpty()) "" else " · ${count(failed.size, "show")} failed: ${failed.first().error}"
-        if (failed.isNotEmpty()) postError("Sync", summary) else postInfo(summary)
+        if (failed.isNotEmpty()) postError("Sync", "refresh_failed", summary) else postInfo(summary)
     }
 
     fun download(ep: Episode) = launchIO {
@@ -418,7 +419,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 val err = e.message ?: "Could not remove it. Try again."
-                AppLogs.record("Remove", err, e)
+                AppLogs.record("Remove", "remove_failed", e)
                 removeError = err
             }
             finally {
@@ -453,7 +454,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) { throw e }
             catch (e: ResponseTooLarge) { searchError = "This link is too large to load (more than ${e.limitBytes / (1024 * 1024)} MB), so it can't be added." }
             catch (e: Exception) {
-                AppLogs.record("Search", "Search failed for '$query': ${e.message}", e)
+                AppLogs.record("Search", "search_failed", e)
                 searchError = "The search could not be finished. Check your connection or the link, then try again."
             }
             finally { searching = false }
@@ -472,7 +473,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             val skipped = result?.skippedWifiOnly ?: 0
             val wifiNote = if (skipped > 0) " $skipped waiting for Wi-Fi (change in Storage)." else ""
             if (result?.error != null) {
-                postError("Sync", "Subscribed to ${feed.title}. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
+                postError("Sync", "subscribe_downloads_incomplete", "Subscribed to ${feed.title}. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
             } else {
                 postInfo("Subscribed to ${feed.title}. ${count(result?.downloaded ?: 0, "episode")} downloaded.$wifiNote")
             }
@@ -536,7 +537,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             val skipped = result?.skippedWifiOnly ?: 0
             val wifiNote = if (skipped > 0) " $skipped waiting for Wi-Fi (change in Storage)." else ""
             if (result?.error != null) {
-                postError("Sync", "Episode choice saved. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
+                postError("Sync", "episode_choice_downloads_incomplete", "Episode choice saved. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
             } else {
                 postInfo("${episodeSelectionLabel(keepLatest)} selected. ${count(result?.downloaded ?: 0, "episode")} downloaded.$wifiNote")
             }
@@ -557,8 +558,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         downloadingModelId = spec.id
         modelProgress = 0f
         ModelDownloadWorker.enqueue(app, spec.id)
-        if (wifiOnlyDownloads && DownloadPolicy.isMetered(app)) {
-            postInfo("Queued ${spec.displayName}. Waiting for Wi-Fi (change in Storage).")
+        when (DownloadPolicy.decision(app)) {
+            NetworkDecision.WAIT_FOR_WIFI -> postInfo("Queued ${spec.displayName}. Waiting for Wi-Fi (change in Storage).")
+            NetworkDecision.WAIT_FOR_CONNECTION -> postInfo("Queued ${spec.displayName}. It will start once you're online.")
+            NetworkDecision.ALLOWED -> Unit
         }
     }
 
@@ -577,7 +580,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 val ok = withContext(Dispatchers.IO) { AiRuntime.downloadAiCoreModel(app) }
                 message = if (ok) "Gemini Nano (System AI) is ready." else "System AI download did not complete."
             } catch (e: Exception) {
-                postError("AiCore", "System AI download failed: ${e.message}", e)
+                postError("AiCore", "system_ai_download_failed", "System AI download failed: ${e.message}", e)
             } finally {
                 aiCoreDownloading = false
                 refreshAiState()
@@ -621,7 +624,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 AiRuntime.switchModel(app, spec.id)
                 message = "Imported ${spec.displayName}"
             } catch (e: Exception) {
-                postError("ImportModel", "Could not import model: ${e.message}", e)
+                postError("ImportModel", "model_import_failed", "Could not import model: ${e.message}", e)
             } finally {
                 busy = null
                 importingModel = false
@@ -661,7 +664,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (found.isEmpty()) localServerError = "Connected, but no chat models were reported."
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                AppLogs.record("LocalServer", "Server probe failed for '$baseUrl': ${e.message}", e)
+                AppLogs.record("LocalServer", "server_probe_failed", e)
                 localServerError = "Not connected: ${e.message ?: "the server did not answer"}"
             }
             checkingLocalServer = false
@@ -693,11 +696,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 val text = (e as? ModelOpenFailed)?.message ?: "Could not summarize: ${e.message}"
-                AppLogs.record("Summarize", text, e)
+                AppLogs.record("Summarize", "summarize_failed", e)
                 if (e is ModelOpenFailed) refreshAiState()
                 summaryError = ep.id to text
                 // The episode page shows it inline; elsewhere it still needs saying.
-                if (openEpisode?.id != ep.id) postError("Summarize", text)
+                if (openEpisode?.id != ep.id) { messageIsError = true; message = text }
             }
             finally {
                 summarizing = null
@@ -750,7 +753,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                AppLogs.record("Ask", "Ask failed: ${e.message}", e)
+                AppLogs.record("Ask", "ask_failed", e)
                 if (token == askToken) askError = (e as? ModelOpenFailed)?.message
                     ?: "The answer could not be finished. Check the AI model or server and try again."
                 // The model card should now say why the model cannot be used.

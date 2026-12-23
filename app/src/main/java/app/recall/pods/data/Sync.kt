@@ -8,6 +8,7 @@ import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
 import app.recall.pods.model.TextSource
 import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -74,7 +75,7 @@ object Sync {
         val store = Store.get(context)
         val ep = store.episode(episodeId) ?: return@withLock
         if (!ep.downloaded) {
-            if (!DownloadPolicy.canDownloadNow(context)) throw WifiOnlyBlocked()
+            DownloadPolicy.decision(context).let { if (it != NetworkDecision.ALLOWED) throw WifiOnlyBlocked(DownloadPolicy.waitingMessage(it)) }
             downloadEpisode(context, store, ep)
         }
         indexText(store, store.episode(episodeId) ?: return@withLock)
@@ -115,7 +116,7 @@ object Sync {
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
                         failed++
-                        AppLogs.record("Sync", "Episode download failed for '${ep.title}': ${e.message}", e)
+                        AppLogs.record("Sync", "episode_download_failed", e)
                         if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
                     }
                     onProgress(index + 1, plan.download.size)
@@ -128,7 +129,7 @@ object Sync {
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            AppLogs.record("Sync", "Show '${show.title}' failed: ${e.message}", e)
+            AppLogs.record("Sync", "show_refresh_failed", e)
             return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName, skippedWifiOnly)
         }
         return SyncResult(

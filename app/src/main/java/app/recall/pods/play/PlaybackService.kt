@@ -129,7 +129,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                AppLogs.record("Playback", "Player error (${error.errorCodeName}): ${error.message}", error)
+                AppLogs.record("Playback", "player_error", error, error.errorCode)
             }
         })
         // Save the position every few seconds while playing.
