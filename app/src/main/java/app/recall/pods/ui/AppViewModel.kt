@@ -50,6 +50,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import java.io.File
+import java.util.UUID
 import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.ModelDownloadWorker
 import app.recall.pods.work.RefreshWorker
@@ -97,8 +98,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         DownloadPolicy.setWifiOnly(app, wifiOnly)
         wifiOnlyDownloads = wifiOnly
         networkDecision = DownloadPolicy.decision(app)
-        RefreshWorker.schedule(app, replace = true)
-        downloadingModelId?.let { ModelDownloadWorker.enqueue(app, it) }
+        RefreshWorker.schedule(app)
+        viewModelScope.launch(Dispatchers.IO) { ModelDownloadWorker.reconcile(app); ModelDownloadWorker.wake(app) }
     }
 
     private val memoryPreferences = MemorySaverPreferences(app)
@@ -153,16 +154,27 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var summaryError by mutableStateOf<Pair<Long, String>?>(null); private set
 
     private var lastObservedWorkState: WorkInfo.State? = null
+    private var followedWorkId: UUID? = null
+
+    private fun onNetworkChanged() {
+        viewModelScope.launch(Dispatchers.Main) {
+            val before = networkDecision
+            networkDecision = DownloadPolicy.decision(app)
+            if (before != NetworkDecision.ALLOWED && networkDecision == NetworkDecision.ALLOWED) {
+                launch(Dispatchers.IO) { ModelDownloadWorker.wake(app) }
+            }
+        }
+    }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            viewModelScope.launch(Dispatchers.Main) { networkDecision = DownloadPolicy.decision(app) }
+            onNetworkChanged()
         }
         override fun onLost(network: Network) {
-            viewModelScope.launch(Dispatchers.Main) { networkDecision = DownloadPolicy.decision(app) }
+            onNetworkChanged()
         }
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            viewModelScope.launch(Dispatchers.Main) { networkDecision = DownloadPolicy.decision(app) }
+            onNetworkChanged()
         }
     }
 
@@ -177,6 +189,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             val pending = withContext(Dispatchers.IO) { AppLogs.awaitStartup(); AppLogs.hasPendingCrash(app) }
             pendingCrashBanner = pending
         }
+        viewModelScope.launch(Dispatchers.IO) { ModelDownloadWorker.reconcile(app); ModelDownloadWorker.wake(app) }
     }
 
     override fun onCleared() {
@@ -335,11 +348,13 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun observeModelDownloads() {
         viewModelScope.launch {
             WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow(ModelDownloadWorker.WORK_NAME).collect { infos ->
-                val info = infos.firstOrNull()
+                val info = ModelDownloadWorker.pickCurrentWork(infos, followedWorkId)
                 if (info == null) {
                     downloadingModelId = null
                     modelDownloadQueued = false
                     modelProgress = null
+                    followedWorkId = null
+                    lastObservedWorkState = null
                     return@collect
                 }
                 when (info.state) {
@@ -355,7 +370,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         modelProgress = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else pct / 100f
                     }
                     WorkInfo.State.SUCCEEDED -> {
-                        val wasRunning = lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED
+                        val wasRunning = info.id == followedWorkId && (lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED)
                         downloadingModelId = null
                         modelDownloadQueued = false
                         modelProgress = null
@@ -366,7 +381,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         }
                     }
                     WorkInfo.State.FAILED -> {
-                        val wasRunning = lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED
+                        val wasRunning = info.id == followedWorkId && (lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED)
                         downloadingModelId = null
                         modelDownloadQueued = false
                         modelProgress = null
@@ -384,6 +399,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     else -> {}
                 }
                 lastObservedWorkState = info.state
+                followedWorkId = info.id
             }
         }
     }
@@ -599,7 +615,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         if (!confirmedDataPlan && DownloadPolicy.usesDataPlan(DownloadPolicy.currentFacts(app), wifiOnlyDownloads)) { meteredDownloadPrompt = spec; return }
         downloadingModelId = spec.id
         modelProgress = 0f
-        ModelDownloadWorker.enqueue(app, spec.id)
+        viewModelScope.launch(Dispatchers.IO) { ModelDownloadWorker.enqueue(app, spec.id) }
         when (DownloadPolicy.decision(app)) {
             NetworkDecision.WAIT_FOR_WIFI -> postInfo("Queued ${spec.displayName}. Waiting for Wi-Fi (change in Storage).")
             NetworkDecision.WAIT_FOR_CONNECTION -> postInfo("Queued ${spec.displayName}. It will start once you're online.")
