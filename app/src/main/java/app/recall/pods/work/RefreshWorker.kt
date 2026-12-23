@@ -22,7 +22,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     companion object {
         private const val NAME = "refresh"
 
-        fun schedule(context: Context, replace: Boolean = false) {
+        fun schedule(context: Context) {
             val network = DownloadPolicy.requiredNetworkType(DownloadPolicy.wifiOnly(context))
             val request = PeriodicWorkRequestBuilder<RefreshWorker>(6, TimeUnit.HOURS)
                 .setConstraints(
@@ -30,8 +30,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                         .setRequiredNetworkType(network)
                         .setRequiresStorageNotLow(true).build(),
                 ).build()
-            val policy = if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, policy, request)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }

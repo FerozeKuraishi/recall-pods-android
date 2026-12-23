@@ -15,6 +15,7 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -30,9 +31,13 @@ import app.recall.pods.policy.DownloadPolicy
 import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Resumable foreground download worker for large on-device AI models so downloads survive
@@ -70,64 +75,66 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         var lastEmitMs = 0L
         val gate = DownloadGate.forContext(applicationContext)
 
-        return@withContext try {
-            Net.download(
-                url = url,
-                dest = dest,
-                bearerToken = token,
-                resume = true,
-                expectedSha256 = spec.sha256,
-                onProgress = { done, total ->
-                    if (isStopped) throw InterruptedException("Download cancelled")
-                    gate.check()
-                    val now = System.currentTimeMillis()
-                    if (now - lastEmitMs >= 350L || (total > 0L && done >= total)) {
-                        lastEmitMs = now
-                        val pct = if (total > 0L) ((done * 100) / total).toInt().coerceIn(0, 100) else 0
-                        setProgressAsync(
-                            Data.Builder()
-                                .putString(KEY_MODEL_ID, spec.id)
-                                .putLong(KEY_DONE, done)
-                                .putLong(KEY_TOTAL, if (total > 0L) total else spec.sizeBytes)
-                                .putInt(KEY_PERCENT, pct)
-                                .build(),
-                        )
-                        setForegroundAsync(foregroundInfo(spec.displayName, pct, indeterminate = total <= 0L))
+        return@withContext writerLock(spec.id).withLock {
+            try {
+                Net.download(
+                    url = url,
+                    dest = dest,
+                    bearerToken = token,
+                    resume = true,
+                    expectedSha256 = spec.sha256,
+                    onProgress = { done, total ->
+                        if (isStopped) throw InterruptedException("Download cancelled")
+                        gate.check()
+                        val now = System.currentTimeMillis()
+                        if (now - lastEmitMs >= 350L || (total > 0L && done >= total)) {
+                            lastEmitMs = now
+                            val pct = if (total > 0L) ((done * 100) / total).toInt().coerceIn(0, 100) else 0
+                            setProgressAsync(
+                                Data.Builder()
+                                    .putString(KEY_MODEL_ID, spec.id)
+                                    .putLong(KEY_DONE, done)
+                                    .putLong(KEY_TOTAL, if (total > 0L) total else spec.sizeBytes)
+                                    .putInt(KEY_PERCENT, pct)
+                                    .build(),
+                            )
+                            setForegroundAsync(foregroundInfo(spec.displayName, pct, indeterminate = total <= 0L))
+                        }
+                    },
+                )
+                // Success: reset the failure counter.
+                applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
+                    .edit().remove("failures:" + spec.id).apply()
+                Result.success(Data.Builder().putString(KEY_MODEL_ID, spec.id).build())
+            } catch (e: InterruptedException) {
+                Result.failure(errorData("Download cancelled"))
+            } catch (e: WifiOnlyBlocked) {
+                Result.retry()
+            } catch (e: IOException) {
+                if (e is DownloadRejected) {
+                    applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
+                        .edit().remove("failures:" + spec.id).apply()
+                    AppLogs.record("ModelDownload", "model_download_failed", e)
+                    Result.failure(errorData(e.message ?: e.javaClass.simpleName))
+                } else {
+                    val prefs = applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
+                    val previous = prefs.getInt("failures:" + spec.id, 0)
+                    val failures = nextFailureCount(previous)
+                    if (shouldGiveUp(failures, rejected = false)) {
+                        prefs.edit().remove("failures:" + spec.id).apply()
+                        AppLogs.record("ModelDownload", "model_download_failed", e)
+                        Result.failure(errorData(e.message ?: e.javaClass.simpleName))
+                    } else {
+                        prefs.edit().putInt("failures:" + spec.id, failures).apply()
+                        Result.retry()
                     }
-                },
-            )
-            // Success: reset the failure counter.
-            applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
-                .edit().remove("failures:" + spec.id).apply()
-            Result.success(Data.Builder().putString(KEY_MODEL_ID, spec.id).build())
-        } catch (e: InterruptedException) {
-            Result.failure(errorData("Download cancelled"))
-        } catch (e: WifiOnlyBlocked) {
-            Result.retry()
-        } catch (e: IOException) {
-            if (e is DownloadRejected) {
+                }
+            } catch (e: Exception) {
                 applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
                     .edit().remove("failures:" + spec.id).apply()
                 AppLogs.record("ModelDownload", "model_download_failed", e)
                 Result.failure(errorData(e.message ?: e.javaClass.simpleName))
-            } else {
-                val prefs = applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
-                val previous = prefs.getInt("failures:" + spec.id, 0)
-                val failures = nextFailureCount(previous)
-                if (shouldGiveUp(failures, rejected = false)) {
-                    prefs.edit().remove("failures:" + spec.id).apply()
-                    AppLogs.record("ModelDownload", "model_download_failed", e)
-                    Result.failure(errorData(e.message ?: e.javaClass.simpleName))
-                } else {
-                    prefs.edit().putInt("failures:" + spec.id, failures).apply()
-                    Result.retry()
-                }
             }
-        } catch (e: Exception) {
-            applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
-                .edit().remove("failures:" + spec.id).apply()
-            AppLogs.record("ModelDownload", "model_download_failed", e)
-            Result.failure(errorData(e.message ?: e.javaClass.simpleName))
         }
     }
 
@@ -170,20 +177,61 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         internal const val MAX_ATTEMPTS = 20
         private const val MODEL_TAG = "model:"
 
+        private val writers = ConcurrentHashMap<String, Mutex>()
+        internal fun writerLock(modelId: String): Mutex = writers.computeIfAbsent(modelId) { Mutex() }
+
         internal fun nextFailureCount(previous: Int): Int = previous + 1
         internal fun shouldGiveUp(failures: Int, rejected: Boolean): Boolean = rejected || failures >= MAX_ATTEMPTS
 
         /** The model a download is for, known even before it reports any progress. */
         fun modelIdOf(info: WorkInfo): String? = info.tags.firstOrNull { it.startsWith(MODEL_TAG) }?.removePrefix(MODEL_TAG)
 
-        fun enqueue(context: Context, modelId: String) {
-            val network = DownloadPolicy.requiredNetworkType(DownloadPolicy.wifiOnly(context))
-            val req = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+        /** The job the screen should follow: the unfinished one, else the one it already followed. */
+        internal fun pickCurrentWork(infos: List<WorkInfo>, followingId: UUID?): WorkInfo? =
+            infos.firstOrNull { !it.state.isFinished } ?: followingId?.let { id -> infos.firstOrNull { it.id == id } }
+
+        /** A queued job that already ran at least once is sleeping in retry backoff. */
+        internal fun shouldWake(state: WorkInfo.State, runAttemptCount: Int): Boolean =
+            state == WorkInfo.State.ENQUEUED && runAttemptCount > 0
+
+        internal fun buildRequest(modelId: String, wifiOnly: Boolean, id: UUID? = null): OneTimeWorkRequest {
+            val builder = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
                 .setInputData(Data.Builder().putString(KEY_MODEL_ID, modelId).build())
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(DownloadPolicy.requiredNetworkType(wifiOnly)).build())
                 .addTag(MODEL_TAG + modelId)
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, req)
+            if (id != null) builder.setId(id)
+            return builder.build()
+        }
+
+        private fun unfinished(context: Context): List<WorkInfo> =
+            runCatching { WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK_NAME).get() }.getOrDefault(emptyList()).filter { !it.state.isFinished }
+
+        fun enqueue(context: Context, modelId: String) {
+            val existing = unfinished(context).firstOrNull { modelIdOf(it) == modelId }
+            if (existing != null) {
+                WorkManager.getInstance(context).updateWork(buildRequest(modelId, DownloadPolicy.wifiOnly(context), existing.id))
+                wake(context)
+                return
+            }
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, buildRequest(modelId, DownloadPolicy.wifiOnly(context)))
+        }
+
+        fun reconcile(context: Context): Int {
+            val wifiOnly = DownloadPolicy.wifiOnly(context)
+            var count = 0
+            for (info in unfinished(context)) {
+                val modelId = modelIdOf(info) ?: continue
+                runCatching { WorkManager.getInstance(context).updateWork(buildRequest(modelId, wifiOnly, info.id)).get() }
+                    .onSuccess { count++ }
+            }
+            return count
+        }
+
+        fun wake(context: Context): Boolean {
+            if (DownloadPolicy.decision(context) != NetworkDecision.ALLOWED) return false
+            val info = unfinished(context).firstOrNull { shouldWake(it.state, it.runAttemptCount) && modelIdOf(it) != null } ?: return false
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, buildRequest(modelIdOf(info)!!, DownloadPolicy.wifiOnly(context)))
+            return true
         }
 
         fun cancel(context: Context) {
