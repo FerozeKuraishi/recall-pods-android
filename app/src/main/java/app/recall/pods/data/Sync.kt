@@ -3,6 +3,7 @@ package app.recall.pods.data
 import android.content.Context
 import app.recall.pods.ai.Transcripts
 import app.recall.pods.diag.AppLogs
+import app.recall.pods.diag.ErrorText
 import app.recall.pods.feed.Net
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
@@ -128,8 +129,8 @@ object Sync {
                 }
                 catch (e: Exception) {
                     failed++
-                    AppLogs.record("Sync", "episode_download_failed", e)
-                    if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
+                    AppLogs.record("Sync", "episode_download_failed", e, ErrorText.statusOf(e))
+                    if (firstError == null) firstError = ErrorText.describe(e)
                 }
                 onProgress(index + 1, plan.download.size)
             }
@@ -143,8 +144,8 @@ object Sync {
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            AppLogs.record("Sync", "show_refresh_failed", e)
-            return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName, skippedWifiOnly, waitingFor = waitingFor)
+            AppLogs.record("Sync", "show_refresh_failed", e, ErrorText.statusOf(e))
+            return SyncResult(show.title, added, downloaded, deleted, ErrorText.describe(e), skippedWifiOnly, waitingFor = waitingFor)
         }
         return SyncResult(
             show.title, added, downloaded, deleted,

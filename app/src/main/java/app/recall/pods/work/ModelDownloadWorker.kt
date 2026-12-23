@@ -24,12 +24,14 @@ import app.recall.pods.R
 import app.recall.pods.ai.AiRuntime
 import app.recall.pods.ai.ModelCatalog
 import app.recall.pods.diag.AppLogs
+import app.recall.pods.diag.ErrorText
 import app.recall.pods.feed.DownloadRejected
 import app.recall.pods.feed.Net
 import app.recall.pods.policy.DownloadGate
 import app.recall.pods.policy.DownloadPolicy
 import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,18 +48,18 @@ import java.util.concurrent.ConcurrentHashMap
 class ModelDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val modelId = inputData.getString(KEY_MODEL_ID) ?: return@withContext Result.failure(errorData("Missing model id"))
+        val modelId = inputData.getString(KEY_MODEL_ID) ?: return@withContext Result.failure(errorData(ERR_MISSING_ID))
         val spec = ModelCatalog.findById(applicationContext, modelId)
-        val url = spec.downloadUrl ?: return@withContext Result.failure(errorData("${spec.displayName} has no download URL"))
+        val url = spec.downloadUrl ?: return@withContext Result.failure(errorData(ERR_NO_URL))
         val dest = ModelCatalog.fileFor(applicationContext, spec)
-            ?: return@withContext Result.failure(errorData("${spec.displayName} is not a file-backed model"))
+            ?: return@withContext Result.failure(errorData(ERR_NOT_FILE))
 
         // Check free disk space (account for any bytes already downloaded in .part).
         val part = File(dest.path + ".part")
         val remainingNeeded = (spec.sizeBytes - if (part.isFile) part.length() else 0L).coerceAtLeast(0L)
         val freeBytes = StatFs(applicationContext.filesDir.path).availableBytes
         if (remainingNeeded > 0L && freeBytes < remainingNeeded + 256L * 1024 * 1024) {
-            return@withContext Result.failure(errorData("Not enough free storage for ${spec.displayName}."))
+            return@withContext Result.failure(errorData(ERR_NO_SPACE))
         }
 
         // Check download policy before starting foreground work.
@@ -107,23 +109,29 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
                     .edit().remove("failures:" + spec.id).apply()
                 Result.success(Data.Builder().putString(KEY_MODEL_ID, spec.id).build())
             } catch (e: InterruptedException) {
-                Result.failure(errorData("Download cancelled"))
-            } catch (e: WifiOnlyBlocked) {
+                Result.failure(errorData(ERR_CANCELLED))
+            } catch (e: CancellationException) { throw e }
+            catch (e: WifiOnlyBlocked) {
                 Result.retry()
             } catch (e: IOException) {
+                if (isStopped) return@withLock Result.failure(errorData(ERR_CANCELLED))
                 if (e is DownloadRejected) {
                     applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
                         .edit().remove("failures:" + spec.id).apply()
-                    AppLogs.record("ModelDownload", "model_download_failed", e)
-                    Result.failure(errorData(e.message ?: e.javaClass.simpleName))
+                    AppLogs.record("ModelDownload", "model_download_failed", e, ErrorText.statusOf(e))
+                    if (e.status == null) {
+                        Result.failure(errorData(ERR_CHECKSUM))
+                    } else {
+                        Result.failure(errorData(ERR_REJECTED, e.status))
+                    }
                 } else {
                     val prefs = applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
                     val previous = prefs.getInt("failures:" + spec.id, 0)
                     val failures = nextFailureCount(previous)
                     if (shouldGiveUp(failures, rejected = false)) {
                         prefs.edit().remove("failures:" + spec.id).apply()
-                        AppLogs.record("ModelDownload", "model_download_failed", e)
-                        Result.failure(errorData(e.message ?: e.javaClass.simpleName))
+                        AppLogs.record("ModelDownload", "model_download_failed", e, ErrorText.statusOf(e))
+                        Result.failure(errorData(ERR_NETWORK, ErrorText.statusOf(e)))
                     } else {
                         prefs.edit().putInt("failures:" + spec.id, failures).apply()
                         Result.retry()
@@ -132,13 +140,13 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             } catch (e: Exception) {
                 applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
                     .edit().remove("failures:" + spec.id).apply()
-                AppLogs.record("ModelDownload", "model_download_failed", e)
-                Result.failure(errorData(e.message ?: e.javaClass.simpleName))
+                AppLogs.record("ModelDownload", "model_download_failed", e, ErrorText.statusOf(e))
+                Result.failure(errorData(ERR_FAILED))
             }
         }
     }
 
-    private fun errorData(msg: String) = Data.Builder().putString(KEY_ERROR, msg).build()
+    private fun errorData(code: String, status: Int? = null) = Data.Builder().putString(KEY_ERROR, code).apply { if (status != null) putInt(KEY_STATUS, status) }.build()
 
     private fun ensureChannel() {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -172,16 +180,40 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         const val KEY_TOTAL = "total"
         const val KEY_PERCENT = "percent"
         const val KEY_ERROR = "error"
+        const val KEY_STATUS = "status"
         private const val CHANNEL_ID = "model_downloads"
         private const val NOTIF_ID = 4201
         internal const val MAX_ATTEMPTS = 20
         private const val MODEL_TAG = "model:"
+
+        const val ERR_MISSING_ID = "missing_id"
+        const val ERR_NO_URL = "no_url"
+        const val ERR_NOT_FILE = "not_file"
+        const val ERR_NO_SPACE = "no_space"
+        const val ERR_CANCELLED = "cancelled"
+        const val ERR_REJECTED = "rejected"
+        const val ERR_CHECKSUM = "checksum"
+        const val ERR_NETWORK = "network"
+        const val ERR_FAILED = "failed"
 
         private val writers = ConcurrentHashMap<String, Mutex>()
         internal fun writerLock(modelId: String): Mutex = writers.computeIfAbsent(modelId) { Mutex() }
 
         internal fun nextFailureCount(previous: Int): Int = previous + 1
         internal fun shouldGiveUp(failures: Int, rejected: Boolean): Boolean = rejected || failures >= MAX_ATTEMPTS
+
+        /** What the screen says when a model download job failed. */
+        internal fun failureText(code: String?, status: Int, modelName: String): String = when (code) {
+            ERR_NO_SPACE -> "Not enough free storage for $modelName. Free some space, then download it again."
+            ERR_REJECTED -> when (status) {
+                401, 403 -> "The download server refused access to $modelName (HTTP $status)."
+                404, 410 -> "$modelName is no longer at its download address (HTTP $status)."
+                else -> "The download server refused $modelName (HTTP $status)."
+            }
+            ERR_CHECKSUM -> "The download of $modelName was damaged and was discarded. Download it again."
+            ERR_NETWORK -> "The download of $modelName kept failing. Check your connection, then download it again."
+            else -> "The download of $modelName did not finish. Try again."
+        }
 
         /** The model a download is for, known even before it reports any progress. */
         fun modelIdOf(info: WorkInfo): String? = info.tags.firstOrNull { it.startsWith(MODEL_TAG) }?.removePrefix(MODEL_TAG)

@@ -37,6 +37,7 @@ import app.recall.pods.data.Store
 import app.recall.pods.data.Sync
 import app.recall.pods.data.sameEpisode
 import app.recall.pods.diag.AppLogs
+import app.recall.pods.diag.ErrorText
 import app.recall.pods.feed.Net
 import app.recall.pods.feed.ResponseTooLarge
 import app.recall.pods.model.Candidate
@@ -86,7 +87,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun postInfo(text: String) { postNotice(text, isError = false) }
 
     private fun postError(tag: String, event: String, text: String, error: Throwable? = null) {
-        AppLogs.record(tag, event, error)
+        AppLogs.record(tag, event, error, ErrorText.statusOf(error))
         postNotice(text, isError = true)
     }
 
@@ -278,7 +279,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         storageJob = viewModelScope.launch {
             try { storage = withContext(Dispatchers.IO) { Sync.storageSnapshot(app) } }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { storage = null; postError("Storage", "storage_check_failed", "Could not check storage: ${e.message}", e) }
+            catch (e: Exception) { storage = null; postError("Storage", "storage_check_failed", "Could not check storage. Try Refresh in Storage.", e) }
             finally { if (isActive) storageLoading = false }
         }
     }
@@ -386,8 +387,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         modelDownloadQueued = false
                         modelProgress = null
                         if (wasRunning) {
-                            val err = info.outputData.getString(ModelDownloadWorker.KEY_ERROR) ?: "Unknown error"
-                            postError("ModelDownload", "model_download_failed", "Model download failed: $err")
+                            val name = ModelDownloadWorker.modelIdOf(info)?.let { id -> catalog.firstOrNull { it.id == id }?.displayName } ?: "the model"
+                            postNotice(ModelDownloadWorker.failureText(info.outputData.getString(ModelDownloadWorker.KEY_ERROR), info.outputData.getInt(ModelDownloadWorker.KEY_STATUS, 0), name), isError = true)
                             refreshAiState()
                         }
                     }
@@ -433,7 +434,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun launchIO(block: suspend () -> Unit) = viewModelScope.launch(Dispatchers.IO) {
         try { block() } catch (e: CancellationException) { throw e }
         catch (e: WifiOnlyBlocked) { postInfo(e.message ?: "Downloads are set to Wi-Fi only.") }
-        catch (e: Exception) { postError("App", "action_failed", e.message ?: e.javaClass.simpleName, e) }
+        catch (e: Exception) { postError("App", "action_failed", ErrorText.describe(e), e) }
         withContext(Dispatchers.Main) { reload() }
     }
 
@@ -449,7 +450,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             "${results.sumOf { it.deleted }} removed" +
             DownloadPolicy.waitingNote(skipped, results.firstNotNullOfOrNull { it.waitingFor }).let { if (it.isEmpty()) "" else " · $it" } +
             if (failed.isEmpty()) "" else " · ${count(failed.size, "show")} failed: ${failed.first().error}"
-        if (failed.isNotEmpty()) postError("Sync", "refresh_failed", summary) else postInfo(summary)
+        postNotice(summary, isError = failed.isNotEmpty())
     }
 
     fun download(ep: Episode) = launchIO {
@@ -511,7 +512,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) { throw e }
             catch (e: ResponseTooLarge) { searchError = "This link is too large to load (more than ${e.limitBytes / (1024 * 1024)} MB), so it can't be added." }
             catch (e: Exception) {
-                AppLogs.record("Search", "search_failed", e)
+                AppLogs.record("Search", "search_failed", e, ErrorText.statusOf(e))
                 searchError = "The search could not be finished. Check your connection or the link, then try again."
             }
             finally { searching = false }
@@ -530,7 +531,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             val skipped = result?.skippedWifiOnly ?: 0
             val wifiNote = DownloadPolicy.waitingNote(skipped, result?.waitingFor).let { if (it.isEmpty()) "" else " $it" }
             if (result?.error != null) {
-                postError("Sync", "subscribe_downloads_incomplete", "Subscribed to ${feed.title}. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
+                postNotice("Subscribed to ${feed.title}. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote", isError = true)
             } else {
                 postInfo("Subscribed to ${feed.title}. ${count(result?.downloaded ?: 0, "episode")} downloaded.$wifiNote")
             }
@@ -594,7 +595,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             val skipped = result?.skippedWifiOnly ?: 0
             val wifiNote = DownloadPolicy.waitingNote(skipped, result?.waitingFor).let { if (it.isEmpty()) "" else " $it" }
             if (result?.error != null) {
-                postError("Sync", "episode_choice_downloads_incomplete", "Episode choice saved. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
+                postNotice("Episode choice saved. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote", isError = true)
             } else {
                 postInfo("${episodeSelectionLabel(keepLatest)} selected. ${count(result?.downloaded ?: 0, "episode")} downloaded.$wifiNote")
             }
