@@ -1,7 +1,6 @@
 package app.recall.pods.ai
 
 import android.content.Context
-import androidx.compose.foundation.layout.size
 import app.recall.pods.data.Store
 import app.recall.pods.feed.Net
 import app.recall.pods.feed.ResponseTooLarge
@@ -92,27 +91,58 @@ object Discover {
 /** Summaries, written on the phone from the transcript (or show notes when there is none). */
 object Summarizer {
     private const val MAX_WINDOWS = 6
-    private const val SYSTEM = "You summarize podcast episodes. Be faithful to the text and do not add facts. " +
+    internal const val SYSTEM = "You summarize podcast episodes. Be faithful to the text and do not add facts. " +
         "Write 3 to 5 plain sentences, then a short bullet list of key topics. No preamble."
 
-    /** Scales prompt window size cleanly to the active model's context budget. */
-    /** Clamped before the arithmetic, so a huge reported context can't wrap around. Same results otherwise. */
+    /** The character cap for one window, unchanged for larger models. [windowTokensFor] decides what fits. */
     internal fun windowCharsForContext(contextTokens: Int): Int =
         (contextTokens.coerceIn(1968, 4518) - 768) * 2
+
+    private const val MAX_TITLE_TOKENS = 40
+
+    /** The prompt for one window. The title is cut to [MAX_TITLE_TOKENS] estimated tokens. */
+    internal fun chunkPrompt(title: String, chunk: String, whole: Boolean): String {
+        val t = PromptBudget.takeTokens(title, MAX_TITLE_TOKENS)
+        return if (whole) "Summarize this episode \"$t\":\n\n$chunk"
+        else "Summarize this part of the episode \"$t\":\n\n$chunk"
+    }
+
+    /** Estimated tokens left for transcript text in one window prompt, never below MIN_PIECE_TOKENS. */
+    internal fun windowTokensFor(contextTokens: Int, title: String): Int =
+        (contextTokens - PromptBudget.replyTokens(contextTokens) - PromptBudget.FORMAT_TOKENS
+            - PromptBudget.estimateTokens(SYSTEM) - PromptBudget.estimateTokens(chunkPrompt(title, "", whole = false)))
+            .coerceAtLeast(PromptBudget.MIN_PIECE_TOKENS)
+
+    /** The windows to summarize: pieces that fit, at most MAX_WINDOWS of them spread across the text. */
+    internal fun planWindows(text: String, contextTokens: Int, title: String): List<String> {
+        val pieces = PromptBudget.split(text, windowCharsForContext(contextTokens), windowTokensFor(contextTokens, title))
+        return if (pieces.size <= MAX_WINDOWS) pieces
+        else (0 until MAX_WINDOWS).map { pieces[it * (pieces.size - 1) / (MAX_WINDOWS - 1)] }
+    }
+
+    private const val MERGE_INSTRUCTION = "These are summaries of consecutive parts of one episode. Merge them into one summary " +
+        "(3 to 5 sentences, then key topics). Do not mention parts or merging.\n\n"
+    private const val MERGE_SEPARATOR = "\n\n---\n\n"
+
+    /** The final merge prompt. Each part is trimmed and cut to an equal share of the space left. */
+    internal fun mergePrompt(parts: List<String>, contextTokens: Int): String {
+        val available = (contextTokens - PromptBudget.replyTokens(contextTokens) - PromptBudget.FORMAT_TOKENS
+            - PromptBudget.estimateTokens(SYSTEM) - PromptBudget.estimateTokens(MERGE_INSTRUCTION)
+            - PromptBudget.estimateTokens(MERGE_SEPARATOR) * (parts.size - 1).coerceAtLeast(0))
+        val each = (available / parts.size.coerceAtLeast(1)).coerceAtLeast(0)
+        return MERGE_INSTRUCTION + parts.joinToString(MERGE_SEPARATOR) { PromptBudget.takeTokens(it.trim(), each) }
+    }
 
     /** Streams progressive summary text and persists the final summary in [store]. */
     fun summarizeStream(context: Context, store: Store, ep: Episode): Flow<String> = flow {
         val text = withContext(Dispatchers.IO) { store.transcriptText(ep.id) }.ifBlank { ep.title + ". " + ep.description }
         // Every part of this summary goes to the provider chosen when it started.
         val ai = AiRuntime.session(context)
-        val windowChars = windowCharsForContext(ai.contextTokens)
-        val windows = text.chunked(windowChars).let { w ->
-            if (w.size <= MAX_WINDOWS) w else (0 until MAX_WINDOWS).map { w[it * (w.size - 1) / (MAX_WINDOWS - 1)] }
-        }
+        val windows = planWindows(text, ai.contextTokens, ep.title)
         var finalSummary = ""
         if (windows.size == 1) {
             ai.streamComplete(
-                CompletionRequest(SYSTEM, "Summarize this episode \"${ep.title}\":\n\n${windows[0]}"),
+                CompletionRequest(SYSTEM, chunkPrompt(ep.title, windows[0], whole = true)),
             ).collect { partial ->
                 finalSummary = partial
                 emit(partial)
@@ -120,15 +150,10 @@ object Summarizer {
         } else {
             val parts = windows.mapIndexed { idx, chunk ->
                 emit("Reading part ${idx + 1} of ${windows.size}…")
-                ai.complete(SYSTEM, "Summarize this part of the episode \"${ep.title}\":\n\n$chunk", fast = true)
+                ai.complete(SYSTEM, chunkPrompt(ep.title, chunk, whole = false), fast = true)
             }
             ai.streamComplete(
-                CompletionRequest(
-                    SYSTEM,
-                    "These are summaries of consecutive parts of one episode. Merge them into one summary " +
-                        "(3 to 5 sentences, then key topics). Do not mention parts or merging.\n\n" +
-                        parts.joinToString("\n\n---\n\n"),
-                ),
+                CompletionRequest(SYSTEM, mergePrompt(parts, ai.contextTokens)),
             ).collect { partial ->
                 finalSummary = partial
                 emit(partial)
@@ -153,29 +178,66 @@ data class Answer(val text: String, val sources: List<Source>)
 
 /** Ask across everything the phone has text for. Retrieval is keyword (BM25); the model only writes the answer. */
 object Ask {
+    internal const val SYSTEM = "You answer questions about a person's podcast episodes using ONLY the numbered excerpts provided. " +
+        "If they do not contain the answer, say you could not find it. Do not invent facts. " +
+        "Answer in at most 4 short sentences and cite excerpt numbers like [1] after the claims they support."
+    internal const val TOP_K = 5
+    private const val MAX_SOURCE_TITLE_TOKENS = 30
+
     internal fun excerptCharsForContext(contextTokens: Int): Int =
         if (contextTokens <= 2048) 450 else if (contextTokens <= 4096) 700 else 900
 
+    /** The question as sent, and the excerpt text for each of the first excerpts.size candidates, in order. */
+    internal data class AskPlan(val question: String, val excerpts: List<String>)
+
+    /** How one excerpt is introduced: "[number] (title)\n", the title cut to MAX_SOURCE_TITLE_TOKENS. */
+    internal fun header(number: Int, title: String): String =
+        "[$number] (${PromptBudget.takeTokens(title, MAX_SOURCE_TITLE_TOKENS)})\n"
+
+    /** The user prompt. Excerpt i (0-based) is numbered i + 1, so citations match the sources shown. */
+    internal fun buildPrompt(question: String, titledExcerpts: List<Pair<String, String>>): String =
+        "Question: $question\n\nExcerpts:\n" + titledExcerpts.mapIndexed { i, (t, x) -> header(i + 1, t) + x }.joinToString("\n\n")
+
+    /**
+     * Fits the question and as many of [candidates] (title to text, best first) as the context allows.
+     * Uses the most excerpts that each still get at least MIN_PIECE_TOKENS; always at least one when there
+     * are candidates.
+     */
+    internal fun planPrompt(question: String, candidates: List<Pair<String, String>>, contextTokens: Int): AskPlan {
+        val q = PromptBudget.takeTokens(question.trim(), contextTokens / 5)
+        if (candidates.isEmpty()) return AskPlan(q, emptyList())
+        val available = (contextTokens - PromptBudget.replyTokens(contextTokens) - PromptBudget.FORMAT_TOKENS
+            - PromptBudget.estimateTokens(SYSTEM) - PromptBudget.estimateTokens(buildPrompt(q, emptyList())))
+        val maxChars = excerptCharsForContext(contextTokens)
+        for (k in candidates.size downTo 1) {
+            val headers = ((0 until k).sumOf { PromptBudget.estimateTokens(header(it + 1, candidates[it].first)) }
+                + PromptBudget.estimateTokens("\n\n") * (k - 1))
+            val each = (available - headers) / k
+            if (each >= PromptBudget.MIN_PIECE_TOKENS || k == 1) {
+                return AskPlan(q, candidates.take(k).map { (_, text) ->
+                    PromptBudget.takeTokens(PromptBudget.takeChars(text, maxChars), each.coerceAtLeast(0))
+                })
+            }
+        }
+        // Unreachable: k == 1 always satisfies the condition.
+        return AskPlan(q, emptyList())
+    }
+
     /** Emits sources immediately, then streams updated [Answer] snapshots as tokens arrive. */
     fun askStream(context: Context, store: Store, question: String): Flow<Answer> = flow {
-        val hits = retrieve(store, question, topK = 5)
+        val hits = retrieve(store, question, topK = TOP_K)
         if (hits.isEmpty()) {
             emit(Answer("I could not find anything about that in the episodes on this phone.", emptyList()))
             return@flow
         }
 
         val ai = AiRuntime.session(context)
-        val maxExcerpt = excerptCharsForContext(ai.contextTokens)
-        val sources = hits.mapIndexed { i, (c, ep) -> Source(i + 1, ep, c.startS, c.text.take(maxExcerpt)) }
+        val plan = planPrompt(question, hits.map { (c, ep) -> ep.title to c.text }, ai.contextTokens)
+        val sources = plan.excerpts.mapIndexed { i, text -> Source(i + 1, hits[i].second, hits[i].first.startS, text) }
         emit(Answer("", sources))
+        val prompt = buildPrompt(plan.question, sources.map { it.episode.title to it.text })
 
-        val evidence = sources.joinToString("\n\n") { "[${it.number}] (${it.episode.title})\n${it.text}" }
-        val system = "You answer questions about a person's podcast episodes using ONLY the numbered excerpts provided. " +
-            "If they do not contain the answer, say you could not find it. Do not invent facts. " +
-            "Answer in at most 4 short sentences and cite excerpt numbers like [1] after the claims they support."
-        val prompt = "Question: $question\n\nExcerpts:\n$evidence"
-
-        ai.streamComplete(CompletionRequest(system, prompt)).collect { partial ->
+        ai.streamComplete(CompletionRequest(SYSTEM, prompt)).collect { partial ->
             emit(Answer(partial, sources))
         }
     }

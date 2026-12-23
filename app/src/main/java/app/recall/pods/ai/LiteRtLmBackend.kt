@@ -57,7 +57,7 @@ class LiteRtLmBackend(
         }
         return if (ModelCatalog.isDownloaded(context, spec)) {
             val file = ModelCatalog.fileFor(context, spec)
-            if (file != null && crashGuard.isFailed(openKey(file))) BackendStatus.Unavailable(openFailureMessage(spec))
+            if (file != null && crashGuard.isFailed(openKey(file))) BackendStatus.Unavailable(openFailureMessage(spec, ModelCatalog.isVerified(file, spec)))
             else BackendStatus.Ready
         } else if (spec.downloadUrl != null) {
             BackendStatus.NeedsDownload(spec.sizeBytes)
@@ -132,12 +132,11 @@ class LiteRtLmBackend(
         engine = null
 
         val open = openKey(file)
-        if (crashGuard.isFailed(open)) throw ModelOpenFailed(openFailureMessage(spec))
+        var verified = ModelCatalog.isVerified(file, spec)
+        if (crashGuard.isFailed(open)) throw ModelOpenFailed(openFailureMessage(spec, verified))
         val cache = File(context.cacheDir, "litertlm").apply { mkdirs() }.absolutePath
         val maxTokens = DeviceProfiler.contextBudget(facts, spec)
         var lastError: Throwable? = null
-        // A file nobody verified is the likely cause when even CPU fails, so that failure is remembered.
-        val unverified = spec.sha256 == null
 
         for (acc in candidates) {
             // CPU is the last resort, so a crash there means this file cannot be opened on this phone.
@@ -168,11 +167,13 @@ class LiteRtLmBackend(
                 return eng
             } else {
                 lastError = created.exceptionOrNull()
-                if (acc != Accelerator.CPU || unverified) crashGuard.markFailed(key) else crashGuard.markSuccess(key)
+                // A file nobody checked is the likely cause when even CPU fails, so that failure is remembered.
+                if (acc == Accelerator.CPU && !verified) verified = ModelCatalog.verifyNow(file, spec)
+                if (acc != Accelerator.CPU || !verified) crashGuard.markFailed(key) else crashGuard.markSuccess(key)
             }
         }
         throw ModelOpenFailed(
-            if (unverified) openFailureMessage(spec)
+            if (!verified) openFailureMessage(spec, false)
             else "${spec.displayName} could not be started on this phone. Try again, or choose another model.",
             lastError,
         )
