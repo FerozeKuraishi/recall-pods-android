@@ -9,6 +9,7 @@ import app.recall.pods.model.Show
 import app.recall.pods.model.TextSource
 import app.recall.pods.policy.DownloadGate
 import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,6 +25,7 @@ data class SyncResult(
     val deleted: Int,
     val error: String?,
     val skippedWifiOnly: Int = 0,
+    val waitingFor: NetworkDecision? = null,
 )
 
 /** Refresh feeds, apply the retention rules, download what is wanted, fetch text for search. */
@@ -93,6 +95,7 @@ object Sync {
         var added = 0; var downloaded = 0; var deleted = 0; var skippedWifiOnly = 0
         var failed = 0
         var firstError: String? = null
+        var waitingFor: NetworkDecision? = null
         try {
             val feed = Net.fetchFeed(show.feedUrl)
             added = store.upsertEpisodes(show.id, feed)
@@ -119,6 +122,7 @@ object Sync {
                 catch (e: WifiOnlyBlocked) {
                     skippedWifiOnly = plan.download.size - index
                     networkAllowed = false
+                    waitingFor = e.reason
                     onProgress(index, plan.download.size)
                     break
                 }
@@ -140,12 +144,13 @@ object Sync {
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             AppLogs.record("Sync", "show_refresh_failed", e)
-            return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName, skippedWifiOnly)
+            return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName, skippedWifiOnly, waitingFor = waitingFor)
         }
         return SyncResult(
             show.title, added, downloaded, deleted,
             if (failed == 0) null else "$failed episode download(s) failed: $firstError",
             skippedWifiOnly,
+            waitingFor = waitingFor,
         )
     }
 

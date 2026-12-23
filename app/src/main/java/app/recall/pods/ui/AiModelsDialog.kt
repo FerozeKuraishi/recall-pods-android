@@ -450,9 +450,11 @@ internal fun ModelActions(spec: ModelSpec, ui: ModelUi, vm: AppViewModel, onConf
             ModelAction.IMPORT -> ImportButton(vm, primary = true)
             ModelAction.CONFIGURE -> PrimaryButton(if (spec.id == vm.activeModel.id) "Change server" else "Set up a server", onConfigure)
             ModelAction.PAUSE -> QuietButton("Pause", { vm.cancelModelDownload() })
+            ModelAction.DOWNLOAD_SETTINGS -> QuietButton("Download settings", { vm.openDownloadSettings() })
             ModelAction.DELETE, null -> {}
         }
         if (ui.secondary == ModelAction.DELETE) QuietButton("Delete", { confirmDelete = true }, icon = Icons.Default.Delete, color = c.danger)
+        if (ui.secondary == ModelAction.DOWNLOAD_SETTINGS) QuietButton("Download settings", { vm.openDownloadSettings() })
         others()
     }
     if (confirmDelete) AlertDialog(

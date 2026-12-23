@@ -46,6 +46,10 @@ import app.recall.pods.policy.DownloadPolicy
 import app.recall.pods.policy.MemorySaverSettings
 import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import java.io.File
 import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.ModelDownloadWorker
 import app.recall.pods.work.RefreshWorker
@@ -73,6 +77,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     var messageIsError by mutableStateOf(false)
     var wifiOnlyDownloads by mutableStateOf(DownloadPolicy.wifiOnly(app)); private set
+    var networkDecision by mutableStateOf(DownloadPolicy.decision(app)); private set
     var pendingCrashBanner by mutableStateOf(AppLogs.hasPendingCrash(app)); private set
 
     private fun postInfo(text: String) {
@@ -99,6 +104,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun updateWifiOnlyDownloads(wifiOnly: Boolean) {
         DownloadPolicy.setWifiOnly(app, wifiOnly)
         wifiOnlyDownloads = wifiOnly
+        networkDecision = DownloadPolicy.decision(app)
         RefreshWorker.schedule(app, replace = true)
         downloadingModelId?.let { ModelDownloadWorker.enqueue(app, it) }
     }
@@ -131,6 +137,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     val modelReady: Boolean get() = backendStatus is BackendStatus.Ready
 
     var downloadingModelId by mutableStateOf<String?>(null); private set
+    var modelDownloadQueued by mutableStateOf(false); private set
     var modelProgress by mutableStateOf<Float?>(null); private set
     var modelDownloadedBytes by mutableStateOf(0L); private set
     var modelTotalBytes by mutableStateOf(0L); private set
@@ -142,6 +149,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Catalog entries whose model file is on this phone. */
     var installedModels by mutableStateOf<Set<String>>(emptySet()); private set
     var localServerError by mutableStateOf<String?>(null); private set
+    var partialModels by mutableStateOf<Map<String, Long>>(emptyMap()); private set
+    var meteredDownloadPrompt by mutableStateOf<ModelSpec?>(null); private set
+    var downloadSettingsRequest by mutableStateOf(0); private set
 
     var aiBusy by mutableStateOf(false); private set
     var answer by mutableStateOf<Answer?>(null); private set
@@ -152,10 +162,32 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private var lastObservedWorkState: WorkInfo.State? = null
 
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            viewModelScope.launch(Dispatchers.Main) { networkDecision = DownloadPolicy.decision(app) }
+        }
+        override fun onLost(network: Network) {
+            viewModelScope.launch(Dispatchers.Main) { networkDecision = DownloadPolicy.decision(app) }
+        }
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            viewModelScope.launch(Dispatchers.Main) { networkDecision = DownloadPolicy.decision(app) }
+        }
+    }
+
     init {
         reload()
         refreshAiState()
         observeModelDownloads()
+        runCatching {
+            (app.getSystemService(ConnectivityManager::class.java))?.registerDefaultNetworkCallback(networkCallback)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        runCatching {
+            (app.getSystemService(ConnectivityManager::class.java))?.unregisterNetworkCallback(networkCallback)
+        }
     }
 
     fun reload() {
@@ -261,7 +293,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     crashGuardLabel(key) { id -> allModels.firstOrNull { it.id == id }?.displayName ?: id }
                 }.toSet()
                 val installed = allModels.filter { it.isFileBacked && ModelCatalog.isDownloaded(app, it) }.map { it.id }.toSet()
-                AiSnapshot(facts, settings, allModels, spec, status, aiCore, failed, AiRuntime.lastStats, installed)
+                val partial = allModels.filter { it.isFileBacked && it.downloadUrl != null }.mapNotNull { s -> ModelCatalog.fileFor(app, s)?.let { f -> File(f.path + ".part").length().takeIf { it > 0L }?.let { s.id to it } } }.toMap()
+                AiSnapshot(facts, settings, allModels, spec, status, aiCore, failed, AiRuntime.lastStats, installed, partial)
             }
             deviceFacts = state.facts
             aiSettings = state.settings
@@ -272,6 +305,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             crashGuardFailed = state.failed
             lastAiStats = state.stats
             installedModels = state.installed
+            partialModels = state.partial
         }
     }
 
@@ -293,6 +327,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             },
             fileDownloadId = downloadingModelId,
             systemDownloading = aiCoreDownloading,
+            downloadQueued = modelDownloadQueued,
+            network = networkDecision,
+            partialBytes = partialModels[spec.id] ?: 0L,
         ),
     )
 
@@ -302,6 +339,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 val info = infos.firstOrNull()
                 if (info == null) {
                     downloadingModelId = null
+                    modelDownloadQueued = false
                     modelProgress = null
                     return@collect
                 }
@@ -312,6 +350,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         val total = info.progress.getLong(ModelDownloadWorker.KEY_TOTAL, 0L)
                         val pct = info.progress.getInt(ModelDownloadWorker.KEY_PERCENT, 0)
                         downloadingModelId = id
+                        modelDownloadQueued = info.state == WorkInfo.State.ENQUEUED
                         modelDownloadedBytes = done
                         modelTotalBytes = total
                         modelProgress = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else pct / 100f
@@ -319,6 +358,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     WorkInfo.State.SUCCEEDED -> {
                         val wasRunning = lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED
                         downloadingModelId = null
+                        modelDownloadQueued = false
                         modelProgress = null
                         if (wasRunning) {
                             postInfo("Model downloaded and ready on device.")
@@ -329,6 +369,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     WorkInfo.State.FAILED -> {
                         val wasRunning = lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED
                         downloadingModelId = null
+                        modelDownloadQueued = false
                         modelProgress = null
                         if (wasRunning) {
                             val err = info.outputData.getString(ModelDownloadWorker.KEY_ERROR) ?: "Unknown error"
@@ -338,6 +379,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     }
                     WorkInfo.State.CANCELLED -> {
                         downloadingModelId = null
+                        modelDownloadQueued = false
                         modelProgress = null
                     }
                     else -> {}
@@ -390,7 +432,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         val skipped = results.sumOf { it.skippedWifiOnly }
         val summary = "${results.sumOf { it.newEpisodes }} new, ${results.sumOf { it.downloaded }} downloaded, " +
             "${results.sumOf { it.deleted }} removed" +
-            (if (skipped > 0) " · $skipped waiting for Wi-Fi (change in Storage)" else "") +
+            DownloadPolicy.waitingNote(skipped, results.firstNotNullOfOrNull { it.waitingFor }).let { if (it.isEmpty()) "" else " · $it" } +
             if (failed.isEmpty()) "" else " · ${count(failed.size, "show")} failed: ${failed.first().error}"
         if (failed.isNotEmpty()) postError("Sync", "refresh_failed", summary) else postInfo(summary)
     }
@@ -471,7 +513,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 busy = if (done < total) "Downloading ${feed.title}: ${done + 1} of $total..." else "Finishing ${feed.title}..."
             }
             val skipped = result?.skippedWifiOnly ?: 0
-            val wifiNote = if (skipped > 0) " $skipped waiting for Wi-Fi (change in Storage)." else ""
+            val wifiNote = DownloadPolicy.waitingNote(skipped, result?.waitingFor).let { if (it.isEmpty()) "" else " $it" }
             if (result?.error != null) {
                 postError("Sync", "subscribe_downloads_incomplete", "Subscribed to ${feed.title}. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
             } else {
@@ -535,7 +577,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 },
             )
             val skipped = result?.skippedWifiOnly ?: 0
-            val wifiNote = if (skipped > 0) " $skipped waiting for Wi-Fi (change in Storage)." else ""
+            val wifiNote = DownloadPolicy.waitingNote(skipped, result?.waitingFor).let { if (it.isEmpty()) "" else " $it" }
             if (result?.error != null) {
                 postError("Sync", "episode_choice_downloads_incomplete", "Episode choice saved. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote")
             } else {
@@ -546,7 +588,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- on-device AI -------------------------------------------------------------------------
 
-    fun downloadModel(spec: ModelSpec = activeModel) {
+    fun downloadModel(spec: ModelSpec = activeModel, confirmedDataPlan: Boolean = false) {
         if (spec.runtime == RuntimeKind.MLKIT_GENAI) {
             downloadAiCoreModel()
             return
@@ -555,6 +597,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             message = "Import ${spec.fileName ?: "a model file"} from storage to use ${spec.displayName}."
             return
         }
+        if (!confirmedDataPlan && DownloadPolicy.usesDataPlan(DownloadPolicy.currentFacts(app), wifiOnlyDownloads)) { meteredDownloadPrompt = spec; return }
         downloadingModelId = spec.id
         modelProgress = 0f
         ModelDownloadWorker.enqueue(app, spec.id)
@@ -568,9 +611,15 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun cancelModelDownload() {
         ModelDownloadWorker.cancel(app)
         downloadingModelId = null
+        modelDownloadQueued = false
         modelProgress = null
         message = "Model download paused. Partial progress is kept for resume."
+        refreshAiState()
     }
+
+    fun confirmMeteredDownload() { val spec = meteredDownloadPrompt ?: return; meteredDownloadPrompt = null; downloadModel(spec, confirmedDataPlan = true) }
+    fun dismissMeteredDownload() { meteredDownloadPrompt = null }
+    fun openDownloadSettings() { downloadSettingsRequest++ }
 
     private fun downloadAiCoreModel() {
         if (aiCoreDownloading) return
@@ -787,6 +836,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         val failed: Set<String>,
         val stats: InferenceStats?,
         val installed: Set<String>,
+        val partial: Map<String, Long>,
     )
 }
 

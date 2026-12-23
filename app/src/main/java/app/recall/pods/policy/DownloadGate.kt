@@ -16,7 +16,7 @@ class DownloadGate(
         hasChecked = true
         val result = decide()
         if (result != NetworkDecision.ALLOWED) {
-            throw WifiOnlyBlocked(DownloadPolicy.waitingMessage(result))
+            throw WifiOnlyBlocked(DownloadPolicy.waitingMessage(result), result)
         }
     }
 

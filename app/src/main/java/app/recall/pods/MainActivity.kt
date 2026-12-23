@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +69,7 @@ import app.recall.pods.ui.RecallTheme
 import app.recall.pods.ui.ShowDetail
 import app.recall.pods.ui.ShowsScreen
 import app.recall.pods.ui.TextLink
+import app.recall.pods.ui.formatBytes
 import app.recall.pods.ui.rememberPlayer
 import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.RefreshWorker
@@ -145,6 +148,10 @@ fun AppRoot(vm: AppViewModel) {
         if (result == SnackbarResult.ActionPerformed) showLogDialog = true
     }
 
+    LaunchedEffect(vm.downloadSettingsRequest) {
+        if (vm.downloadSettingsRequest > 0) { showAiModels = false; tab = Tab.Storage; vm.selectShow(null) }
+    }
+
     Scaffold(
         containerColor = c.bg,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -220,6 +227,27 @@ fun AppRoot(vm: AppViewModel) {
     }
     if (showAiModels) {
         AiModelsDialog(vm) { showAiModels = false }
+    }
+    vm.meteredDownloadPrompt?.let { spec ->
+        AlertDialog(
+            onDismissRequest = { vm.dismissMeteredDownload() },
+            containerColor = c.surface,
+            title = { Text("Download over mobile data?", style = MaterialTheme.typography.headlineSmall) },
+            text = {
+                Text(
+                    (if (spec.sizeBytes > 0L) "${spec.displayName} is ${formatBytes(spec.sizeBytes)}. " else "") +
+                        "You're not on unmetered Wi-Fi, so this can use your data plan or a metered hotspot. " +
+                        "You can also wait and download it on Wi-Fi.",
+                    color = c.muted,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.confirmMeteredDownload() }) { Text("Download now", color = c.accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.dismissMeteredDownload() }) { Text("Not now", color = c.text) }
+            },
+        )
     }
     if (showLogDialog) {
         LogReportDialog { showLogDialog = false }

@@ -113,4 +113,85 @@ class DownloadGateTest {
         assertTrue(ModelDownloadWorker.shouldGiveUp(ModelDownloadWorker.MAX_ATTEMPTS, false))
         assertEquals(4, ModelDownloadWorker.nextFailureCount(3))
     }
+
+    @Test
+    fun `WifiOnlyBlocked reason matches the decision`() {
+        val gate = DownloadGate(decide = { NetworkDecision.WAIT_FOR_WIFI })
+        try { gate.checkNow(); fail("Expected") } catch (e: WifiOnlyBlocked) {
+            assertEquals(NetworkDecision.WAIT_FOR_WIFI, e.reason)
+        }
+        val gate2 = DownloadGate(decide = { NetworkDecision.WAIT_FOR_CONNECTION })
+        try { gate2.checkNow(); fail("Expected") } catch (e: WifiOnlyBlocked) {
+            assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, e.reason)
+        }
+    }
+
+    @Test
+    fun `waitingNote returns empty for zero skipped`() {
+        assertEquals("", app.recall.pods.policy.DownloadPolicy.waitingNote(0, null))
+    }
+
+    @Test
+    fun `waitingNote for WAIT_FOR_CONNECTION mentions online`() {
+        val note = app.recall.pods.policy.DownloadPolicy.waitingNote(1, NetworkDecision.WAIT_FOR_CONNECTION)
+        assertTrue(note.startsWith("1 episode will download"))
+        assertTrue(note.contains("online"))
+    }
+
+    @Test
+    fun `waitingNote for WAIT_FOR_WIFI mentions unmetered`() {
+        val note = app.recall.pods.policy.DownloadPolicy.waitingNote(3, NetworkDecision.WAIT_FOR_WIFI)
+        assertTrue(note.startsWith("3 episodes"))
+        assertTrue(note.contains("unmetered Wi-Fi"))
+    }
+
+    @Test
+    fun `usesDataPlan detects cellular with wifiOnly false`() {
+        val facts = app.recall.pods.policy.NetworkFacts(
+            internet = true, validated = true, captivePortal = false,
+            wifi = false, cellular = true, ethernet = false,
+            otherTransport = false, vpn = false, notMetered = true,
+        )
+        assertTrue(app.recall.pods.policy.DownloadPolicy.usesDataPlan(facts, wifiOnly = false))
+    }
+
+    @Test
+    fun `usesDataPlan detects metered wifi with wifiOnly false`() {
+        val facts = app.recall.pods.policy.NetworkFacts(
+            internet = true, validated = true, captivePortal = false,
+            wifi = true, cellular = false, ethernet = false,
+            otherTransport = false, vpn = false, notMetered = false,
+        )
+        assertTrue(app.recall.pods.policy.DownloadPolicy.usesDataPlan(facts, wifiOnly = false))
+    }
+
+    @Test
+    fun `usesDataPlan returns false for unmetered wifi`() {
+        val facts = app.recall.pods.policy.NetworkFacts(
+            internet = true, validated = true, captivePortal = false,
+            wifi = true, cellular = false, ethernet = false,
+            otherTransport = false, vpn = false, notMetered = true,
+        )
+        assertFalse(app.recall.pods.policy.DownloadPolicy.usesDataPlan(facts, wifiOnly = false))
+    }
+
+    @Test
+    fun `usesDataPlan returns false when wifiOnly is true`() {
+        val facts = app.recall.pods.policy.NetworkFacts(
+            internet = true, validated = true, captivePortal = false,
+            wifi = false, cellular = true, ethernet = false,
+            otherTransport = false, vpn = false, notMetered = true,
+        )
+        assertFalse(app.recall.pods.policy.DownloadPolicy.usesDataPlan(facts, wifiOnly = true))
+    }
+
+    @Test
+    fun `usesDataPlan returns false when offline`() {
+        val facts = app.recall.pods.policy.NetworkFacts(
+            internet = false, validated = false, captivePortal = false,
+            wifi = false, cellular = false, ethernet = false,
+            otherTransport = false, vpn = false, notMetered = false,
+        )
+        assertFalse(app.recall.pods.policy.DownloadPolicy.usesDataPlan(facts, wifiOnly = false))
+    }
 }
