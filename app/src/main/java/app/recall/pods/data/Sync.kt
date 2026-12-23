@@ -7,8 +7,8 @@ import app.recall.pods.feed.Net
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
 import app.recall.pods.model.TextSource
+import app.recall.pods.policy.DownloadGate
 import app.recall.pods.policy.DownloadPolicy
-import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -75,10 +75,11 @@ object Sync {
         val store = Store.get(context)
         val ep = store.episode(episodeId) ?: return@withLock
         if (!ep.downloaded) {
-            DownloadPolicy.decision(context).let { if (it != NetworkDecision.ALLOWED) throw WifiOnlyBlocked(DownloadPolicy.waitingMessage(it)) }
-            downloadEpisode(context, store, ep)
+            val gate = DownloadGate.forContext(context)
+            gate.checkNow()
+            downloadEpisode(context, store, ep, gate)
         }
-        indexText(store, store.episode(episodeId) ?: return@withLock)
+        indexText(store, store.episode(episodeId) ?: return@withLock, DownloadPolicy.canDownloadNow(context))
     }
 
     suspend fun removeDownload(context: Context, episodeId: Long) = lock.withLock {
@@ -102,30 +103,39 @@ object Sync {
                 if (store.deleteFile(it, automatic = true)) deleted++
             }
             val coroutineContext = currentCoroutineContext()
-            if (plan.download.isNotEmpty() && !DownloadPolicy.canDownloadNow(context)) {
-                skippedWifiOnly = plan.download.size
-                onProgress(0, 0)
-            } else {
-                onProgress(0, plan.download.size)
-                for ((index, id) in plan.download.withIndex()) {
-                    coroutineContext.ensureActive()
-                    val ep = store.episode(id) ?: continue
-                    try {
-                        downloadEpisode(context, store, ep) { _, _ -> coroutineContext.ensureActive() }
-                        downloaded++
-                    } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) {
-                        failed++
-                        AppLogs.record("Sync", "episode_download_failed", e)
-                        if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
+            var networkAllowed = DownloadPolicy.canDownloadNow(context)
+            val gate = DownloadGate.forContext(context)
+            onProgress(0, plan.download.size)
+            for ((index, id) in plan.download.withIndex()) {
+                coroutineContext.ensureActive()
+                val ep = store.episode(id) ?: continue
+                try {
+                    downloadEpisode(context, store, ep, gate) { _, _ ->
+                        coroutineContext.ensureActive()
+                        gate.check()
                     }
-                    onProgress(index + 1, plan.download.size)
+                    downloaded++
+                } catch (e: CancellationException) { throw e }
+                catch (e: WifiOnlyBlocked) {
+                    skippedWifiOnly = plan.download.size - index
+                    networkAllowed = false
+                    onProgress(index, plan.download.size)
+                    break
                 }
+                catch (e: Exception) {
+                    failed++
+                    AppLogs.record("Sync", "episode_download_failed", e)
+                    if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
+                }
+                onProgress(index + 1, plan.download.size)
             }
             // Text for search/summaries: only for episodes we already have audio for, and only once.
-            store.episodes(show.id).filter { it.downloaded && !it.hasTranscript }.forEach {
+            store.episodes(show.id).filter { it.downloaded && (!it.hasTranscript || (networkAllowed && it.textSource == TextSource.SHOW_NOTES && it.transcriptUrl != null)) }.forEach {
                 coroutineContext.ensureActive()
-                indexText(store, it)
+                if (networkAllowed) {
+                    networkAllowed = DownloadPolicy.canDownloadNow(context)
+                }
+                indexText(store, it, networkAllowed)
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
@@ -139,9 +149,13 @@ object Sync {
         )
     }
 
-    private fun downloadEpisode(context: Context, store: Store, ep: Episode, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
+    private fun downloadEpisode(context: Context, store: Store, ep: Episode, gate: DownloadGate, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
+        gate.checkNow()
         val dest = episodeFile(context, ep.id)
-        Net.download(ep.audioUrl, dest, onProgress)
+        Net.download(ep.audioUrl, dest, onProgress = { done, total ->
+            gate.check()
+            onProgress(done, total)
+        })
         store.setFile(ep.id, dest.absolutePath)
     }
 
@@ -149,14 +163,16 @@ object Sync {
      * Prefers the feed's own transcript (podcast:transcript); otherwise indexes the show notes.
      * Show-notes text is a weaker source than a transcript, which the UI says plainly.
      */
-    fun indexText(store: Store, ep: Episode) {
+    fun indexText(store: Store, ep: Episode, allowNetwork: Boolean) {
         var chunks: List<Pair<Double, String>> = emptyList()
         var source = TextSource.NONE
-        ep.transcriptUrl?.let { url ->
-            runCatching { Transcripts.chunk(Transcripts.parse(Net.getString(url))) }.onSuccess {
-                if (it.isNotEmpty()) {
-                    chunks = it
-                    source = TextSource.FEED_TRANSCRIPT
+        if (allowNetwork) {
+            ep.transcriptUrl?.let { url ->
+                runCatching { Transcripts.chunk(Transcripts.parse(Net.getString(url))) }.onSuccess {
+                    if (it.isNotEmpty()) {
+                        chunks = it
+                        source = TextSource.FEED_TRANSCRIPT
+                    }
                 }
             }
         }
