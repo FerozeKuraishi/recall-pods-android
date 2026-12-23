@@ -13,8 +13,8 @@ android {
         applicationId = "app.recall.pods"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         manifestPlaceholders["appLabel"] = "Recall Pods"
         // HTTPS address that receives "Report this answer" submissions as JSON, or support email fallback.
         val reportUrl = providers.gradleProperty("RECALL_REPORT_URL").getOrElse("")
