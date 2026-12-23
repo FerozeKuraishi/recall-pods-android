@@ -74,32 +74,24 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var libraryLoaded by mutableStateOf(false); private set
     var libraryError by mutableStateOf<String?>(null); private set
     var busy by mutableStateOf<String?>(null); private set
-    var message by mutableStateOf<String?>(null)
-    var messageIsError by mutableStateOf(false)
+    var uiMessage by mutableStateOf<UiMessage?>(null); private set
+    private val messageIds = UiMessageIds()
     var wifiOnlyDownloads by mutableStateOf(DownloadPolicy.wifiOnly(app)); private set
     var networkDecision by mutableStateOf(DownloadPolicy.decision(app)); private set
-    var pendingCrashBanner by mutableStateOf(AppLogs.hasPendingCrash(app)); private set
+    var pendingCrashBanner by mutableStateOf(false); private set
 
-    private fun postInfo(text: String) {
-        messageIsError = false
-        message = text
-    }
+    private fun postNotice(text: String, isError: Boolean) { uiMessage = messageIds.next(text, isError) }
+
+    private fun postInfo(text: String) { postNotice(text, isError = false) }
 
     private fun postError(tag: String, event: String, text: String, error: Throwable? = null) {
         AppLogs.record(tag, event, error)
-        messageIsError = true
-        message = text
+        postNotice(text, isError = true)
     }
 
-    fun clearMessage() {
-        message = null
-        messageIsError = false
-    }
+    fun consumeMessage(id: Long) { uiMessage = uiMessage.afterConsuming(id) }
 
-    fun dismissCrashBanner() {
-        AppLogs.dismissPendingCrash(app)
-        pendingCrashBanner = false
-    }
+    fun dismissCrashBanner() { pendingCrashBanner = false; viewModelScope.launch(Dispatchers.IO) { AppLogs.dismissPendingCrash(app) } }
 
     fun updateWifiOnlyDownloads(wifiOnly: Boolean) {
         DownloadPolicy.setWifiOnly(app, wifiOnly)
@@ -181,6 +173,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         runCatching {
             (app.getSystemService(ConnectivityManager::class.java))?.registerDefaultNetworkCallback(networkCallback)
         }
+        viewModelScope.launch {
+            val pending = withContext(Dispatchers.IO) { AppLogs.awaitStartup(); AppLogs.hasPendingCrash(app) }
+            pendingCrashBanner = pending
+        }
     }
 
     override fun onCleared() {
@@ -195,8 +191,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         val currentShow = openShowId
         val currentEp = openEpisode?.id
         reloadJob = viewModelScope.launch {
+            var pendingCrash = false
             val snapshot = try {
                 withContext(Dispatchers.IO) {
+                    AppLogs.awaitStartup()
+                    pendingCrash = AppLogs.hasPendingCrash(app)
                     Triple(
                         store.shows(),
                         store.inbox(),
@@ -223,7 +222,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             if (openEpisode?.id == currentEp && snapshot.third.second != null) openEpisode = snapshot.third.second
             memorySettings = memoryPreferences.read()
             wifiOnlyDownloads = DownloadPolicy.wifiOnly(app)
-            pendingCrashBanner = AppLogs.hasPendingCrash(app)
+            pendingCrashBanner = pendingCrash
             reloadStorage()
         }
     }
@@ -405,8 +404,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         launchIO {
             try {
                 val result = Sync.cleanStorage(app, approved)
-                message = "${count(result.removed, "file")} removed · ${formatBytes(result.freedBytes)} freed" +
-                    if (result.failed > 0) " · ${count(result.failed, "file")} could not be removed or became protected" else ""
+                postInfo("${count(result.removed, "file")} removed · ${formatBytes(result.freedBytes)} freed" +
+                    if (result.failed > 0) " · ${count(result.failed, "file")} could not be removed or became protected" else "")
             } finally { cleaning = false }
         }
     }
@@ -563,7 +562,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) { null }
             if (sameEpisode(ep, live)) play(live!!)
-            else message = "This episode is no longer in your library."
+            else postInfo("This episode is no longer in your library.")
         }
     }
 
@@ -594,7 +593,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             return
         }
         if (spec.downloadUrl == null) {
-            message = "Import ${spec.fileName ?: "a model file"} from storage to use ${spec.displayName}."
+            postInfo("Import ${spec.fileName ?: "a model file"} from storage to use ${spec.displayName}.")
             return
         }
         if (!confirmedDataPlan && DownloadPolicy.usesDataPlan(DownloadPolicy.currentFacts(app), wifiOnlyDownloads)) { meteredDownloadPrompt = spec; return }
@@ -613,7 +612,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         downloadingModelId = null
         modelDownloadQueued = false
         modelProgress = null
-        message = "Model download paused. Partial progress is kept for resume."
+        postInfo("Model download paused. Partial progress is kept for resume.")
         refreshAiState()
     }
 
@@ -627,7 +626,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val ok = withContext(Dispatchers.IO) { AiRuntime.downloadAiCoreModel(app) }
-                message = if (ok) "Gemini Nano (System AI) is ready." else "System AI download did not complete."
+                postInfo(if (ok) "Gemini Nano (System AI) is ready." else "System AI download did not complete.")
             } catch (e: Exception) {
                 postError("AiCore", "system_ai_download_failed", "System AI download failed: ${e.message}", e)
             } finally {
@@ -657,7 +656,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun deleteModel(spec: ModelSpec) {
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { AiRuntime.deleteModelFile(app, spec) }
-            message = if (ok) "Removed ${spec.displayName}" else "Could not remove ${spec.displayName}"
+            postInfo(if (ok) "Removed ${spec.displayName}" else "Could not remove ${spec.displayName}")
             refreshAiState()
             reloadStorage()
         }
@@ -671,7 +670,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             try {
                 val spec = AiRuntime.importModelUri(app, uri)
                 AiRuntime.switchModel(app, spec.id)
-                message = "Imported ${spec.displayName}"
+                postInfo("Imported ${spec.displayName}")
             } catch (e: Exception) {
                 postError("ImportModel", "model_import_failed", "Could not import model: ${e.message}", e)
             } finally {
@@ -689,7 +688,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 AiRuntime.crashGuard(app).reset()
                 AiRuntime.unload()
             }
-            message = "Accelerator crash guard reset."
+            postInfo("Accelerator crash guard reset.")
             refreshAiState()
         }
     }
@@ -697,7 +696,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun unloadAiModel() {
         viewModelScope.launch {
             AiRuntime.unload()
-            message = "On-device AI engine unloaded from RAM."
+            postInfo("On-device AI engine unloaded from RAM.")
             refreshAiState()
         }
     }
@@ -749,7 +748,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (e is ModelOpenFailed) refreshAiState()
                 summaryError = ep.id to text
                 // The episode page shows it inline; elsewhere it still needs saying.
-                if (openEpisode?.id != ep.id) { messageIsError = true; message = text }
+                if (openEpisode?.id != ep.id) { postNotice(text, isError = true) }
             }
             finally {
                 summarizing = null
@@ -818,12 +817,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun debugRunRefreshWorker() {
         WorkManager.getInstance(app).enqueue(OneTimeWorkRequestBuilder<RefreshWorker>().build())
-        message = "Enqueued one-time RefreshWorker."
+        postInfo("Enqueued one-time RefreshWorker.")
     }
 
     fun debugRunCleanupWorker() {
         WorkManager.getInstance(app).enqueue(OneTimeWorkRequestBuilder<CleanupWorker>().build())
-        message = "Enqueued one-time CleanupWorker."
+        postInfo("Enqueued one-time CleanupWorker.")
     }
 
     private data class AiSnapshot(

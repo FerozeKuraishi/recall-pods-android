@@ -136,15 +136,17 @@ fun AppRoot(vm: AppViewModel) {
     }
     val navLabels = rememberNavLabels()
 
-    LaunchedEffect(vm.message) {
-        val msg = vm.message ?: return@LaunchedEffect
-        val isErr = vm.messageIsError
-        vm.clearMessage()
+    val pendingMessage = vm.uiMessage
+    LaunchedEffect(pendingMessage?.id) {
+        val msg = pendingMessage ?: return@LaunchedEffect
         val result = snackbar.showSnackbar(
-            message = msg,
-            actionLabel = if (isErr) "Email logs" else null,
-            duration = if (isErr) SnackbarDuration.Long else SnackbarDuration.Short,
+            message = msg.text,
+            actionLabel = if (msg.isError) "Email logs" else null,
+            withDismissAction = msg.isError,
+            duration = if (msg.isError) SnackbarDuration.Long else SnackbarDuration.Short,
         )
+        // Consumed only after it was shown, so rotation or a newer message never loses it silently.
+        vm.consumeMessage(msg.id)
         if (result == SnackbarResult.ActionPerformed) showLogDialog = true
     }
 
@@ -201,7 +203,7 @@ fun AppRoot(vm: AppViewModel) {
                 RecallCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text("Recall Pods closed unexpectedly last time.", style = MaterialTheme.typography.titleSmall, color = c.text)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextLink("Email logs", { vm.dismissCrashBanner(); showLogDialog = true }, arrow = false)
+                        TextLink("Email logs", { showLogDialog = true }, arrow = false)
                         TextLink("Dismiss", { vm.dismissCrashBanner() }, color = c.muted, arrow = false)
                     }
                 }
@@ -250,6 +252,6 @@ fun AppRoot(vm: AppViewModel) {
         )
     }
     if (showLogDialog) {
-        LogReportDialog { showLogDialog = false }
+        LogReportDialog(onHandedOff = { vm.dismissCrashBanner() }) { showLogDialog = false }
     }
 }

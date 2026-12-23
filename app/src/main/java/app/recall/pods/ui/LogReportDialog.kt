@@ -30,7 +30,7 @@ import app.recall.pods.diag.AppLogs
 
 /** Lets the listener review/copy diagnostic logs or open an email draft with them. */
 @Composable
-internal fun LogReportDialog(onClose: () -> Unit) {
+internal fun LogReportDialog(onHandedOff: () -> Unit = {}, onClose: () -> Unit) {
     val c = Recall.colors
     val context = LocalContext.current
     var note by rememberSaveable { mutableStateOf("") }
@@ -50,7 +50,7 @@ internal fun LogReportDialog(onClose: () -> Unit) {
         error = null
         try {
             AppLogs.openEmail(context, note)
-            AppLogs.dismissPendingCrash(context)
+            onHandedOff()
             sent = true
         } catch (_: ActivityNotFoundException) {
             error = "No email app is set up on this phone. Use Copy logs and email ${BuildConfig.AI_REPORT_EMAIL}."

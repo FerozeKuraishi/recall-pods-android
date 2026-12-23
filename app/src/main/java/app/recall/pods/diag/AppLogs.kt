@@ -18,6 +18,12 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Local rolling diagnostic log and crash recorder. Nothing leaves the phone unless the user
@@ -40,6 +46,12 @@ object AppLogs {
     private val installed = AtomicBoolean(false)
     private val fileLock = Any()
     @Volatile private var appContext: Context? = null
+
+    private val writer: ExecutorService =
+        Executors.newSingleThreadExecutor { r -> Thread(r, "AppLogs").apply { isDaemon = true } }
+    private val startup = CountDownLatch(1)
+
+    suspend fun awaitStartup() { withContext(Dispatchers.IO) { startup.await(5, TimeUnit.SECONDS) } }
 
     private val hfTokenRegex = Regex("""\bhf_[A-Za-z0-9]{6,}\b""")
     private val skTokenRegex = Regex("""\bsk-[A-Za-z0-9_-]{8,}\b""")
@@ -175,34 +187,50 @@ object AppLogs {
         if (installed.compareAndSet(false, true)) {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-                runCatching { writeJavaCrash(app, thread, throwable) }
-                previous?.uncaughtException(thread, throwable)
+                try { writeJavaCrash(app, thread, throwable) } catch (_: Throwable) { }
+                finally {
+                    if (previous != null) previous.uncaughtException(thread, throwable)
+                    else { android.os.Process.killProcess(android.os.Process.myPid()); kotlin.system.exitProcess(10) }
+                }
             }
         }
-        // Purge old-format logs that may contain private free text.
-        val p = prefs(app)
-        if (p.getInt(KEY_LOG_FORMAT, 1) < 2) {
-            synchronized(fileLock) {
-                runCatching { eventsFile(app).delete() }
-                runCatching { lastCrashFile(app).delete() }
+        // Submit disk work to the background writer; nothing else in install touches disk.
+        runCatching {
+            writer.execute {
+                try {
+                    // Purge old-format logs that may contain private free text.
+                    val p = prefs(app)
+                    if (p.getInt(KEY_LOG_FORMAT, 1) < 2) {
+                        synchronized(fileLock) {
+                            runCatching { eventsFile(app).delete() }
+                            runCatching { lastCrashFile(app).delete() }
+                        }
+                        p.edit().putInt(KEY_LOG_FORMAT, 2).apply()
+                    }
+                    runCatching { captureHistoricalCrash(app) }
+                } finally {
+                    startup.countDown()
+                }
             }
-            p.edit().putInt(KEY_LOG_FORMAT, 2).apply()
         }
-        runCatching { captureHistoricalCrash(app) }
     }
 
     fun record(component: String, event: String, error: Throwable? = null, status: Int? = null) {
         val ctx = appContext ?: return
         val entry = formatEvent(nowUtc(), component, event, error, status)
+        runCatching { writer.execute { appendEvent(ctx, entry) } }
+        runCatching { Log.w("RecallPods/$component", entry) }
+    }
+
+    private fun appendEvent(context: Context, entry: String) {
         synchronized(fileLock) {
             runCatching {
-                val file = eventsFile(ctx)
+                val file = eventsFile(context)
                 file.parentFile?.mkdirs()
                 val existing = if (file.isFile) file.readText(Charsets.UTF_8) else ""
                 file.writeText(trimToTail(existing + entry, MAX_LOG_BYTES), Charsets.UTF_8)
             }
         }
-        runCatching { Log.w("RecallPods/$component", entry) }
     }
 
     fun hasPendingCrash(context: Context): Boolean {
@@ -267,7 +295,7 @@ object AppLogs {
                 appendLine("Time: ${formatUtc(now)}")
                 appendLine("Type: Uncaught exception")
                 appendLine("Thread: ${thread.name}")
-                appendLine("Device: ${deviceInfo(context)}")
+                appendLine("Device: ${basicDeviceInfo()}")
                 appendLine()
                 appendLine(throwable.javaClass.name)
                 appendLine(frames.joinToString("\n"))
@@ -284,43 +312,61 @@ object AppLogs {
         prefs(context).edit().putLong(KEY_LAST_CRASH_TS, now).commit()
     }
 
+    internal enum class ExitKind { CRASH, LOW_MEMORY, IGNORE }
+
+    internal fun classifyExit(reason: Int): ExitKind = when (reason) {
+        ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR -> ExitKind.CRASH
+        ApplicationExitInfo.REASON_LOW_MEMORY -> ExitKind.LOW_MEMORY
+        else -> ExitKind.IGNORE
+    }
+
+    internal fun exitReport(reason: Int, status: Int, timestamp: String, device: String): String {
+        val reasonName = when (reason) {
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash"
+            ApplicationExitInfo.REASON_ANR -> "App not responding (ANR)"
+            else -> "Unexpected exit ($reason)"
+        }
+        return buildString {
+            appendLine("Time: $timestamp")
+            appendLine("Type: $reasonName")
+            appendLine("Status: $status")
+            appendLine("Device: $device")
+        }
+    }
+
     private fun captureHistoricalCrash(context: Context) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
         val top = am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() ?: return
         val reason = top.reason
-        if (reason != ApplicationExitInfo.REASON_CRASH_NATIVE &&
-            reason != ApplicationExitInfo.REASON_ANR &&
-            reason != ApplicationExitInfo.REASON_LOW_MEMORY
-        ) return
 
         val p = prefs(context)
         val lastExitTs = p.getLong(KEY_LAST_EXIT_TS, 0L)
         if (top.timestamp <= lastExitTs) return
         p.edit().putLong(KEY_LAST_EXIT_TS, top.timestamp).apply()
 
-        val lastCrashTs = p.getLong(KEY_LAST_CRASH_TS, 0L)
-        if (top.timestamp <= lastCrashTs) return
-
-        val reasonName = when (reason) {
-            ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash"
-            ApplicationExitInfo.REASON_ANR -> "App not responding (ANR)"
-            ApplicationExitInfo.REASON_LOW_MEMORY -> "Low memory termination"
-            else -> "Unexpected exit ($reason)"
+        when (classifyExit(reason)) {
+            ExitKind.IGNORE -> return
+            ExitKind.LOW_MEMORY -> {
+                val entry = formatEvent(formatUtc(top.timestamp), "App", "exit_low_memory", null, null)
+                appendEvent(context, entry)
+            }
+            ExitKind.CRASH -> {
+                val lastCrashTs = p.getLong(KEY_LAST_CRASH_TS, 0L)
+                if (top.timestamp <= lastCrashTs) return
+                val report = exitReport(reason, top.status, formatUtc(top.timestamp), basicDeviceInfo())
+                synchronized(fileLock) {
+                    val file = lastCrashFile(context)
+                    file.parentFile?.mkdirs()
+                    file.writeText(report, Charsets.UTF_8)
+                }
+                p.edit().putLong(KEY_LAST_CRASH_TS, top.timestamp).apply()
+            }
         }
-
-        val report = buildString {
-            appendLine("Time: ${formatUtc(top.timestamp)}")
-            appendLine("Type: $reasonName")
-            appendLine("Status: ${top.status}")
-            appendLine("Device: ${deviceInfo(context)}")
-        }
-        synchronized(fileLock) {
-            val file = lastCrashFile(context)
-            file.parentFile?.mkdirs()
-            file.writeText(report, Charsets.UTF_8)
-        }
-        p.edit().putLong(KEY_LAST_CRASH_TS, top.timestamp).apply()
     }
+
+    private fun basicDeviceInfo(): String =
+        "App: Recall Pods ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) | " +
+            "Device: ${Build.MANUFACTURER} ${Build.MODEL} | Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
 
     private fun deviceInfo(context: Context): String = runCatching {
         val model = AiRuntime.activeSpec(context)
@@ -332,10 +378,7 @@ object AppLogs {
             append(" | Active model: $modelLabel (${model.runtime.name})")
             append(" | Wi-Fi only downloads: ${DownloadPolicy.wifiOnly(context)}")
         }
-    }.getOrElse {
-        "App: Recall Pods ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) | " +
-            "Device: ${Build.MANUFACTURER} ${Build.MODEL} | Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
-    }
+    }.getOrElse { basicDeviceInfo() }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private fun eventsFile(context: Context) = File(File(context.filesDir, LOGS_DIR), EVENTS_FILE)
