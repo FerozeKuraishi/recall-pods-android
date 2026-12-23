@@ -14,7 +14,10 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** The server refused the file, or it is the wrong file. Trying again would not help. */
-class DownloadRejected(message: String) : IOException(message)
+class DownloadRejected(message: String, val status: Int? = null) : IOException(message)
+
+/** The server answered with an HTTP error status. The message never contains the address. */
+class HttpError(val status: Int) : IOException("HTTP $status")
 
 /** A text response bigger than the app will hold in memory, counted after decompression. */
 class ResponseTooLarge(val limitBytes: Long) :
@@ -35,7 +38,7 @@ object Net {
     fun getString(url: String, maxBytes: Long = MAX_TEXT_BYTES): String {
         val req = Request.Builder().url(url).header("User-Agent", UA).build()
         client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code} for $url")
+            if (!r.isSuccessful) throw HttpError(r.code)
             return readBounded(r.body, maxBytes)
         }
     }
@@ -82,8 +85,8 @@ object Net {
                 part.delete()
                 return download(url, dest, onProgress, bearerToken, resume = false, expectedSha256 = expectedSha256)
             }
-            if (r.code in 400..499 && r.code != 408 && r.code != 429) throw DownloadRejected("HTTP ${r.code} for $url")
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code} for $url")
+            if (r.code in 400..499 && r.code != 408 && r.code != 429) throw DownloadRejected("HTTP ${r.code}", r.code)
+            if (!r.isSuccessful) throw HttpError(r.code)
 
             val appending = existingBytes > 0L && r.code == 206
             val contentLen = r.body.contentLength()
@@ -113,7 +116,7 @@ object Net {
             val actual = sha256Hex(part)
             if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
                 part.delete()
-                throw DownloadRejected("Checksum mismatch for ${dest.name} (expected ${expectedSha256.take(12)}…, got ${actual.take(12)}…)")
+                throw DownloadRejected("Checksum mismatch: the downloaded file is damaged.")
             }
         }
         if (!part.renameTo(dest)) {

@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 object AppLogs {
     internal const val MAX_LOG_BYTES = 32_768
     internal const val MAX_EMAIL_CHARS = 20_000
+    internal const val MAX_NOTE_CHARS = 1000
     internal const val MAX_STACK_LINES = 25
 
     private const val PREFS_NAME = "app-logs"
@@ -263,21 +264,36 @@ object AppLogs {
             .apply()
     }
 
-    fun buildReport(context: Context, userNote: String = ""): Pair<String, String> {
+    /** What a report is built from, read once, so a later event cannot change a draft the person reviewed. */
+    data class LogSource(val device: String, val lastCrash: String?, val events: String) {
+        val isEmpty: Boolean get() = lastCrash.isNullOrBlank() && events.isBlank()
+    }
+
+    /** Reads the saved logs once. Call it off the main thread. */
+    fun readSource(context: Context): LogSource {
         val (lastCrash, recentEvents) = synchronized(fileLock) {
             val crash = runCatching { lastCrashFile(context).takeIf { it.isFile }?.readText(Charsets.UTF_8) }.getOrNull()
             val events = runCatching { eventsFile(context).takeIf { it.isFile }?.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
             crash to events
         }
-        val subject = "Recall Pods ${if (!lastCrash.isNullOrBlank()) "crash " else ""}logs (v${BuildConfig.VERSION_NAME})"
-        val body = buildEmailBody(deviceInfo(context), userNote, lastCrash, recentEvents)
+        return LogSource(deviceInfo(context), lastCrash, recentEvents)
+    }
+
+    /** The exact subject and body for [source] and [userNote]. Pure: the same input always gives the same text. */
+    internal fun composeReport(source: LogSource, userNote: String): Pair<String, String> {
+        val subject = "Recall Pods ${if (!source.lastCrash.isNullOrBlank()) "crash " else ""}logs (v${BuildConfig.VERSION_NAME})"
+        val body = buildEmailBody(source.device, userNote.take(MAX_NOTE_CHARS), source.lastCrash, source.events)
         return subject to body
     }
 
-    fun openEmail(context: Context, userNote: String = "") {
-        val address = BuildConfig.AI_REPORT_EMAIL.trim()
-        check(AiReports.isValidEmail(address)) { "Support email is not configured." }
-        val (subject, body) = buildReport(context, userNote)
+    /** The support address from the build, or null when none is configured. */
+    fun supportAddress(): String? = BuildConfig.AI_REPORT_EMAIL.trim().takeIf { AiReports.isValidEmail(it) }
+
+    fun buildReport(context: Context, userNote: String = ""): Pair<String, String> =
+        composeReport(readSource(context), userNote)
+
+    fun openEmail(context: Context, subject: String, body: String) {
+        val address = checkNotNull(supportAddress()) { "Support email is not configured." }
         val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null)).apply {
             putExtra(Intent.EXTRA_SUBJECT, subject)
             putExtra(Intent.EXTRA_TEXT, body)

@@ -252,6 +252,6 @@ fun AppRoot(vm: AppViewModel) {
         )
     }
     if (showLogDialog) {
-        LogReportDialog(onHandedOff = { vm.dismissCrashBanner() }) { showLogDialog = false }
+        LogReportDialog(onHandedOff = { vm.dismissCrashBanner() }, onCleared = { vm.dismissCrashBanner() }) { showLogDialog = false }
     }
 }
