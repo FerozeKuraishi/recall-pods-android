@@ -2,6 +2,7 @@ package app.recall.pods.policy
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.work.NetworkType
 import java.io.IOException
 
@@ -9,7 +10,21 @@ class WifiOnlyBlocked(
     message: String = "Downloads are set to Wi-Fi only. Connect to Wi-Fi or allow mobile data in Storage.",
 ) : IOException(message)
 
-/** Controls whether episodes and AI models may download over metered (mobile) networks. */
+enum class NetworkDecision { ALLOWED, WAIT_FOR_WIFI, WAIT_FOR_CONNECTION }
+
+data class NetworkFacts(
+    val internet: Boolean,
+    val validated: Boolean,
+    val captivePortal: Boolean,
+    val wifi: Boolean,
+    val cellular: Boolean,
+    val ethernet: Boolean,
+    val otherTransport: Boolean,
+    val vpn: Boolean,
+    val notMetered: Boolean,
+)
+
+/** Decides whether episodes and AI models may download now: on usable unmetered Wi-Fi only, or on any usable network. */
 object DownloadPolicy {
     private const val PREFS_NAME = "download-settings"
     private const val KEY_WIFI_ONLY = "wifi-only"
@@ -28,14 +43,53 @@ object DownloadPolicy {
     fun requiredNetworkType(wifiOnly: Boolean): NetworkType =
         if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
 
-    fun allowsDownload(wifiOnly: Boolean, isMetered: Boolean): Boolean =
-        !wifiOnly || !isMetered
+    fun decide(facts: NetworkFacts?, wifiOnly: Boolean): NetworkDecision {
+        if (facts == null) return NetworkDecision.WAIT_FOR_CONNECTION
+        val usable = facts.internet && facts.validated && !facts.captivePortal
+        if (!usable) return NetworkDecision.WAIT_FOR_CONNECTION
+        if (!wifiOnly) return NetworkDecision.ALLOWED
+        return if (facts.wifi && !facts.cellular && !facts.ethernet && !facts.otherTransport && facts.notMetered) {
+            NetworkDecision.ALLOWED
+        } else {
+            NetworkDecision.WAIT_FOR_WIFI
+        }
+    }
 
-    fun isMetered(context: Context): Boolean = runCatching {
+    fun currentFacts(context: Context): NetworkFacts? = runCatching {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        cm?.isActiveNetworkMetered == true
-    }.getOrDefault(false)
+        val network = cm?.activeNetwork
+        val caps = if (network != null) cm?.getNetworkCapabilities(network) else null
+        if (caps == null) {
+            NetworkFacts(
+                internet = false, validated = false, captivePortal = false,
+                wifi = false, cellular = false, ethernet = false,
+                otherTransport = false, vpn = false, notMetered = false,
+            )
+        } else {
+            NetworkFacts(
+                internet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                captivePortal = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+                notMetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                cellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                ethernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+                vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                otherTransport = caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_LOWPAN) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_USB),
+            )
+        }
+    }.getOrNull()
 
-    fun canDownloadNow(context: Context): Boolean =
-        allowsDownload(wifiOnly(context), isMetered(context))
+    fun decision(context: Context): NetworkDecision = decide(currentFacts(context), wifiOnly(context))
+
+    fun canDownloadNow(context: Context): Boolean = decision(context) == NetworkDecision.ALLOWED
+
+    fun waitingMessage(decision: NetworkDecision): String = when (decision) {
+        NetworkDecision.WAIT_FOR_WIFI -> "Downloads are set to Wi-Fi only. Connect to Wi-Fi or allow mobile data in Storage."
+        NetworkDecision.WAIT_FOR_CONNECTION -> "No usable internet connection right now. Downloads can start once you're online."
+        NetworkDecision.ALLOWED -> ""
+    }
 }

@@ -44,6 +44,7 @@ import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
 import app.recall.pods.policy.DownloadPolicy
 import app.recall.pods.policy.MemorySaverSettings
+import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
 import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.ModelDownloadWorker
@@ -557,8 +558,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         downloadingModelId = spec.id
         modelProgress = 0f
         ModelDownloadWorker.enqueue(app, spec.id)
-        if (wifiOnlyDownloads && DownloadPolicy.isMetered(app)) {
-            postInfo("Queued ${spec.displayName}. Waiting for Wi-Fi (change in Storage).")
+        when (DownloadPolicy.decision(app)) {
+            NetworkDecision.WAIT_FOR_WIFI -> postInfo("Queued ${spec.displayName}. Waiting for Wi-Fi (change in Storage).")
+            NetworkDecision.WAIT_FOR_CONNECTION -> postInfo("Queued ${spec.displayName}. It will start once you're online.")
+            NetworkDecision.ALLOWED -> Unit
         }
     }
 

@@ -8,6 +8,7 @@ import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
 import app.recall.pods.model.TextSource
 import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -74,7 +75,7 @@ object Sync {
         val store = Store.get(context)
         val ep = store.episode(episodeId) ?: return@withLock
         if (!ep.downloaded) {
-            if (!DownloadPolicy.canDownloadNow(context)) throw WifiOnlyBlocked()
+            DownloadPolicy.decision(context).let { if (it != NetworkDecision.ALLOWED) throw WifiOnlyBlocked(DownloadPolicy.waitingMessage(it)) }
             downloadEpisode(context, store, ep)
         }
         indexText(store, store.episode(episodeId) ?: return@withLock)

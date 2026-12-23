@@ -3,6 +3,8 @@ package app.recall.pods
 import androidx.work.NetworkType
 import app.recall.pods.diag.AppLogs
 import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.NetworkDecision
+import app.recall.pods.policy.NetworkFacts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,11 +17,94 @@ class DownloadAndLogsTest {
         assertEquals(NetworkType.CONNECTED, DownloadPolicy.requiredNetworkType(wifiOnly = false))
     }
 
-    @Test fun `download policy allows metered networks only when wifi only is off`() {
-        assertTrue(DownloadPolicy.allowsDownload(wifiOnly = true, isMetered = false))
-        assertFalse(DownloadPolicy.allowsDownload(wifiOnly = true, isMetered = true))
-        assertTrue(DownloadPolicy.allowsDownload(wifiOnly = false, isMetered = false))
-        assertTrue(DownloadPolicy.allowsDownload(wifiOnly = false, isMetered = true))
+    private fun net(
+        wifi: Boolean = false,
+        cellular: Boolean = false,
+        ethernet: Boolean = false,
+        vpn: Boolean = false,
+        notMetered: Boolean = true,
+        validated: Boolean = true,
+        captive: Boolean = false,
+        internet: Boolean = true,
+        other: Boolean = false,
+    ) = NetworkFacts(
+        internet = internet,
+        validated = validated,
+        captivePortal = captive,
+        wifi = wifi,
+        cellular = cellular,
+        ethernet = ethernet,
+        otherTransport = other,
+        vpn = vpn,
+        notMetered = notMetered,
+    )
+
+    @Test fun `decide - usable unmetered wifi allows both settings`() {
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(wifi = true), wifiOnly = true))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(wifi = true), wifiOnly = false))
+    }
+
+    @Test fun `decide - metered wifi waits when wifi only on`() {
+        assertEquals(NetworkDecision.WAIT_FOR_WIFI, DownloadPolicy.decide(net(wifi = true, notMetered = false), wifiOnly = true))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(wifi = true, notMetered = false), wifiOnly = false))
+    }
+
+    @Test fun `decide - cellular even unmetered waits when wifi only on`() {
+        assertEquals(NetworkDecision.WAIT_FOR_WIFI, DownloadPolicy.decide(net(cellular = true, notMetered = true), wifiOnly = true))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(cellular = true, notMetered = true), wifiOnly = false))
+    }
+
+    @Test fun `decide - ethernet waits when wifi only on`() {
+        assertEquals(NetworkDecision.WAIT_FOR_WIFI, DownloadPolicy.decide(net(ethernet = true), wifiOnly = true))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(ethernet = true), wifiOnly = false))
+    }
+
+    @Test fun `decide - vpn over wifi only unmetered allows`() {
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(wifi = true, vpn = true), wifiOnly = true))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(wifi = true, vpn = true), wifiOnly = false))
+    }
+
+    @Test fun `decide - vpn over cellular or wifi plus cellular waits`() {
+        assertEquals(NetworkDecision.WAIT_FOR_WIFI, DownloadPolicy.decide(net(cellular = true, vpn = true), wifiOnly = true))
+        assertEquals(NetworkDecision.WAIT_FOR_WIFI, DownloadPolicy.decide(net(wifi = true, cellular = true, vpn = true), wifiOnly = true))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(cellular = true, vpn = true), wifiOnly = false))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(wifi = true, cellular = true, vpn = true), wifiOnly = false))
+    }
+
+    @Test fun `decide - null facts is wait for connection`() {
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(null, wifiOnly = true))
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(null, wifiOnly = false))
+    }
+
+    @Test fun `decide - all false offline facts is wait for connection`() {
+        val offline = NetworkFacts(
+            internet = false, validated = false, captivePortal = false,
+            wifi = false, cellular = false, ethernet = false,
+            otherTransport = false, vpn = false, notMetered = false,
+        )
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(offline, wifiOnly = true))
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(offline, wifiOnly = false))
+    }
+
+    @Test fun `decide - wifi not validated is wait for connection`() {
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(net(wifi = true, validated = false), wifiOnly = true))
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(net(wifi = true, validated = false), wifiOnly = false))
+    }
+
+    @Test fun `decide - captive portal wifi is wait for connection`() {
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(net(wifi = true, captive = true), wifiOnly = true))
+        assertEquals(NetworkDecision.WAIT_FOR_CONNECTION, DownloadPolicy.decide(net(wifi = true, captive = true), wifiOnly = false))
+    }
+
+    @Test fun `decide - other transport waits when wifi only on`() {
+        assertEquals(NetworkDecision.WAIT_FOR_WIFI, DownloadPolicy.decide(net(wifi = true, other = true), wifiOnly = true))
+        assertEquals(NetworkDecision.ALLOWED, DownloadPolicy.decide(net(wifi = true, other = true), wifiOnly = false))
+    }
+
+    @Test fun `waitingMessage returns correct strings`() {
+        assertEquals("Downloads are set to Wi-Fi only. Connect to Wi-Fi or allow mobile data in Storage.", DownloadPolicy.waitingMessage(NetworkDecision.WAIT_FOR_WIFI))
+        assertEquals("No usable internet connection right now. Downloads can start once you're online.", DownloadPolicy.waitingMessage(NetworkDecision.WAIT_FOR_CONNECTION))
+        assertEquals("", DownloadPolicy.waitingMessage(NetworkDecision.ALLOWED))
     }
 
     @Test fun `log scrubber redacts tokens headers url credentials and query fragments`() {
