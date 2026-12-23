@@ -40,6 +40,10 @@ Your question, your subscriptions and your settings are not added to the report.
 
 You can also choose to email a report instead. The app then opens your email app with a draft to the contact email above, and nothing is sent unless you send that email.
 
+## Sending diagnostic logs
+
+The app keeps a short local log of recent errors and crashes on your phone so you can share them if something goes wrong. Logs are never sent automatically. If you choose to email diagnostic logs, the app opens your email app with a draft containing device and app details, your active model name, recent error messages and crash details so you can review and send it yourself. Your subscriptions, questions, transcripts and keys are not included.
+
 ## Permissions
 
 - Internet access, for the connections above

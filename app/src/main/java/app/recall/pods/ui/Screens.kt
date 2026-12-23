@@ -180,7 +180,7 @@ internal fun SkipButton(label: String, description: String, enabled: Boolean, on
 }
 
 @Composable
-private fun TextLink(text: String, onClick: () -> Unit, color: Color = Recall.colors.accent, arrow: Boolean = true) {
+internal fun TextLink(text: String, onClick: () -> Unit, color: Color = Recall.colors.accent, arrow: Boolean = true) {
     Row(
         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -328,7 +328,14 @@ fun EpisodeRow(ep: Episode, showTitle: String, player: PlayerState, vm: AppViewM
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageModels: () -> Unit = {}, onClose: () -> Unit) {
+fun EpisodeDialog(
+    ep: Episode,
+    vm: AppViewModel,
+    player: PlayerState,
+    onManageModels: () -> Unit = {},
+    onEmailLogs: () -> Unit = {},
+    onClose: () -> Unit,
+) {
     val c = Recall.colors
     val copy = aiCopy(vm.activeModel.runtime, vm.aiSettings.localBaseUrl)
     val live = vm.openEpisode?.takeIf { it.id == ep.id } ?: ep
@@ -471,9 +478,10 @@ fun EpisodeDialog(ep: Episode, vm: AppViewModel, player: PlayerState, onManageMo
                         Spacer(Modifier.height(12.dp))
                         Notice(error, c.danger)
                         if (summary != null) Text("Your saved summary was kept.", fontSize = 12.sp, color = c.muted)
-                        if (vm.modelReady) {
-                            Spacer(Modifier.height(4.dp))
-                            TextLink("Try again", { vm.summarize(live) }, arrow = false)
+                        Spacer(Modifier.height(4.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (vm.modelReady) TextLink("Try again", { vm.summarize(live) }, arrow = false)
+                            TextLink("Email logs", onEmailLogs, color = c.muted, arrow = false)
                         }
                     }
                     Spacer(Modifier.height(30.dp))
@@ -754,7 +762,7 @@ private val STARTERS = listOf(
 )
 
 @Composable
-fun AskScreen(vm: AppViewModel, player: PlayerState, onManageModels: () -> Unit = {}) {
+fun AskScreen(vm: AppViewModel, player: PlayerState, onManageModels: () -> Unit = {}, onEmailLogs: () -> Unit = {}) {
     val c = Recall.colors
     var q by rememberSaveable { mutableStateOf("") }
     val copy = aiCopy(vm.activeModel.runtime, vm.aiSettings.localBaseUrl)
@@ -798,7 +806,7 @@ fun AskScreen(vm: AppViewModel, player: PlayerState, onManageModels: () -> Unit 
                 }
             }
         }
-        if (vm.askedQuestion != null) item(key = "answer") { AnswerCard(vm, player) { reporting = true } }
+        if (vm.askedQuestion != null) item(key = "answer") { AnswerCard(vm, player, onEmailLogs = onEmailLogs) { reporting = true } }
         else if (vm.modelReady) item(key = "suggestions") {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
                 Eyebrow("Try asking")
@@ -857,7 +865,7 @@ private fun ModelCard(vm: AppViewModel, onManageModels: () -> Unit) {
 }
 
 @Composable
-private fun AnswerCard(vm: AppViewModel, player: PlayerState, onReport: () -> Unit) {
+private fun AnswerCard(vm: AppViewModel, player: PlayerState, onEmailLogs: () -> Unit = {}, onReport: () -> Unit) {
     val c = Recall.colors
     val copy = aiCopy(vm.activeModel.runtime, vm.aiSettings.localBaseUrl)
     val text = vm.answer?.text.orEmpty()
@@ -879,7 +887,10 @@ private fun AnswerCard(vm: AppViewModel, player: PlayerState, onReport: () -> Un
                 if (text.isNotBlank()) Spacer(Modifier.height(12.dp))
                 Notice(error, c.danger)
                 Spacer(Modifier.height(10.dp))
-                QuietButton("Try again", retry, icon = Icons.Default.Refresh, enabled = vm.modelReady)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    QuietButton("Try again", retry, icon = Icons.Default.Refresh, enabled = vm.modelReady)
+                    TextLink("Email logs", onEmailLogs, color = c.muted, arrow = false)
+                }
             }
             text.isBlank() -> {
                 Notice("The model returned no answer. Try again or choose another model.")

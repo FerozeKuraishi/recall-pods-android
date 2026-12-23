@@ -2,10 +2,13 @@ package app.recall.pods.data
 
 import android.content.Context
 import app.recall.pods.ai.Transcripts
+import app.recall.pods.diag.AppLogs
 import app.recall.pods.feed.Net
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
 import app.recall.pods.model.TextSource
+import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -13,7 +16,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 
-data class SyncResult(val show: String, val newEpisodes: Int, val downloaded: Int, val deleted: Int, val error: String?)
+data class SyncResult(
+    val show: String,
+    val newEpisodes: Int,
+    val downloaded: Int,
+    val deleted: Int,
+    val error: String?,
+    val skippedWifiOnly: Int = 0,
+)
 
 /** Refresh feeds, apply the retention rules, download what is wanted, fetch text for search. */
 object Sync {
@@ -63,7 +73,10 @@ object Sync {
     suspend fun download(context: Context, episodeId: Long) = lock.withLock {
         val store = Store.get(context)
         val ep = store.episode(episodeId) ?: return@withLock
-        if (!ep.downloaded) downloadEpisode(context, store, ep)
+        if (!ep.downloaded) {
+            if (!DownloadPolicy.canDownloadNow(context)) throw WifiOnlyBlocked()
+            downloadEpisode(context, store, ep)
+        }
         indexText(store, store.episode(episodeId) ?: return@withLock)
     }
 
@@ -75,7 +88,7 @@ object Sync {
     suspend fun unsubscribe(context: Context, showId: Long) = lock.withLock { Store.get(context).unsubscribe(showId) }
 
     private suspend fun refreshShow(context: Context, store: Store, show: Show, onProgress: (Int, Int) -> Unit = { _, _ -> }): SyncResult {
-        var added = 0; var downloaded = 0; var deleted = 0
+        var added = 0; var downloaded = 0; var deleted = 0; var skippedWifiOnly = 0
         var failed = 0
         var firstError: String? = null
         try {
@@ -87,20 +100,26 @@ object Sync {
             if (settings.enabled) for (id in plan.delete) store.episode(id)?.let {
                 if (store.deleteFile(it, automatic = true)) deleted++
             }
-            onProgress(0, plan.download.size)
             val coroutineContext = currentCoroutineContext()
-            for ((index, id) in plan.download.withIndex()) {
-                coroutineContext.ensureActive()
-                val ep = store.episode(id) ?: continue
-                try {
-                    downloadEpisode(context, store, ep) { _, _ -> coroutineContext.ensureActive() }
-                    downloaded++
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) {
-                    failed++
-                    if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
+            if (plan.download.isNotEmpty() && !DownloadPolicy.canDownloadNow(context)) {
+                skippedWifiOnly = plan.download.size
+                onProgress(0, 0)
+            } else {
+                onProgress(0, plan.download.size)
+                for ((index, id) in plan.download.withIndex()) {
+                    coroutineContext.ensureActive()
+                    val ep = store.episode(id) ?: continue
+                    try {
+                        downloadEpisode(context, store, ep) { _, _ -> coroutineContext.ensureActive() }
+                        downloaded++
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        failed++
+                        AppLogs.record("Sync", "Episode download failed for '${ep.title}': ${e.message}", e)
+                        if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
+                    }
+                    onProgress(index + 1, plan.download.size)
                 }
-                onProgress(index + 1, plan.download.size)
             }
             // Text for search/summaries: only for episodes we already have audio for, and only once.
             store.episodes(show.id).filter { it.downloaded && !it.hasTranscript }.forEach {
@@ -109,10 +128,14 @@ object Sync {
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName)
+            AppLogs.record("Sync", "Show '${show.title}' failed: ${e.message}", e)
+            return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName, skippedWifiOnly)
         }
-        return SyncResult(show.title, added, downloaded, deleted,
-            if (failed == 0) null else "$failed episode download(s) failed: $firstError")
+        return SyncResult(
+            show.title, added, downloaded, deleted,
+            if (failed == 0) null else "$failed episode download(s) failed: $firstError",
+            skippedWifiOnly,
+        )
     }
 
     private fun downloadEpisode(context: Context, store: Store, ep: Episode, onProgress: (Long, Long) -> Unit = { _, _ -> }) {

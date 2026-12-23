@@ -6,7 +6,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,8 +30,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,12 +58,15 @@ import app.recall.pods.ui.BrandHeader
 import app.recall.pods.ui.EpisodeDialog
 import app.recall.pods.ui.Hairline
 import app.recall.pods.ui.LatestScreen
+import app.recall.pods.ui.LogReportDialog
 import app.recall.pods.ui.MemorySaverScreen
 import app.recall.pods.ui.MiniPlayer
 import app.recall.pods.ui.Recall
+import app.recall.pods.ui.RecallCard
 import app.recall.pods.ui.RecallTheme
 import app.recall.pods.ui.ShowDetail
 import app.recall.pods.ui.ShowsScreen
+import app.recall.pods.ui.TextLink
 import app.recall.pods.ui.rememberPlayer
 import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.RefreshWorker
@@ -106,6 +114,7 @@ private fun rememberNavLabels(): NavLabels {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppRoot(vm: AppViewModel) {
     val c = Recall.colors
@@ -113,6 +122,7 @@ fun AppRoot(vm: AppViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Latest) }
     val showsGrid = rememberLazyGridState()
     var showAiModels by rememberSaveable { mutableStateOf(false) }
+    var showLogDialog by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val goAdd = { tab = Tab.Add; vm.selectShow(null) }
     val closeShow = { vm.selectShow(null) }
@@ -123,7 +133,17 @@ fun AppRoot(vm: AppViewModel) {
     }
     val navLabels = rememberNavLabels()
 
-    LaunchedEffect(vm.message) { vm.message?.let { snackbar.showSnackbar(it); vm.message = null } }
+    LaunchedEffect(vm.message) {
+        val msg = vm.message ?: return@LaunchedEffect
+        val isErr = vm.messageIsError
+        vm.clearMessage()
+        val result = snackbar.showSnackbar(
+            message = msg,
+            actionLabel = if (isErr) "Email logs" else null,
+            duration = if (isErr) SnackbarDuration.Long else SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) showLogDialog = true
+    }
 
     Scaffold(
         containerColor = c.bg,
@@ -170,6 +190,15 @@ fun AppRoot(vm: AppViewModel) {
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+            if (vm.pendingCrashBanner) {
+                RecallCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text("Recall Pods closed unexpectedly last time.", style = MaterialTheme.typography.titleSmall, color = c.text)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextLink("Email logs", { vm.dismissCrashBanner(); showLogDialog = true }, arrow = false)
+                        TextLink("Dismiss", { vm.dismissCrashBanner() }, color = c.muted, arrow = false)
+                    }
+                }
+            }
             vm.busy?.let {
                 Text(it, fontSize = 12.sp, color = c.accent, modifier = Modifier.padding(20.dp, 8.dp, 20.dp, 4.dp))
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp), color = c.accent, trackColor = c.accentSoft)
@@ -181,15 +210,18 @@ fun AppRoot(vm: AppViewModel) {
                 tab == Tab.Shows && selectedShow != null -> ShowDetail(selectedShow, vm, player, onBack = closeShow) { vm.openEpisodeDetail(it) }
                 tab == Tab.Shows -> ShowsScreen(vm, onAdd = goAdd, gridState = showsGrid) { vm.selectShow(it.id) }
                 tab == Tab.Add -> AddScreen(vm) { tab = Tab.Shows; vm.selectShow(it.id) }
-                tab == Tab.Storage -> MemorySaverScreen(vm, player)
-                else -> AskScreen(vm, player, onManageModels = { showAiModels = true })
+                tab == Tab.Storage -> MemorySaverScreen(vm, player, onEmailLogs = { showLogDialog = true })
+                else -> AskScreen(vm, player, onManageModels = { showAiModels = true }, onEmailLogs = { showLogDialog = true })
             }
         }
     }
     vm.openEpisode?.let { ep ->
-        EpisodeDialog(ep, vm, player, onManageModels = { showAiModels = true }) { vm.openEpisodeDetail(null) }
+        EpisodeDialog(ep, vm, player, onManageModels = { showAiModels = true }, onEmailLogs = { showLogDialog = true }) { vm.openEpisodeDetail(null) }
     }
     if (showAiModels) {
         AiModelsDialog(vm) { showAiModels = false }
+    }
+    if (showLogDialog) {
+        LogReportDialog { showLogDialog = false }
     }
 }

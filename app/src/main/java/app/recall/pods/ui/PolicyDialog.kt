@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -152,15 +154,19 @@ private fun PolicyText(line: PolicyLine) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AboutCard() {
+internal fun AboutCard(onEmailLogs: () -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf(false) }
     RecallCard(Modifier.padding(horizontal = 16.dp)) {
         Eyebrow("About")
         Spacer(Modifier.height(8.dp))
         Text("Recall Pods ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Recall.colors.text)
         Spacer(Modifier.height(12.dp))
-        QuietButton("Privacy policy", { open = true })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuietButton("Privacy policy", { open = true })
+            QuietButton("Email logs", onEmailLogs)
+        }
     }
     if (open) PolicyDialog { open = false }
 }

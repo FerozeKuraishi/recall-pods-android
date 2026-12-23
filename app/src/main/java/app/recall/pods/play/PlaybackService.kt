@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -17,6 +18,7 @@ import app.recall.pods.MainActivity
 import app.recall.pods.R
 import app.recall.pods.data.Store
 import app.recall.pods.data.Sync
+import app.recall.pods.diag.AppLogs
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -124,6 +126,10 @@ class PlaybackService : MediaSessionService() {
                         store.episode(id)?.let { Sync.applyPolicy(this@PlaybackService, it.showId) }
                     }
                 }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                AppLogs.record("Playback", "Player error (${error.errorCodeName}): ${error.message}", error)
             }
         })
         // Save the position every few seconds while playing.

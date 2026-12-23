@@ -3,6 +3,7 @@ package app.recall.pods
 import android.app.Application
 import android.content.ComponentCallbacks2
 import app.recall.pods.ai.AiRuntime
+import app.recall.pods.diag.AppLogs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,6 +12,11 @@ import kotlinx.coroutines.launch
 /** Releases loaded on-device AI engines under memory pressure so playback stays alive. */
 class RecallApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        AppLogs.install(this)
+    }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

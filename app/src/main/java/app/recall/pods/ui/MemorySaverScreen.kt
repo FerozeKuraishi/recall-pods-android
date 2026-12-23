@@ -65,7 +65,7 @@ fun formatBytes(bytes: Long): String = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MemorySaverScreen(vm: AppViewModel, player: PlayerState) {
+fun MemorySaverScreen(vm: AppViewModel, player: PlayerState, onEmailLogs: () -> Unit = {}) {
     val c = Recall.colors
     val settings = vm.memorySettings
     val storage = vm.storage
@@ -118,6 +118,20 @@ fun MemorySaverScreen(vm: AppViewModel, player: PlayerState) {
                 Hairline()
                 Text("Cleanup never touches protected episodes, the current player item, summaries, transcripts or AI model files.",
                     fontSize = 11.sp, lineHeight = 16.sp, color = c.muted, modifier = Modifier.padding(18.dp, 12.dp))
+            }
+        }
+        item {
+            Spacer(Modifier.height(14.dp))
+            RecallCard(Modifier.padding(horizontal = 16.dp)) {
+                Eyebrow("Downloads")
+                Spacer(Modifier.height(6.dp))
+                CleanupToggle(
+                    title = "Wi-Fi only downloads",
+                    detail = if (vm.wifiOnlyDownloads) "Episodes and AI models download only on Wi-Fi. Turn off to allow mobile data."
+                        else "Episodes and AI models can download over mobile data or Wi-Fi.",
+                    checked = vm.wifiOnlyDownloads,
+                    enabled = true,
+                ) { vm.updateWifiOnlyDownloads(it) }
             }
         }
         item {
@@ -190,7 +204,7 @@ fun MemorySaverScreen(vm: AppViewModel, player: PlayerState) {
         }
         item {
             Spacer(Modifier.height(20.dp))
-            AboutCard()
+            AboutCard(onEmailLogs)
         }
         if (BuildConfig.DEBUG) item {
             Spacer(Modifier.height(20.dp))

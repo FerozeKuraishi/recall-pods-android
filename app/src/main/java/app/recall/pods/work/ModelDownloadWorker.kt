@@ -22,8 +22,10 @@ import androidx.work.WorkerParameters
 import app.recall.pods.R
 import app.recall.pods.ai.AiRuntime
 import app.recall.pods.ai.ModelCatalog
+import app.recall.pods.diag.AppLogs
 import app.recall.pods.feed.DownloadRejected
 import app.recall.pods.feed.Net
+import app.recall.pods.policy.DownloadPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -89,9 +91,14 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             Result.failure(errorData("Download cancelled"))
         } catch (e: IOException) {
             // A dropped connection resumes from the partial file once the network is back.
-            if (e is DownloadRejected || runAttemptCount >= MAX_ATTEMPTS) Result.failure(errorData(e.message ?: e.javaClass.simpleName))
-            else Result.retry()
+            if (e is DownloadRejected || runAttemptCount >= MAX_ATTEMPTS) {
+                AppLogs.record("ModelDownload", "Failed ${spec.id}: ${e.message}", e)
+                Result.failure(errorData(e.message ?: e.javaClass.simpleName))
+            } else {
+                Result.retry()
+            }
         } catch (e: Exception) {
+            AppLogs.record("ModelDownload", "Failed ${spec.id}: ${e.message}", e)
             Result.failure(errorData(e.message ?: e.javaClass.simpleName))
         }
     }
@@ -139,9 +146,10 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         fun modelIdOf(info: WorkInfo): String? = info.tags.firstOrNull { it.startsWith(MODEL_TAG) }?.removePrefix(MODEL_TAG)
 
         fun enqueue(context: Context, modelId: String) {
+            val network = DownloadPolicy.requiredNetworkType(DownloadPolicy.wifiOnly(context))
             val req = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
                 .setInputData(Data.Builder().putString(KEY_MODEL_ID, modelId).build())
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
                 .addTag(MODEL_TAG + modelId)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, req)
