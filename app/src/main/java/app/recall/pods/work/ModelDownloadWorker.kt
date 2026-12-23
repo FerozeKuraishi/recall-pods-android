@@ -25,7 +25,10 @@ import app.recall.pods.ai.ModelCatalog
 import app.recall.pods.diag.AppLogs
 import app.recall.pods.feed.DownloadRejected
 import app.recall.pods.feed.Net
+import app.recall.pods.policy.DownloadGate
 import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.NetworkDecision
+import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,6 +55,11 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             return@withContext Result.failure(errorData("Not enough free storage for ${spec.displayName}."))
         }
 
+        // Check download policy before starting foreground work.
+        if (DownloadPolicy.decision(applicationContext) != NetworkDecision.ALLOWED) {
+            return@withContext Result.retry()
+        }
+
         ensureChannel()
         // Android refuses this when it restarts an interrupted download while the app is in the background.
         // The download still resumes as ordinary background work instead of failing.
@@ -60,6 +68,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
 
         val token = AiRuntime.settings(applicationContext).hfToken.ifBlank { null }
         var lastEmitMs = 0L
+        val gate = DownloadGate.forContext(applicationContext)
 
         return@withContext try {
             Net.download(
@@ -70,6 +79,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
                 expectedSha256 = spec.sha256,
                 onProgress = { done, total ->
                     if (isStopped) throw InterruptedException("Download cancelled")
+                    gate.check()
                     val now = System.currentTimeMillis()
                     if (now - lastEmitMs >= 350L || (total > 0L && done >= total)) {
                         lastEmitMs = now
@@ -86,18 +96,36 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
                     }
                 },
             )
+            // Success: reset the failure counter.
+            applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
+                .edit().remove("failures:" + spec.id).apply()
             Result.success(Data.Builder().putString(KEY_MODEL_ID, spec.id).build())
         } catch (e: InterruptedException) {
             Result.failure(errorData("Download cancelled"))
+        } catch (e: WifiOnlyBlocked) {
+            Result.retry()
         } catch (e: IOException) {
-            // A dropped connection resumes from the partial file once the network is back.
-            if (e is DownloadRejected || runAttemptCount >= MAX_ATTEMPTS) {
+            if (e is DownloadRejected) {
+                applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
+                    .edit().remove("failures:" + spec.id).apply()
                 AppLogs.record("ModelDownload", "model_download_failed", e)
                 Result.failure(errorData(e.message ?: e.javaClass.simpleName))
             } else {
-                Result.retry()
+                val prefs = applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
+                val previous = prefs.getInt("failures:" + spec.id, 0)
+                val failures = nextFailureCount(previous)
+                if (shouldGiveUp(failures, rejected = false)) {
+                    prefs.edit().remove("failures:" + spec.id).apply()
+                    AppLogs.record("ModelDownload", "model_download_failed", e)
+                    Result.failure(errorData(e.message ?: e.javaClass.simpleName))
+                } else {
+                    prefs.edit().putInt("failures:" + spec.id, failures).apply()
+                    Result.retry()
+                }
             }
         } catch (e: Exception) {
+            applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
+                .edit().remove("failures:" + spec.id).apply()
             AppLogs.record("ModelDownload", "model_download_failed", e)
             Result.failure(errorData(e.message ?: e.javaClass.simpleName))
         }
@@ -139,8 +167,11 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         const val KEY_ERROR = "error"
         private const val CHANNEL_ID = "model_downloads"
         private const val NOTIF_ID = 4201
-        private const val MAX_ATTEMPTS = 20
+        internal const val MAX_ATTEMPTS = 20
         private const val MODEL_TAG = "model:"
+
+        internal fun nextFailureCount(previous: Int): Int = previous + 1
+        internal fun shouldGiveUp(failures: Int, rejected: Boolean): Boolean = rejected || failures >= MAX_ATTEMPTS
 
         /** The model a download is for, known even before it reports any progress. */
         fun modelIdOf(info: WorkInfo): String? = info.tags.firstOrNull { it.startsWith(MODEL_TAG) }?.removePrefix(MODEL_TAG)

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +33,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +56,7 @@ import app.recall.pods.ai.DeviceProfiler
 import app.recall.pods.data.CleanupFile
 import app.recall.pods.model.Episode
 import app.recall.pods.policy.MemorySaverSettings
+import app.recall.pods.policy.NetworkDecision
 import app.recall.pods.work.CleanupWorker
 import app.recall.pods.work.RefreshWorker
 import java.util.Locale
@@ -125,13 +130,49 @@ fun MemorySaverScreen(vm: AppViewModel, player: PlayerState, onEmailLogs: () -> 
             RecallCard(Modifier.padding(horizontal = 16.dp)) {
                 Eyebrow("Downloads")
                 Spacer(Modifier.height(6.dp))
-                CleanupToggle(
-                    title = "Wi-Fi only downloads",
-                    detail = if (vm.wifiOnlyDownloads) "Episodes and AI models download only on Wi-Fi. Turn off to allow mobile data."
-                        else "Episodes and AI models can download over mobile data or Wi-Fi.",
-                    checked = vm.wifiOnlyDownloads,
-                    enabled = true,
-                ) { vm.updateWifiOnlyDownloads(it) }
+                Column(Modifier.selectableGroup()) {
+                    Row(
+                        Modifier.fillMaxWidth().selectable(
+                            selected = vm.wifiOnlyDownloads,
+                            role = Role.RadioButton,
+                            onClick = { if (!vm.wifiOnlyDownloads) vm.updateWifiOnlyDownloads(true) },
+                        ).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        RadioButton(selected = vm.wifiOnlyDownloads, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = c.accent))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Unmetered Wi-Fi only", fontSize = 15.sp, color = c.text)
+                            Text("Recommended. Waits on mobile data, Ethernet, hotspots and other metered Wi-Fi.", fontSize = 12.sp, lineHeight = 17.sp, color = c.muted)
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().selectable(
+                            selected = !vm.wifiOnlyDownloads,
+                            role = Role.RadioButton,
+                            onClick = { if (vm.wifiOnlyDownloads) vm.updateWifiOnlyDownloads(false) },
+                        ).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        RadioButton(selected = !vm.wifiOnlyDownloads, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = c.accent))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Any network, including mobile data", fontSize = 15.sp, color = c.text)
+                            Text("Can use your data plan. AI models show their size and ask first.", fontSize = 12.sp, lineHeight = 17.sp, color = c.muted)
+                        }
+                    }
+                }
+                Text("Applies to episode audio, transcripts and AI model files. Streaming, search, feed checks and artwork use any connection. Android sets up Gemini Nano on its own.", fontSize = 11.sp, lineHeight = 16.sp, color = c.muted)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    when (vm.networkDecision) {
+                        NetworkDecision.ALLOWED -> "Right now: downloads can run."
+                        NetworkDecision.WAIT_FOR_WIFI -> "Right now: waiting for unmetered Wi-Fi."
+                        NetworkDecision.WAIT_FOR_CONNECTION -> "Right now: offline. Downloads wait until you're online."
+                    },
+                    fontSize = 12.sp,
+                    color = if (vm.networkDecision == NetworkDecision.ALLOWED) c.muted else c.ochre,
+                )
             }
         }
         item {

@@ -8,6 +8,7 @@ import java.io.IOException
 
 class WifiOnlyBlocked(
     message: String = "Downloads are set to Wi-Fi only. Connect to Wi-Fi or allow mobile data in Storage.",
+    val reason: NetworkDecision = NetworkDecision.WAIT_FOR_WIFI,
 ) : IOException(message)
 
 enum class NetworkDecision { ALLOWED, WAIT_FOR_WIFI, WAIT_FOR_CONNECTION }
@@ -91,5 +92,17 @@ object DownloadPolicy {
         NetworkDecision.WAIT_FOR_WIFI -> "Downloads are set to Wi-Fi only. Connect to Wi-Fi or allow mobile data in Storage."
         NetworkDecision.WAIT_FOR_CONNECTION -> "No usable internet connection right now. Downloads can start once you're online."
         NetworkDecision.ALLOWED -> ""
+    }
+
+    fun usesDataPlan(facts: NetworkFacts?, wifiOnly: Boolean): Boolean =
+        !wifiOnly && decide(facts, wifiOnly = false) == NetworkDecision.ALLOWED && decide(facts, wifiOnly = true) == NetworkDecision.WAIT_FOR_WIFI
+
+    fun waitingNote(skipped: Int, reason: NetworkDecision?): String {
+        if (skipped <= 0) return ""
+        val n = if (skipped == 1) "1 episode" else "$skipped episodes"
+        return when (reason) {
+            NetworkDecision.WAIT_FOR_CONNECTION -> "$n will download at the next check once you're online."
+            else -> "$n will download at the next check on unmetered Wi-Fi. You can allow mobile data in Storage."
+        }
     }
 }

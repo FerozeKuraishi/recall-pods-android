@@ -102,4 +102,44 @@ class ModelActionsTest {
         assertEquals("Selected", ui.label)
         assertEquals(ModelAction.DOWNLOAD, ui.primary)
     }
+
+    @Test fun `queued with WAIT_FOR_WIFI shows wifi note and settings action`() {
+        val ui = modelUi(ModelState(file, false, false, Compatibility.COMPATIBLE, null, "file", false,
+            downloadQueued = true, network = app.recall.pods.policy.NetworkDecision.WAIT_FOR_WIFI))
+        assertTrue(ui.note!!.startsWith("Waiting for unmetered Wi-Fi"))
+        assertEquals(ModelAction.PAUSE, ui.primary)
+        assertEquals(ModelAction.DOWNLOAD_SETTINGS, ui.secondary)
+        assertFalse(ui.progress)
+    }
+
+    @Test fun `queued with WAIT_FOR_CONNECTION shows offline note and no secondary`() {
+        val ui = modelUi(ModelState(file, false, false, Compatibility.COMPATIBLE, null, "file", false,
+            downloadQueued = true, network = app.recall.pods.policy.NetworkDecision.WAIT_FOR_CONNECTION))
+        assertTrue(ui.note!!.startsWith("Offline"))
+        assertEquals(ModelAction.PAUSE, ui.primary)
+        assertNull(ui.secondary)
+    }
+
+    @Test fun `queued with ALLOWED shows queued note and progress`() {
+        val ui = modelUi(ModelState(file, false, false, Compatibility.COMPATIBLE, null, "file", false,
+            downloadQueued = true, network = app.recall.pods.policy.NetworkDecision.ALLOWED))
+        assertTrue(ui.note!!.startsWith("Queued"))
+        assertEquals(ModelAction.PAUSE, ui.primary)
+        assertTrue(ui.progress)
+    }
+
+    @Test fun `running download shows downloading note`() {
+        val ui = modelUi(ModelState(file, false, false, Compatibility.COMPATIBLE, null, "file", false,
+            downloadQueued = false, network = app.recall.pods.policy.NetworkDecision.ALLOWED))
+        assertTrue(ui.note!!.contains("Downloading"))
+        assertEquals(ModelAction.PAUSE, ui.primary)
+        assertTrue(ui.progress)
+    }
+
+    @Test fun `partial bytes on not-installed model shows paused note and download action`() {
+        val ui = modelUi(ModelState(file, false, false, Compatibility.COMPATIBLE, null, null, false,
+            downloadQueued = false, network = app.recall.pods.policy.NetworkDecision.ALLOWED, partialBytes = 1_000_000))
+        assertEquals(ModelAction.DOWNLOAD, ui.primary)
+        assertTrue(ui.note!!.contains("Paused at"))
+    }
 }
