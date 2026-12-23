@@ -154,6 +154,7 @@ object AiRuntime {
     suspend fun deleteModelFile(context: Context, spec: ModelSpec): Boolean = withContext(Dispatchers.IO) {
         val file = ModelCatalog.fileFor(context, spec) ?: return@withContext false
         if (activeId == spec.id) unload()
+        ModelCatalog.clearVerified(file)
         val part = File(file.path + ".part")
         if (part.exists()) part.delete()
         if (file.exists()) file.delete() else true
@@ -194,6 +195,7 @@ object AiRuntime {
                 }
             }
         } ?: throw IllegalStateException("Could not open selected model file.")
+        ModelCatalog.clearVerified(dest)
         if (!part.renameTo(dest)) {
             part.copyTo(dest, overwrite = true)
             part.delete()

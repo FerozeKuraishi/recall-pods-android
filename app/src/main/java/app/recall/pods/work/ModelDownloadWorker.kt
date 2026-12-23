@@ -104,6 +104,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
                         }
                     },
                 )
+                spec.sha256?.let { sha -> runCatching { ModelCatalog.markVerified(dest, sha) } }
                 // Success: reset the failure counter.
                 applicationContext.getSharedPreferences("model-download", Context.MODE_PRIVATE)
                     .edit().remove("failures:" + spec.id).apply()

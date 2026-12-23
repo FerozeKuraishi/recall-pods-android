@@ -1,6 +1,7 @@
 package app.recall.pods.ai
 
 import android.content.Context
+import app.recall.pods.feed.Net
 import java.io.File
 
 /** Curated, vendor-neutral local model catalog plus user-imported `.litertlm` files. */
@@ -75,16 +76,17 @@ object ModelCatalog {
         ModelSpec(
             id = GRANITE_4_350M_ID,
             displayName = "IBM Granite 4.0 350M",
-            provider = "IBM · LiteRT-LM",
+            provider = "IBM · LiteRT-LM (litert-community)",
             runtime = RuntimeKind.LITERT_LM,
             fileName = "granite-4.0-350m.litertlm",
-            downloadUrl = null,
-            sizeBytes = 380_000_000L,
+            downloadUrl = "https://huggingface.co/litert-community/granite-4.0-350m-litert-lm/resolve/6f1e9bce89b174930a79de82d0dcdede708f8c34/granite-4.0-350m_q8_ekv1280.litertlm",
+            sizeBytes = 468_209_584L,
+            sha256 = "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76",
             minRamMb = 3000,
-            contextTokens = 4096,
+            contextTokens = 1280,
             licenseName = "Apache-2.0",
             licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
-            notes = "Ultra-light Apache-2.0 model for entry-level phones.",
+            notes = "Ultra-light model for entry-level phones. IBM's Apache-2.0 model, converted to LiteRT-LM by litert-community on Hugging Face. It reads short passages (1,280 tokens).",
         ),
         ModelSpec(
             id = LOCAL_HTTP_ID,
@@ -135,6 +137,45 @@ object ModelCatalog {
 
     fun findById(context: Context, id: String): ModelSpec =
         all(context).firstOrNull { it.id == id } ?: builtIn.first { it.id == GEMMA_4_E2B_ID }
+
+    /** The marker the download worker leaves next to a file whose checksum it checked. */
+    internal fun verifiedMarker(file: File): File = File(file.path + ".verified")
+
+    /** Records that [file] matched [sha256] just now. The marker names the file's size and time, so any change voids it. */
+    fun markVerified(file: File, sha256: String) {
+        verifiedMarker(file).writeText("${sha256.trim().lowercase()} ${file.length()} ${file.lastModified()}")
+    }
+
+    fun clearVerified(file: File) {
+        verifiedMarker(file).delete()
+    }
+
+    /**
+     * Whether [file] is the published file for [spec]: the download worker checked its checksum and the file
+     * has not changed since. A same-name file the person imported has no marker, so it never counts, whatever its size.
+     */
+    fun isVerified(file: File, spec: ModelSpec): Boolean {
+        if (spec.sha256 == null) return false
+        if (!file.isFile) return false
+        if (file.length() != spec.sizeBytes) return false
+        return runCatching {
+            verifiedMarker(file).readText().trim() == "${spec.sha256.trim().lowercase()} ${file.length()} ${file.lastModified()}"
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Checks [file] against [spec]'s checksum now, for a file downloaded before markers existed. Hashing a large
+     * file is slow, so this runs only when a model fails to start. A match is recorded.
+     */
+    fun verifyNow(file: File, spec: ModelSpec): Boolean {
+        if (isVerified(file, spec)) return true
+        if (spec.sha256 == null) return false
+        if (!file.isFile) return false
+        if (file.length() != spec.sizeBytes) return false
+        val ok = runCatching { Net.sha256Hex(file).equals(spec.sha256.trim(), ignoreCase = true) }.getOrDefault(false)
+        if (ok) runCatching { markVerified(file, spec.sha256) }
+        return ok
+    }
 }
 
 data class AiSettings(

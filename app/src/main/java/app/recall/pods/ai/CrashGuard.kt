@@ -126,14 +126,16 @@ class CrashGuard(
 class ModelOpenFailed(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
 
 /**
- * Why a model that is on the phone cannot be used. An imported file was never checked, so it may be damaged
- * or not a LiteRT-LM model; a downloaded one passed its checksum, so the phone is the likelier cause.
+ * Why a model that is on the phone cannot be used. A file that was never checked may be damaged or not a
+ * LiteRT-LM model; a checked download points to the phone instead.
  */
-internal fun openFailureMessage(spec: ModelSpec): String =
-    if (spec.sha256 == null) "This model file could not be opened. It may be damaged or not a LiteRT-LM model. " +
-        "Import it again, or choose another model."
-    else "${spec.displayName} closed the app while starting, so it is turned off on this phone. " +
-        "Choose another model, or allow it again under Accelerator in AI models."
+internal fun openFailureMessage(spec: ModelSpec, verified: Boolean): String =
+    if (!verified && spec.downloadUrl != null)
+        "This model file could not be opened. It may be damaged or not a LiteRT-LM model. Delete it and download it again, or choose another model."
+    else if (!verified)
+        "This model file could not be opened. It may be damaged or not a LiteRT-LM model. Import it again, or choose another model."
+    else
+        "${spec.displayName} closed the app while starting, so it is turned off on this phone. Choose another model, or allow it again under Accelerator in AI models."
 
 /** How a crash guard key reads on screen, such as "Gemma 4 E2B on GPU" or "opening fake". */
 internal fun crashGuardLabel(key: String, nameOf: (String) -> String): String =
