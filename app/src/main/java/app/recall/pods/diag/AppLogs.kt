@@ -32,6 +32,7 @@ object AppLogs {
     private const val KEY_LAST_CRASH_TS = "last_crash_ts"
     private const val KEY_DISMISSED_CRASH_TS = "dismissed_crash_ts"
     private const val KEY_LAST_EXIT_TS = "last_exit_ts"
+    private const val KEY_LOG_FORMAT = "log_format"
     private const val LOGS_DIR = "logs"
     private const val EVENTS_FILE = "app-events.log"
     private const val CRASH_FILE = "last-crash.txt"
@@ -45,6 +46,9 @@ object AppLogs {
     private val bearerRegex = Regex("""(?i)(Bearer\s+)\S+""")
     private val authHeaderRegex = Regex("""(?i)(Authorization:\s*)\S+""")
     private val urlUserInfoRegex = Regex("""(https?://)[^/\s@]+@""")
+    private val urlQueryFragmentRegex = Regex("""(https?://[^\s?#]+)[?#]\S*""")
+    private val eventCodeRegex = Regex("""^[a-z][a-z0-9_]{0,47}$""")
+    private val componentRegex = Regex("""^[A-Za-z][A-Za-z0-9]{0,23}$""")
 
     internal fun scrub(text: String): String = text
         .replace(hfTokenRegex, "[redacted]")
@@ -52,6 +56,56 @@ object AppLogs {
         .replace(bearerRegex, "$1[redacted]")
         .replace(authHeaderRegex, "$1[redacted]")
         .replace(urlUserInfoRegex, "$1[redacted]@")
+        .replace(urlQueryFragmentRegex, "$1?[redacted]")
+
+    internal fun safeCode(value: String, fallback: String): String =
+        if (eventCodeRegex.matches(value)) value else fallback
+
+    internal fun safeComponent(value: String): String =
+        if (componentRegex.matches(value)) value else "App"
+
+    internal fun safeFrames(error: Throwable?, max: Int = MAX_STACK_LINES): List<String> {
+        if (error == null) return emptyList()
+        val lines = mutableListOf<String>()
+        val seen = mutableSetOf<Throwable>()
+        var current: Throwable? = error
+        var causeDepth = 0
+        while (current != null && causeDepth < 5 && !seen.contains(current)) {
+            seen.add(current)
+            if (causeDepth > 0) {
+                lines.add("caused by ${current.javaClass.name}")
+                if (lines.size >= max) break
+            }
+            for (frame in current.stackTrace) {
+                if (frame.className.startsWith("app.recall.pods")) {
+                    lines.add("  at ${frame.className}.${frame.methodName}(${frame.fileName}:${frame.lineNumber})")
+                    if (lines.size >= max) return lines
+                }
+            }
+            current = current.cause
+            causeDepth++
+        }
+        return lines
+    }
+
+    internal fun formatEvent(
+        timestamp: String,
+        component: String,
+        event: String,
+        error: Throwable?,
+        status: Int?,
+    ): String = buildString {
+        val safeComp = safeComponent(component)
+        val safeEvt = safeCode(event, "invalid_event")
+        append(timestamp).append(" [").append(safeComp).append("] ").append(safeEvt)
+        if (error != null) append(" error=").append(error.javaClass.name)
+        if (status != null) append(" status=").append(status)
+        append('\n')
+        val frames = safeFrames(error)
+        for (frame in frames) {
+            append(frame).append('\n')
+        }
+    }
 
     internal fun trimToTail(content: String, maxBytes: Int = MAX_LOG_BYTES): String {
         if (content.toByteArray(Charsets.UTF_8).size <= maxBytes) return content
@@ -65,7 +119,11 @@ object AppLogs {
                 if (kept.isEmpty()) {
                     // Single line exceeds maxBytes: keep its trailing slice that fits.
                     val raw = line.toByteArray(Charsets.UTF_8)
-                    val start = (raw.size - maxBytes).coerceAtLeast(0)
+                    var start = (raw.size - maxBytes).coerceAtLeast(0)
+                    // Advance past UTF-8 continuation bytes so we don't split a multi-byte character.
+                    while (start < raw.size && (raw[start].toInt() and 0xC0) == 0x80) {
+                        start++
+                    }
                     return String(raw, start, raw.size - start, Charsets.UTF_8)
                 }
                 break
@@ -74,20 +132,6 @@ object AppLogs {
             bytes += lineBytes
         }
         return kept.joinToString("\n")
-    }
-
-    internal fun formatEntry(
-        timestamp: String,
-        tag: String,
-        message: String,
-        stackTrace: String? = null,
-    ): String = buildString {
-        append(timestamp).append(" [").append(tag).append("] ").append(scrub(message).trim())
-        if (!stackTrace.isNullOrBlank()) {
-            val capped = scrub(stackTrace).lines().take(MAX_STACK_LINES).joinToString("\n")
-            append('\n').append(capped)
-        }
-        append('\n')
     }
 
     internal fun buildEmailBody(
@@ -117,7 +161,12 @@ object AppLogs {
         }
         val scrubbed = scrub(raw)
         return if (scrubbed.length <= MAX_EMAIL_CHARS) scrubbed
-        else scrubbed.take(MAX_EMAIL_CHARS - 20) + "\n...(truncated)"
+        else {
+            var cut = MAX_EMAIL_CHARS - 20
+            // Do not split a surrogate pair.
+            if (cut > 0 && scrubbed[cut - 1].isHighSurrogate()) cut--
+            scrubbed.take(cut) + "\n...(truncated)"
+        }
     }
 
     fun install(context: Context) {
@@ -130,13 +179,21 @@ object AppLogs {
                 previous?.uncaughtException(thread, throwable)
             }
         }
+        // Purge old-format logs that may contain private free text.
+        val p = prefs(app)
+        if (p.getInt(KEY_LOG_FORMAT, 1) < 2) {
+            synchronized(fileLock) {
+                runCatching { eventsFile(app).delete() }
+                runCatching { lastCrashFile(app).delete() }
+            }
+            p.edit().putInt(KEY_LOG_FORMAT, 2).apply()
+        }
         runCatching { captureHistoricalCrash(app) }
     }
 
-    fun record(tag: String, message: String, error: Throwable? = null) {
+    fun record(component: String, event: String, error: Throwable? = null, status: Int? = null) {
         val ctx = appContext ?: return
-        val safeMessage = scrub(message)
-        val entry = formatEntry(nowUtc(), tag, safeMessage, error?.stackTraceToString())
+        val entry = formatEvent(nowUtc(), component, event, error, status)
         synchronized(fileLock) {
             runCatching {
                 val file = eventsFile(ctx)
@@ -145,7 +202,7 @@ object AppLogs {
                 file.writeText(trimToTail(existing + entry, MAX_LOG_BYTES), Charsets.UTF_8)
             }
         }
-        runCatching { Log.w("RecallPods/$tag", safeMessage, error) }
+        runCatching { Log.w("RecallPods/$component", entry) }
     }
 
     fun hasPendingCrash(context: Context): Boolean {
@@ -203,7 +260,7 @@ object AppLogs {
 
     private fun writeJavaCrash(context: Context, thread: Thread, throwable: Throwable) {
         val now = System.currentTimeMillis()
-        val trace = throwable.stackTraceToString()
+        val frames = safeFrames(throwable, MAX_STACK_LINES * 2)
         synchronized(fileLock) {
             val events = runCatching { eventsFile(context).takeIf { it.isFile }?.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
             val report = buildString {
@@ -212,7 +269,8 @@ object AppLogs {
                 appendLine("Thread: ${thread.name}")
                 appendLine("Device: ${deviceInfo(context)}")
                 appendLine()
-                appendLine(scrub(trace).lines().take(MAX_STACK_LINES * 2).joinToString("\n"))
+                appendLine(throwable.javaClass.name)
+                appendLine(frames.joinToString("\n"))
                 if (events.isNotBlank()) {
                     appendLine()
                     appendLine("Recent errors before crash:")
@@ -249,23 +307,12 @@ object AppLogs {
             ApplicationExitInfo.REASON_LOW_MEMORY -> "Low memory termination"
             else -> "Unexpected exit ($reason)"
         }
-        val detail = top.description?.takeIf { it.isNotBlank() }?.let(::scrub) ?: "(no extra detail)"
-        val traceSnippet = runCatching {
-            top.traceInputStream?.bufferedReader(Charsets.UTF_8)?.use { reader ->
-                reader.readLines().take(MAX_STACK_LINES).joinToString("\n")
-            }
-        }.getOrNull()
 
         val report = buildString {
             appendLine("Time: ${formatUtc(top.timestamp)}")
             appendLine("Type: $reasonName")
-            appendLine("Detail: $detail")
             appendLine("Status: ${top.status}")
             appendLine("Device: ${deviceInfo(context)}")
-            if (!traceSnippet.isNullOrBlank()) {
-                appendLine()
-                appendLine(scrub(traceSnippet))
-            }
         }
         synchronized(fileLock) {
             val file = lastCrashFile(context)
@@ -277,11 +324,12 @@ object AppLogs {
 
     private fun deviceInfo(context: Context): String = runCatching {
         val model = AiRuntime.activeSpec(context)
+        val modelLabel = if (model.id.startsWith("imported:")) "Imported model" else model.displayName
         buildString {
             append("App: Recall Pods ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             append(" | Device: ${Build.MANUFACTURER} ${Build.MODEL}")
             append(" | Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-            append(" | Active model: ${model.displayName} (${model.runtime.name})")
+            append(" | Active model: $modelLabel (${model.runtime.name})")
             append(" | Wi-Fi only downloads: ${DownloadPolicy.wifiOnly(context)}")
         }
     }.getOrElse {

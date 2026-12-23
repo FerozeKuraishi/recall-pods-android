@@ -92,13 +92,13 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         } catch (e: IOException) {
             // A dropped connection resumes from the partial file once the network is back.
             if (e is DownloadRejected || runAttemptCount >= MAX_ATTEMPTS) {
-                AppLogs.record("ModelDownload", "Failed ${spec.id}: ${e.message}", e)
+                AppLogs.record("ModelDownload", "model_download_failed", e)
                 Result.failure(errorData(e.message ?: e.javaClass.simpleName))
             } else {
                 Result.retry()
             }
         } catch (e: Exception) {
-            AppLogs.record("ModelDownload", "Failed ${spec.id}: ${e.message}", e)
+            AppLogs.record("ModelDownload", "model_download_failed", e)
             Result.failure(errorData(e.message ?: e.javaClass.simpleName))
         }
     }

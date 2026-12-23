@@ -115,7 +115,7 @@ object Sync {
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
                         failed++
-                        AppLogs.record("Sync", "Episode download failed for '${ep.title}': ${e.message}", e)
+                        AppLogs.record("Sync", "episode_download_failed", e)
                         if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
                     }
                     onProgress(index + 1, plan.download.size)
@@ -128,7 +128,7 @@ object Sync {
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            AppLogs.record("Sync", "Show '${show.title}' failed: ${e.message}", e)
+            AppLogs.record("Sync", "show_refresh_failed", e)
             return SyncResult(show.title, added, downloaded, deleted, e.message ?: e.javaClass.simpleName, skippedWifiOnly)
         }
         return SyncResult(
