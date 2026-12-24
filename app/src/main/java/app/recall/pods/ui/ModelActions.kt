@@ -21,6 +21,8 @@ internal data class ModelState(
     val downloadQueued: Boolean = false,
     val network: NetworkDecision = NetworkDecision.ALLOWED,
     val partialBytes: Long = 0L,
+    /** The download of [fileDownloadId] has every byte and its checksum is being checked. */
+    val verifying: Boolean = false,
 )
 
 internal data class ModelUi(
@@ -30,6 +32,13 @@ internal data class ModelUi(
     val secondary: ModelAction? = null,
     val progress: Boolean = false,
 )
+
+/**
+ * Whether a model that just finished downloading should take over by itself. A working model is never
+ * replaced; the person taps Use instead. A file that failed its checksum is never switched to.
+ */
+internal fun switchAfterDownload(activeReady: Boolean, downloadedVerified: Boolean): Boolean =
+    !activeReady && downloadedVerified
 
 /** The one place that decides what Ask and the model list offer. The first matching rule wins. */
 internal fun modelUi(s: ModelState): ModelUi {
@@ -50,6 +59,9 @@ internal fun modelUi(s: ModelState): ModelUi {
 
         spec.isFileBacked && s.fileDownloadId == spec.id && s.downloadQueued ->
             ModelUi(selected, note("Queued. It starts in a moment."), ModelAction.PAUSE, progress = true)
+
+        spec.isFileBacked && s.fileDownloadId == spec.id && s.verifying ->
+            ModelUi(selected, note("Checking the download. This takes a few seconds."), progress = true)
 
         spec.isFileBacked && s.fileDownloadId == spec.id ->
             ModelUi(selected, note("Downloading. You can pause and resume later."), ModelAction.PAUSE, progress = true)

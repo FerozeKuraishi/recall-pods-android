@@ -55,14 +55,15 @@ object Net {
 
     fun fetchFeed(url: String): ParsedFeed = FeedParser.parse(getString(url, MAX_FEED_BYTES))
 
-    /**
-     * Streams [url] into [dest] via a `.part` file. Supports HTTP Range resume when [resume] is
-     * true, optional Bearer auth (e.g. Hugging Face token), and optional SHA-256 verification.
-     */
     /** The token goes only to an https address. OkHttp also drops it when a redirect changes host or scheme. */
     internal fun bearerHeader(url: String, token: String?): String? =
         token?.trim()?.takeIf { it.isNotEmpty() && url.trim().startsWith("https://", ignoreCase = true) }?.let { "Bearer $it" }
 
+    /**
+     * Streams [url] into [dest] via a `.part` file. Supports HTTP Range resume when [resume] is
+     * true, optional Bearer auth (e.g. Hugging Face token), and optional SHA-256 verification.
+     * [onVerifying] runs once when every byte has arrived and the checksum check starts.
+     */
     fun download(
         url: String,
         dest: File,
@@ -70,6 +71,7 @@ object Net {
         bearerToken: String? = null,
         resume: Boolean = false,
         expectedSha256: String? = null,
+        onVerifying: () -> Unit = {},
     ) {
         dest.parentFile?.mkdirs()
         val part = File(dest.path + ".part")
@@ -83,7 +85,7 @@ object Net {
             // 416 means our partial file is already past EOF; start clean.
             if (r.code == 416 && existingBytes > 0L) {
                 part.delete()
-                return download(url, dest, onProgress, bearerToken, resume = false, expectedSha256 = expectedSha256)
+                return download(url, dest, onProgress, bearerToken, resume = false, expectedSha256 = expectedSha256, onVerifying = onVerifying)
             }
             if (r.code in 400..499 && r.code != 408 && r.code != 429) throw DownloadRejected("HTTP ${r.code}", r.code)
             if (!r.isSuccessful) throw HttpError(r.code)
@@ -113,6 +115,7 @@ object Net {
         }
 
         if (!expectedSha256.isNullOrBlank()) {
+            onVerifying()
             val actual = sha256Hex(part)
             if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
                 part.delete()
