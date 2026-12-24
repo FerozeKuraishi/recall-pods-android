@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const root = path.resolve(__dirname, '..')
-const plan = fs.readFileSync(path.join(root, 'UX_PLAN.md'), 'utf8').replace(/\r\n/g, '\n')
+const plan = fs.readFileSync(path.join(root, 'specs/history/UX_PLAN.md'), 'utf8').replace(/\r\n/g, '\n')
 const shared = plan.split('## Shared assignment\n')[1]?.split('\n## Tickets\n')[0]
 const cards = plan.split('\n## Tickets\n')[1]?.split('\n## Local verification\n')[0]
 if (!shared || !cards) throw new Error('Expected Shared assignment and Tickets in UX_PLAN.md')

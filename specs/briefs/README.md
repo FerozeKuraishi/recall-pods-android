@@ -1,0 +1,24 @@
+# Ticket briefs for the local model
+
+These are the prompts given to `qwen4:35b-a3b` in Ollama. Each `brief*.md` was written before the
+code for its ticket. Each `feedback*.md` or `review*.md` is a
+review sent back after a round. The text is unedited. Briefs from 2026-12-23 were added to git a day later; A1 was committed before its code. Tickets are defined in [RELEASE_PLAN.md](../history/RELEASE_PLAN.md).
+
+[`scripts/qwen/run_ticket.py`](../../scripts/qwen/run_ticket.py) sends a brief and the named source files to the
+model. It applies the answer only if every edit matches exactly one place.
+
+| Ticket | Result | Files |
+| :--- | :--- | :--- |
+| L1 Private data out of logs | `c089f4f` | [brief](./L1/brief.md), [review 1](./L1/review1.md) |
+| L2 One safe event per failure | `8c9be83` | [brief](./L2/brief.md), [feedback 1](./L2/feedback1.md), [feedback 2](./L2/feedback2.md) |
+| L3 Review logs before sending | `01a5523` | [brief](./L3/brief.md), [feedback 1](./L3/feedback1.md) |
+| L4 Reliable recovery | `df590ef` | [brief](./L4/brief.md), [feedback 1](./L4/feedback1.md) |
+| N1 One network decision | `030614d` | [brief](./N1/brief.md) |
+| N2 Enforce it during transfers | `003f246` | [brief](./N2/brief.md), [review 1](./N2/review1.md), [review 2](./N2/review2.md) |
+| N3 Honest waiting states | `1d905ff` | [brief A](./N3/brief-a.md), [brief B](./N3/brief-b.md) |
+| N4 One download job | `25bbfd3` | [brief](./N4/brief.md), [feedback 1](./N4/feedback1.md) |
+| G1 Small-model prompt budget | `798e9ff` | [brief](./G1/brief.md), [feedback 1](./G1/feedback1.md), [PromptBudget brief](./G1/brief-pb.md), [test brief](./G1/brief-test.md) |
+| G2 Granite 350M download | `2803db1` | [brief](./G2/brief.md), [edits brief](./G2/brief-edits.md), [test brief](./G2/brief-test.md) |
+| G4 Keep the working model | `26ca6d8` | [brief](./G4/brief.md), [test brief](./G4/brief-test.md) |
+| A1 One-way packages (`POD-WU-15`) | Not built yet | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
+| Spec drafts, 2026-12-24 | [specs/](../index.md) | [review](./SPECS/review.md) |

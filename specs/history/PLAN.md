@@ -15,19 +15,19 @@ Core architectural principles:
 ## Current Codebase Baseline
 
 Already built:
-- RSS parser ([FeedParser.kt](app/src/main/java/app/recall/pods/feed/FeedParser.kt)), SQLite store ([Store.kt](app/src/main/java/app/recall/pods/data/Store.kt)), retention policy ([Retention.kt](app/src/main/java/app/recall/pods/policy/Retention.kt)), 6-hour Wi-Fi sync ([RefreshWorker.kt](app/src/main/java/app/recall/pods/work/RefreshWorker.kt)), Media3 playback ([PlaybackService.kt](app/src/main/java/app/recall/pods/play/PlaybackService.kt)).
-- Initial LiteRT-LM integration in [LocalLlm.kt](app/src/main/java/app/recall/pods/ai/LocalLlm.kt) (currently hardcoded to a single `gemma-4-E2B-it.litertlm` URL and `Engine` singleton).
+- RSS parser ([FeedParser.kt](../../app/src/main/java/app/recall/pods/feed/FeedParser.kt)), SQLite store ([Store.kt](../../app/src/main/java/app/recall/pods/data/Store.kt)), retention policy ([Retention.kt](../../app/src/main/java/app/recall/pods/policy/Retention.kt)), 6-hour Wi-Fi sync ([RefreshWorker.kt](../../app/src/main/java/app/recall/pods/work/RefreshWorker.kt)), Media3 playback ([PlaybackService.kt](../../app/src/main/java/app/recall/pods/play/PlaybackService.kt)).
+- Initial LiteRT-LM integration in [LocalLlm.kt](../../app/src/main/java/app/recall/pods/ai/LocalLlm.kt) (currently hardcoded to a single `gemma-4-E2B-it.litertlm` URL and `Engine` singleton).
 
 Gaps to solve for a universal Play Store release:
 - Hardcoded single vendor/model (`LocalLlm` object) with no device RAM profiling, no streaming, no idle/memory-pressure unload, and no resumable foreground download.
 - No on-device transcription (most RSS feeds lack `<podcast:transcript>`).
-- In-RAM full-table BM25 scan ([Transcripts.kt](app/src/main/java/app/recall/pods/ai/Transcripts.kt)) that will not scale across large libraries or semantic queries.
+- In-RAM full-table BM25 scan ([Transcripts.kt](../../app/src/main/java/app/recall/pods/ai/Transcripts.kt)) that will not scale across large libraries or semantic queries.
 - Existing bugs:
-  - Synchronous main-thread SQLite reads in Compose ([Screens.kt](app/src/main/java/app/recall/pods/ui/Screens.kt), [MainActivity.kt](app/src/main/java/app/recall/pods/MainActivity.kt)).
-  - Play-then-seek race on Ask citations ([Player.kt](app/src/main/java/app/recall/pods/ui/Player.kt), [Screens.kt](app/src/main/java/app/recall/pods/ui/Screens.kt)).
-  - Missing pause-position save and post-playback retention trigger ([PlaybackService.kt](app/src/main/java/app/recall/pods/play/PlaybackService.kt)).
-  - `has_transcript` conflating feed transcripts with show notes ([Sync.kt](app/src/main/java/app/recall/pods/data/Sync.kt)).
-  - Missing `FOREGROUND_SERVICE_DATA_SYNC` declaration in [AndroidManifest.xml](app/src/main/AndroidManifest.xml) for WorkManager foreground downloads/transcription on Android 14+.
+  - Synchronous main-thread SQLite reads in Compose ([Screens.kt](../../app/src/main/java/app/recall/pods/ui/Screens.kt), [MainActivity.kt](../../app/src/main/java/app/recall/pods/MainActivity.kt)).
+  - Play-then-seek race on Ask citations ([Player.kt](../../app/src/main/java/app/recall/pods/ui/Player.kt), [Screens.kt](../../app/src/main/java/app/recall/pods/ui/Screens.kt)).
+  - Missing pause-position save and post-playback retention trigger ([PlaybackService.kt](../../app/src/main/java/app/recall/pods/play/PlaybackService.kt)).
+  - `has_transcript` conflating feed transcripts with show notes ([Sync.kt](../../app/src/main/java/app/recall/pods/data/Sync.kt)).
+  - Missing `FOREGROUND_SERVICE_DATA_SYNC` declaration in [AndroidManifest.xml](../../app/src/main/AndroidManifest.xml) for WorkManager foreground downloads/transcription on Android 14+.
 - **First local run on 2026-11-21.** Before that, the working tree did not compile: `AppViewModel.setMemorySettings()` had the same JVM signature as the `memorySettings` property's private setter, and was renamed to `updateMemorySettings()`. Unit tests and `assembleDebug` pass, and the app installs and launches without crashing on the `RecallPods_API36` x86_64 emulator. Subscribing, playback, background work and the on-device model are **still untested on a device**.
 
 ---
@@ -44,7 +44,7 @@ Gaps to solve for a universal Play Store release:
 | Host | Ryzen 9 (x86_64), 32 GB RAM, hypervisor present: x86_64 emulator images run accelerated through WHPX |
 | Native ABIs | LiteRT-LM 0.17.1 ships **`arm64-v8a` and `x86_64`**, so the on-device model also runs on an x86_64 emulator (CPU) |
 
-### One command: [scripts/run-local.ps1](scripts/run-local.ps1)
+### One command: [scripts/run-local.ps1](../../scripts/run-local.ps1)
 ```powershell
 ./scripts/run-local.ps1 -SetupEmulator          # one time: emulator + system-images;android-36;google_apis;x86_64 + AVD "RecallPods_API36" (8 GB RAM, 16 GB data)
 ./scripts/run-local.ps1                         # tests -> assembleDebug -> boot AVD or use attached phone -> install -> launch
@@ -55,12 +55,12 @@ Gaps to solve for a universal Play Store release:
 The script finds the SDK and JDK, accepts SDK licenses, checks emulator acceleration (it warns if *Windows Hypervisor Platform* is off), waits for `sys.boot_completed`, grants `POST_NOTIFICATIONS`, prints device ABI and page size, and launches `app.recall.pods/.MainActivity`.
 
 ### Phase 0 progress (completed 2026-11-22)
-1. **Debug model sideload:** [scripts/run-local.ps1](scripts/run-local.ps1) accepts any `.litertlm` filename via `-ModelPath` and streams it into `files/models/`.
-2. **Force-CPU debug switch & crash-guard sentinel:** Implemented in [CrashGuard.kt](app/src/main/java/app/recall/pods/ai/CrashGuard.kt) and [LiteRtLmBackend.kt](app/src/main/java/app/recall/pods/ai/LiteRtLmBackend.kt). Emulators default safely to CPU in `AUTO` mode; `-Backend cpu|gpu|npu|auto` sets `debug.recall.backend`; synchronous commit sentinels auto-demote crashed GPU/NPU drivers on the next launch.
-3. **Local AI without a bundled model file:** `LocalHttpBackend` ([LocalHttpBackend.kt](app/src/main/java/app/recall/pods/ai/LocalHttpBackend.kt)) streams from any OpenAI-compatible `127.0.0.1` / LAN server, and `scripts/run-local.ps1 -ReversePort 11434` sets up `adb reverse`.
-4. **Debug build identity:** `applicationIdSuffix = ".debug"`, `versionNameSuffix = "-debug"`, and `"Recall Pods (Debug)"` label added in [app/build.gradle.kts](app/build.gradle.kts); `$Package` updated in `scripts/run-local.ps1`.
-5. **Fast feedback for background work:** Debug-only **Developer tools** card added in [MemorySaverScreen.kt](app/src/main/java/app/recall/pods/ui/MemorySaverScreen.kt) to enqueue `RefreshWorker`, `CleanupWorker`, or unload AI RAM on demand.
-6. **Gradle hygiene:** `org.gradle.configuration-cache=true` enabled in [gradle.properties](gradle.properties). (Remaining Gradle 11 deprecation warning comes from AGP 9.4.1 internals `Configuration.setVisible(boolean)`, not project scripts.)
+1. **Debug model sideload:** [scripts/run-local.ps1](../../scripts/run-local.ps1) accepts any `.litertlm` filename via `-ModelPath` and streams it into `files/models/`.
+2. **Force-CPU debug switch & crash-guard sentinel:** Implemented in [CrashGuard.kt](../../app/src/main/java/app/recall/pods/ai/CrashGuard.kt) and [LiteRtLmBackend.kt](../../app/src/main/java/app/recall/pods/ai/LiteRtLmBackend.kt). Emulators default safely to CPU in `AUTO` mode; `-Backend cpu|gpu|npu|auto` sets `debug.recall.backend`; synchronous commit sentinels auto-demote crashed GPU/NPU drivers on the next launch.
+3. **Local AI without a bundled model file:** `LocalHttpBackend` ([LocalHttpBackend.kt](../../app/src/main/java/app/recall/pods/ai/LocalHttpBackend.kt)) streams from any OpenAI-compatible `127.0.0.1` / LAN server, and `scripts/run-local.ps1 -ReversePort 11434` sets up `adb reverse`.
+4. **Debug build identity:** `applicationIdSuffix = ".debug"`, `versionNameSuffix = "-debug"`, and `"Recall Pods (Debug)"` label added in [app/build.gradle.kts](../../app/build.gradle.kts); `$Package` updated in `scripts/run-local.ps1`.
+5. **Fast feedback for background work:** Debug-only **Developer tools** card added in [MemorySaverScreen.kt](../../app/src/main/java/app/recall/pods/ui/MemorySaverScreen.kt) to enqueue `RefreshWorker`, `CleanupWorker`, or unload AI RAM on demand.
+6. **Gradle hygiene:** `org.gradle.configuration-cache=true` enabled in [gradle.properties](../../gradle.properties). (Remaining Gradle 11 deprecation warning comes from AGP 9.4.1 internals `Configuration.setVisible(boolean)`, not project scripts.)
 7. **Smoke checklist:** Verified on `RecallPods_API36` emulator (launch, Models & providers hub, Storage/Developer tools, podcast search/subscribe/download/play). Still to verify on physical Pixel 11 Pro with live Gemma 4 / AICore inference.
 
 ---
@@ -143,13 +143,13 @@ flowchart TD
    - `LiteRtLmBackend`: `.litertlm` streaming (`sendMessageAsync`), idle auto-unload (2.5 min), `RecallApp.onTrimMemory` eviction, and crash-safe NPU/GPU/CPU fallback for Google Gemma 4 E2B/E4B, IBM Granite 4.0, and imported `.litertlm` files.
    - `MlKitGenAiBackend`: zero-download Gemini Nano via `com.google.mlkit:genai-prompt:1.0.0-beta4` with safe `FeatureStatus` detection.
    - `LocalHttpBackend`: OkHttp SSE streaming client for any OpenAI-compatible `127.0.0.1` / LAN server (Ollama, LM Studio, Termux PrismML Bonsai `llama-server`).
-3. **Resilient Model Manager (`ModelDownloadWorker.kt`, `AiModelsDialog.kt`, [Net.kt](app/src/main/java/app/recall/pods/feed/Net.kt))** — **Done**
+3. **Resilient Model Manager (`ModelDownloadWorker.kt`, `AiModelsDialog.kt`, [Net.kt](../../app/src/main/java/app/recall/pods/feed/Net.kt))** — **Done**
    - WorkManager foreground download (`FOREGROUND_SERVICE_DATA_SYNC`) with HTTP `Range` resume, free-space check, optional Hugging Face token, SHA-256 verification, and `OpenDocument` `.litertlm` import.
 4. **Core Bug Fixes** — **Done**
-   - Moved synchronous SQLite reads off the Compose main thread ([AppViewModel.kt](app/src/main/java/app/recall/pods/ui/AppViewModel.kt), [MainActivity.kt](app/src/main/java/app/recall/pods/MainActivity.kt), [Screens.kt](app/src/main/java/app/recall/pods/ui/Screens.kt)).
-   - Fixed Ask citation play-then-seek race via `startPositionMs` in [Player.kt](app/src/main/java/app/recall/pods/ui/Player.kt).
-   - Added pause-position persistence and post-playback `Sync.applyPolicy` off main thread in [PlaybackService.kt](app/src/main/java/app/recall/pods/play/PlaybackService.kt).
-   - Upgraded SQLite DB to v3 in [Store.kt](app/src/main/java/app/recall/pods/data/Store.kt) with `text_source` (`NONE`/`SHOW_NOTES`/`FEED_TRANSCRIPT`/`LOCAL_STT`) and `transcription_status`.
+   - Moved synchronous SQLite reads off the Compose main thread ([AppViewModel.kt](../../app/src/main/java/app/recall/pods/ui/AppViewModel.kt), [MainActivity.kt](../../app/src/main/java/app/recall/pods/MainActivity.kt), [Screens.kt](../../app/src/main/java/app/recall/pods/ui/Screens.kt)).
+   - Fixed Ask citation play-then-seek race via `startPositionMs` in [Player.kt](../../app/src/main/java/app/recall/pods/ui/Player.kt).
+   - Added pause-position persistence and post-playback `Sync.applyPolicy` off main thread in [PlaybackService.kt](../../app/src/main/java/app/recall/pods/play/PlaybackService.kt).
+   - Upgraded SQLite DB to v3 in [Store.kt](../../app/src/main/java/app/recall/pods/data/Store.kt) with `text_source` (`NONE`/`SHOW_NOTES`/`FEED_TRANSCRIPT`/`LOCAL_STT`) and `transcription_status`.
    - Added unit tests (`DeviceProfilerTest`, `CrashGuardTest`, `AiUtilsTest` — 27 total passing JVM tests).
 
 ---
@@ -160,7 +160,7 @@ flowchart TD
 1. **`LlamaCppBackend` (Delivered as a Play Dynamic Feature / Optional Module)**
    - Wraps `llama.cpp` via JNI (compiled with NDK r28+ and **16 KB ELF page alignment**) supporting standard GGUF models (**IBM Granite 4.0**, **Qwen**, **Llama**, **SmolLM**) **and** PrismML's `Q1_0`/`TQ1_0` kernels for **Bonsai** 1-bit/ternary models.
    - Packaging it as an on-demand **Play Feature Delivery** module ensures users on ML Kit or LiteRT-LM do not download extra native C++ libraries unless they pick a GGUF/PrismML model.
-2. **Model-Aware Prompting & Context Budgeting ([Features.kt](app/src/main/java/app/recall/pods/ai/Features.kt))**
+2. **Model-Aware Prompting & Context Budgeting ([Features.kt](../../app/src/main/java/app/recall/pods/ai/Features.kt))**
    - Dynamically scale summarization chunk size (`WINDOW`), `MAX_WINDOWS`, and Ask top-K excerpt lengths based on the active model's context window (e.g., 2K–4K for 350M–1B models vs. 8K–16K for Gemma 4 / Bonsai 8B).
    - Clean reasoning-tag stripping across model families (`<think>...</think>`, `<thought>...</thought>`, etc.).
 3. **Optional `OnnxGenAiBackend`**
@@ -187,7 +187,7 @@ flowchart TD
 *Goal: Fast, accurate local retrieval across thousands of chunks on every device tier.*
 
 1. **SQLite FTS5 (`chunks_fts`) — Universal Baseline**
-   - Instant sub-millisecond lexical search across all phones with zero extra RAM (replaces the full-table scan in [Transcripts.kt](app/src/main/java/app/recall/pods/ai/Transcripts.kt)).
+   - Instant sub-millisecond lexical search across all phones with zero extra RAM (replaces the full-table scan in [Transcripts.kt](../../app/src/main/java/app/recall/pods/ai/Transcripts.kt)).
 2. **Optional On-Device Semantic Embeddings (`EmbeddingBackend`)**
    - Pluggable embedder supporting **EmbeddingGemma** (LiteRT, Matryoshka 256-dim) or **MiniLM** (ONNX, tiny fallback for mid-range phones), storing quantized vectors as compact SQLite `BLOB`s.
    - Combines FTS5 + cosine similarity via **Reciprocal Rank Fusion (RRF)**; cleanly falls back to FTS5-only on low-RAM phones or when embeddings are disabled.
