@@ -20,31 +20,35 @@
 - **Support email** *(Store settings → Store listing contact details)*:
   `recallpodssupport@gmail.com`
 
-- **Short description** *(max 80 chars — 76 chars)*:
-  `Private podcast player with on-device AI summaries and cited transcript Q&A.`
+- **Short description** *(max 80 chars — 67 chars)*:
+  `Remember every podcast: private on-device AI summaries & cited Q&A.`
 
 - **Full description** *(max 4,000 chars)*:
   ```text
-  Recall Pods is a calm, private podcast player built for local AI. Follow your favorite shows, download episodes on Wi-Fi, read concise episode summaries, and ask questions across everything you listen to — without creating an account, seeing ads, or sending your listening history to a developer cloud.
+  Ever remember a great idea from a podcast, but not which episode it came from?
 
-  LISTEN WITHOUT FRICTION
-  • Clean editorial queue for your latest episodes and subscriptions
-  • Background playback with Android Quick Settings media controls, headphone buttons, and one-tap Bluetooth / speaker output switching
-  • Choose how many episodes to download when following a show, and protect favorite episodes from automatic storage cleanup
+  Recall Pods is a calm, private podcast player that helps you actually remember what you listen to. Catch up on your shows, get quick episode summaries, and ask questions across your entire library — with timestamped citations that jump straight back to the moment in the audio.
 
-  SUMMARIZE & ASK YOUR LIBRARY
-  • Generate plain-language "At a glance" episode summaries from feed transcripts or show notes
-  • Ask natural-language questions across your episodes and jump straight to the cited source and timestamp
-  • Clear disclosure of where every AI feature runs, plus built-in reporting and one-tap summary reset
+  Everything stays on your phone. No account. No ads. No cloud tracking your listening history.
 
-  CHOOSE YOUR OWN AI PROVIDER
-  • Android System AI (Gemini Nano via AICore / ML Kit on supported devices — zero extra app storage)
-  • On-device LiteRT-LM models (such as Gemma 4 E2B / E4B or imported .litertlm files) running offline on your phone
-  • Your own local or LAN server (Ollama or any OpenAI-compatible endpoint)
+  REMEMBER WHAT YOU LISTEN TO
+  • Ask your library: Ask a plain-English question across your episodes and get cited answers with jump-to-timestamp sources
+  • At-a-glance summaries: Read concise, on-device episode summaries generated from transcripts or show notes before you press play
+  • Built-in transparency: See exactly where AI runs, rewrite or clear summaries anytime, and report bad AI responses in a tap
+
+  CALM, FRICTION-FREE LISTENING
+  • Clean, distraction-free queue for your latest episodes and subscriptions
+  • Seamless background playback with Quick Settings controls, lock-screen skip buttons, headphone controls, and one-tap Bluetooth / speaker switching
+  • Smart storage & data control: Choose how many episodes to keep per show, protect favorites from automatic cleanup, and switch between Wi-Fi only or mobile data downloads anytime
+
+  YOUR AI, YOUR CHOICE — 100% UNDER YOUR CONTROL
+  • Built-in phone AI: Automatically uses Android's built-in Gemini Nano (via AICore / ML Kit) on supported phones — zero extra storage
+  • Offline on-device models: Download open models like Gemma 4 or lightweight IBM Granite 4.0 (LiteRT-LM), or import your own .litertlm file to run completely offline
+  • Bring your own server: Optionally connect to your own local or home-network Ollama / OpenAI-compatible server
 
   PRIVATE BY DESIGN
-  • No account, no ads, and no developer analytics server
-  • Subscriptions, playback positions, transcripts, and summaries stay in private storage on your phone
+  • No sign-up, no subscription paywall, and no ads
+  • Your shows, listening positions, downloads, transcripts, and summaries live in private storage on your phone — never on a developer server
   ```
 
 - **App category:**
