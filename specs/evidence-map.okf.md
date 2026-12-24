@@ -57,7 +57,7 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | `POD-REQ-08` | Honor the download network setting for the whole transfer | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` | `DownloadAndLogsTest`, `DownloadGateTest` | `030614d` / #8, `003f246` and `1d905ff` / #9 |
 | `POD-REQ-09` | Send keys and episode text only to the server the listener chose | `ai/ServerPolicy.kt`, `ai/LocalHttpBackend.kt`, `ai/AiRuntime.kt` (`AiSession`) | `ServerPolicyTest` | `b08d534` / #3 |
 | `POD-REQ-10` | Keep private data out of logs; share them only after review | `diag/AppLogs.kt`, `diag/ErrorText.kt`, `ui/LogReportDialog.kt` | `DownloadAndLogsTest`, `ErrorEventsTest`, `LogReviewTest`, `RecoveryTest` | `c089f4f` / #8, `df590ef` / #10, `8c9be83` and `01a5523` / #11 |
-| `POD-REQ-11` | Report an AI response from inside the app | `ai/AiReport.kt`, `ui/ReportDialog.kt` | `ReportSendTest`, `UxHelpersTest` | `87f5f33` / #3 |
+| `POD-REQ-11` | Report an AI response from inside the app | `ai/AiReport.kt`, `ui/ReportDialog.kt` | `ReportSendTest`, `UxHelpersTest`, `ReportServiceTest`, `report-service/test/` | `87f5f33` / #3, `1842d8a` |
 
 ## 3. Decisions
 
@@ -94,7 +94,7 @@ These have no evidence today. No spec should describe them as done.
 - **On-device answers:** Gemini Nano set itself up and answered correctly on a Pixel 11 Pro (#5). Quality hasn't been measured for any model, and there is no recorded answer or summary from Gemma 4 or Granite on a phone.
 - **G3 and G5:** Granite 1B is import-only, and no Granite file has been downloaded and run in full.
 - **V1:** the full release checks haven't been recorded for 0.1.3.
-- **Report service:** the receiver's operator, retention and deletion process are undecided in the [Play Console guide](../store-listing/PLAY_CONSOLE_GUIDE.md).
+- **Report service:** built and tested on one computer only. It isn't online, and the owner hasn't approved the host or the 90 days ([`POD-GATE-03`](./build-plan.okf.md#gate-03)).
 - **Speech-to-text, semantic search, GGUF models, OPML:** planned in PLAN.md phases 2–5 and not built.
 - **UI tests:** there are no automated Compose or instrumentation tests.
 - **Test-first:** features up to 0.1.3 weren't built test-first. The [TDD plan](./tdd-plan.okf.md#4-the-order-tests-and-code-were-really-written-in) shows the real order.

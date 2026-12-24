@@ -150,9 +150,9 @@ flowchart LR
 * **Status:** `in-progress`
 * **Depends On:** [`POD-WU-13`](#wu-13)
 * **Evidence:** [`POD-ADR-010`](./decisions/adr-010-report-service.okf.md), briefs [S1](./briefs/S1/brief-test.md)
-  * [ ] Failing service tests, then the service
-  * [ ] The app's own sending code delivers a report to the service on this computer
-  * [ ] The privacy policy names the host, the 90 days and backups
+  * [x] Failing service tests in `99a7b90` and `1ce30de`, then the service in `1842d8a` and `acd2730`
+  * [x] The app's own sending code delivers a report to the service on this computer
+  * [x] The privacy policy names the host, the 90 days and backups (failing test in `4e007a0`)
   * [ ] [`POD-GATE-03`](#gate-03) approved
   * [ ] The service is online, a made-up report arrives, and it is deleted again
   * [ ] `RECALL_REPORT_URL` is set outside the repository
@@ -173,3 +173,4 @@ flowchart LR
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | — | Specs reconstructed and checked against `9fc78b0` | 15 |
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | 15 | Failing test, then the refactor | 11–14 |
 | 2026-12-24 | Claude Opus 5.6 | 13 | Failing tests, then the policy text | Owner approves the wording |
+| 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | 16 | Service built and tested on one computer | Owner approves gate 03, then put it online |

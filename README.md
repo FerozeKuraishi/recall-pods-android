@@ -69,6 +69,7 @@ app/            Android app. Kotlin sources in app/src/main/java/app/recall/pods
 specs/          Specs, decisions, briefs and original plans
 docs/           Public site, privacy policy and screenshots
 store-listing/  Play listing text and graphics
+report-service/ Receives reports about AI text (Cloudflare Worker)
 scripts/        Run, test fixtures, spec validator, local-model runner
 AGENTS.md       Rules for people and coding agents working here
 ```
@@ -113,7 +114,7 @@ Set these in your user-level `~/.gradle/gradle.properties`, never in this repo:
 | :--- | :--- |
 | `RECALL_STORE_FILE` | Path to the upload keystore (key alias `upload`). Without it the bundle is unsigned |
 | `RECALL_STORE_PASSWORD` | Password for the keystore and the key |
-| `RECALL_REPORT_URL` | HTTPS address that receives reports about AI text. Release builds stop without a valid one |
+| `RECALL_REPORT_URL` | HTTPS address that receives reports about AI text. Release builds stop without a valid one. The service is in [report-service/](report-service/README.md) |
 | `RECALL_SUPPORT_EMAIL` | Optional support address. Defaults to the one in the privacy policy |
 | `RECALL_ALLOW_MISSING_REPORT_URL` | `true` allows a release build without a report address, for local testing only |
 

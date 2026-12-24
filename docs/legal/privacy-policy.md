@@ -36,6 +36,8 @@ Android's built-in AI uses Google's ML Kit, which runs the model on your phone. 
 
 If you report an AI response, the app sends a report to the developer's report service over an encrypted connection. The report contains your reason, your note if you add one, the AI response, the model name, the app version and a random report number. Before you send it, the app shows exactly what will be sent.
 
+The report service runs on Cloudflare, which stores the reports for the developer. It uses your internet address briefly to limit repeated requests, and does not store your internet address with the report. Reports are deleted automatically after 90 days. Cloudflare can keep them in backups for up to 30 more days.
+
 Your question, your subscriptions and your settings are not added to the report. An AI response can repeat details from your question, so check it before you send. Reports are used only to review and improve the app's AI features.
 
 You can also choose to email a report instead. The app then opens your email app with a draft to the contact email above, and nothing is sent unless you send that email.
@@ -56,7 +58,7 @@ You can also copy the report to share it yourself, or clear the saved logs in th
 
 ## Deleting your data
 
-You can remove downloads, unsubscribe from shows and delete AI models in the app. Clearing the app's storage or uninstalling it deletes everything the app keeps on your phone. To ask about or delete a report you sent, write to the contact address above.
+You can remove downloads, unsubscribe from shows and delete AI models in the app. Clearing the app's storage or uninstalling it deletes everything the app keeps on your phone. To ask about or delete a report you sent, write to the contact address above with the day you sent it and some of its text.
 
 ## Children
 

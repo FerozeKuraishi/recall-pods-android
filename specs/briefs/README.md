@@ -21,4 +21,5 @@ model. It applies the answer only if every edit matches exactly one place.
 | G2 Granite 350M download | `2803db1` | [brief](./G2/brief.md), [edits brief](./G2/brief-edits.md), [test brief](./G2/brief-test.md) |
 | G4 Keep the working model | `26ca6d8` | [brief](./G4/brief.md), [test brief](./G4/brief-test.md) |
 | A1 One-way packages (`POD-WU-15`) | `2a24b64`, `359952b` | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
+| S1 Report service (`POD-WU-16`) | `99a7b90`, `1842d8a` | [test brief](./S1/brief-test.md), [brief](./S1/brief.md) |
 | Spec drafts, 2026-12-24 | [specs/](../index.md) | [review](./SPECS/review.md) |

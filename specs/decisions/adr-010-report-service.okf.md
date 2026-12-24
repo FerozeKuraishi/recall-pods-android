@@ -43,7 +43,7 @@ The service has one route, `POST /report`. It accepts only the six fields of [`P
 ## Consequences
 * `+` No password, key or read access to protect in the service
 * `+` The internet address is used for the rate limit and never stored with a report
-* `-` Anyone can send a false report. Limits per sender and per day keep the number small
+* `-` Anyone can send a false report. Limits per sender and per day keep the number small. Cloudflare's limit per sender is approximate
 * `-` When the daily limit is reached, real reports are refused until the next day. The app keeps the note and offers email
 * `-` Cloudflare can keep database backups for up to 30 days after a report is deleted
 

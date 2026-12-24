@@ -55,7 +55,7 @@ The 12 testers and 14 days are Google's rule for new personal accounts, as recor
 | :--- | :--- | :--- |
 | Crashes and freezes | Play Console vitals | Only from people who share diagnostics with Google |
 | What failed on one phone | Log the listener emails after reviewing it | 32 KiB of event codes, no private text |
-| Bad AI answers | In-app reports | The receiving service isn't decided |
+| Bad AI answers | In-app reports, read with [`npm run reports`](../report-service/README.md) | Kept 90 days, 500 new ones a day. Anyone can send a false one |
 | Usage, retention, answer quality | — | Not collected, by design |
 
 ## 4. Runbooks

@@ -43,7 +43,7 @@ flowchart TB
     subgraph Optional["Only if the listener chooses"]
         hf["Hugging Face<br/>model files"]
         server["Listener's own model server"]
-        report["Report service or email"]
+        report["Report service (Cloudflare)<br/>or email"]
     end
     aicore["Android AICore / ML Kit<br/>Gemini Nano, on the phone"]
 
