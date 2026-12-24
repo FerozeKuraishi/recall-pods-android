@@ -1,65 +1,107 @@
 # Recall Pods
 
-An Android podcast app that stays light: subscribe to shows, get the **latest
-episodes** automatically, and let old ones **delete themselves**. The AI features
-(find a show, summarize, search and ask) can run **on the phone** (Gemma 4 through
-LiteRT-LM, or Android's built-in Gemini Nano), or on a model server you run yourself.
-No account, and no AI service run by the developer. What leaves the phone is listed in the
-[privacy policy](docs/legal/privacy-policy.md) and, in detail, in
-[store-listing/PLAY_CONSOLE_GUIDE.md](store-listing/PLAY_CONSOLE_GUIDE.md).
+[![CI](https://github.com/FerozeKuraishi/recall-pods-android/actions/workflows/ci.yml/badge.svg)](https://github.com/FerozeKuraishi/recall-pods-android/actions/workflows/ci.yml)
 
-It is the pocket companion to [Recall](../Podcasts/app), the desktop library. The phone
-app starts empty and keeps only what you choose; the desktop keeps everything.
+An Android podcast app that downloads the latest episodes of the shows you follow, deletes old ones by your rules,
+and can summarize episodes or answer questions about them with sources. The AI runs on the phone
+(Gemma, Granite or Android's Gemini Nano) or on a model server you run. There is no account and no AI service
+run by the developer.
 
-## What it does
+| Latest | Ask, with sources | Choose a model | Storage |
+| :---: | :---: | :---: | :---: |
+| ![Latest episodes](docs/screenshots/01-latest-light.png) | ![An answer with numbered sources](docs/screenshots/03-ask-cited-light.png) | ![List of AI models](docs/screenshots/05-models-dark.png) | ![Storage and download settings](docs/screenshots/06-storage-downloads-dark.png) |
 
-| Tab | |
-|---|---|
-| **Latest** | What is on the phone, newest first. Play, keep, open details |
-| **Shows** | Your subscriptions. Per show: choose any number of latest episodes or all episodes, auto-delete on/off, unsubscribe |
-| **Add** | Find a show by name, an Apple Podcasts / website / RSS link, or a vague description |
-| **Ask** | Questions answered from the episodes on the phone, with sources |
+*Emulator screenshots with made-up shows.*
 
-**Retention rules** (per show, in `policy/Retention.kt`, unit-tested):
-- choose the newest *N* episodes (any positive count) or **All episodes**, when following a show or later under **Shows > show > Choose episodes**; saving starts downloads immediately
-- unplayed episodes in the selection are downloaded, newest first; already played or removed episodes are skipped
-- **All episodes** includes the archive available from the feed and future releases; it has no latest-episode cutoff, while played/age cleanup rules still apply (turn off automatic cleanup for the show under Storage to keep downloads)
-- with auto-delete on, a downloaded episode is deleted a day after it is played, or when it falls out of the newest *N*
-- a **pinned** episode is never deleted
-- a background job checks every ~6 hours on Wi-Fi; "Check now" does it on demand
+**Status, December 2026:** version 0.1.3 is built and is a draft in Google Play Console. It isn't public yet.
 
-## On-device AI, honestly
+## Architecture
 
-- **Find a podcast:** the iTunes directory does the search; the local model only rewrites a vague description into a better query when a plain search finds nothing.
-- **Summaries:** written by the model from the episode's transcript if the feed provides one (`podcast:transcript`), otherwise from the show notes. The episode screen says which.
-- **Ask:** keyword retrieval (BM25) over what is on the phone, then the model writes a short cited answer. It does **not** have the desktop app's strict quote verification, so it shows its sources to check. A small model can be wrong.
-- **No transcription yet:** most feeds do not publish transcripts, so for those only show notes are searchable. On-device speech-to-text is the next thing to test.
-- The model (2.5 GB) downloads once from Hugging Face (`litert-community/gemma-4-E2B-it-litert-lm`).
-
-## Build and install
-
-Needs JDK 17 and the Android SDK (platform 37). On this machine they are under `E:\android-sdk`
-(JDK in `E:\android-sdk\jdk`, not on PATH, so set `JAVA_HOME` or use the script below).
-
-**One command (Windows):** build, test, boot an emulator or use an attached phone, install and launch:
-
-```powershell
-./scripts/run-local.ps1 -SetupEmulator   # first time only: installs the emulator + x86_64 image, creates AVD
-./scripts/run-local.ps1                  # every run after that (add -Logcat, -ModelPath <file.litertlm>, -Serial <id>)
+```mermaid
+flowchart LR
+    subgraph Phone["On the phone"]
+        ui["Compose UI"] --> play["Media3 playback"]
+        ui --> work["WorkManager jobs"]
+        ui --> ai["AI runtime"]
+        play --> data[("SQLite and<br/>downloaded files")]
+        work --> data
+        ai --> data
+        ai --> local["LiteRT-LM or<br/>Gemini Nano"]
+    end
+    work --> feeds["Podcast hosts"]
+    work --> hf["Hugging Face<br/>checked model files"]
+    ai -. "only if you choose it" .-> server["Your own<br/>model server"]
 ```
 
-See "Phase 0" in [PLAN.md](PLAN.md) for the details. Manual steps:
+A few decisions worth reading:
+
+- [A saved marker detects native crashes](specs/decisions/adr-002-crash-guard.okf.md), so a bad GPU driver closes the app at most once.
+- [Each AI job stays on one backend](specs/decisions/adr-007-pinned-ai-jobs.okf.md), and an API key goes only to the server it was entered for.
+- [Logs hold event codes](specs/decisions/adr-008-event-code-logs.okf.md), never titles, links or search words.
+- [One network decision](specs/decisions/adr-005-download-gate.okf.md) is checked again during every offline download.
+
+## Specs
+
+| To see | Read |
+| :--- | :--- |
+| What the app must do | [Product spec](specs/product-spec.okf.md) |
+| C4 diagrams and key flows | [Solution design](specs/solution-design.okf.md) |
+| Why it's built this way | [Decision records](specs/index.md#decisions) |
+| How features are tested, and proof the tests can fail | [TDD build plan](specs/tdd-plan.okf.md) |
+| Code, tests and commits for each requirement | [Evidence map](specs/evidence-map.okf.md) |
+| Everything else | [Spec index](specs/index.md) |
+
+## How it was built
+
+1. **Prototype, October 2026.** Working code first, with no written spec.
+2. **Tickets, December 2026.** UX and release plans with pass conditions. From 23 December, each ticket got a written brief.
+   A local model (`qwen4:35b-a3b` in Ollama) wrote the code. Claude reviewed, corrected, built and tested it. The owner merged every pull request.
+3. **Specs, 24 December 2026.** Qwen drafted the documents in `specs/` from the code and history. Claude checked and rewrote them.
+   They describe existing code after the fact. From `POD-WU-15` on, the spec and a failing test come before the code.
+
+The [briefs and reviews](specs/briefs/README.md) are published as they were sent. The
+[evidence map](specs/evidence-map.okf.md#4-who-wrote-what) says who wrote what, and lists the [known gaps](specs/evidence-map.okf.md#5-gaps).
+
+## Repository
+
+```text
+app/            Android app. Kotlin sources in app/src/main/java/app/recall/pods/
+specs/          Specs, decisions, briefs and original plans
+docs/           Public site, privacy policy and screenshots
+store-listing/  Play listing text and graphics
+scripts/        Run, test fixtures, spec validator, local-model runner
+AGENTS.md       Rules for people and coding agents working here
+```
+
+## What to expect from it
+
+- **Episodes:** choose the newest *N* or all of them for each show. Protected episodes are never deleted automatically.
+- **Summaries and answers** use the feed's transcript if there is one, otherwise the show notes. The app says which. It doesn't transcribe audio.
+- **Answers can be wrong.** Search matches keywords and a small model writes the answer, so the sources are always shown.
+- **Models** are 0.5 to 3.5 GB. Built-in downloads are checked against a pinned SHA-256.
+- **Tested so far:** unit tests, an Android 16 emulator, and Gemini Nano on a Pixel 11 Pro. Answers from Gemma 4 and Granite on a phone haven't been checked.
+
+What leaves the phone is in the [privacy policy](docs/legal/privacy-policy.md).
+
+## Build and run
+
+You need JDK 17 and Android SDK platform 37. Set `JAVA_HOME`, and put `sdk.dir` in `local.properties`.
 
 ```sh
-./gradlew :app:testDebugUnitTest      # logic tests (feeds, retention, transcripts, search)
-./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Phone: Settings > About phone > tap Build number 7 times, then Developer options >
-Wireless debugging (or USB debugging), pair, and run the `adb` command above.
+On Windows, one script builds, tests, starts an emulator or uses an attached phone, and launches the app:
 
-## Release build
+```powershell
+./scripts/run-local.ps1 -SetupEmulator   # first time: installs the emulator image
+./scripts/run-local.ps1                  # after that. Options: -Logcat, -ModelPath <file.litertlm>, -Serial <id>
+```
+
+To check the specs: `node scripts/validate_okf.mjs --root specs`
+
+### Release build
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintRelease :app:bundleRelease   # app/build/outputs/bundle/release/app-release.aab
@@ -68,19 +110,12 @@ Wireless debugging (or USB debugging), pair, and run the `adb` command above.
 Set these in your user-level `~/.gradle/gradle.properties`, never in this repo:
 
 | Property | |
-|---|---|
+| :--- | :--- |
 | `RECALL_STORE_FILE` | Path to the upload keystore (key alias `upload`). Without it the bundle is unsigned |
 | `RECALL_STORE_PASSWORD` | Password for the keystore and the key |
-| `RECALL_REPORT_URL` | HTTPS address that receives reports about AI text, sent from inside the app. Release builds stop with an error without a valid one |
-| `RECALL_SUPPORT_EMAIL` | Optional support address for "Email support instead". Defaults to the address in the privacy policy |
-| `RECALL_ALLOW_MISSING_REPORT_URL` | `true` allows a release build without a report address, for local testing only. Never upload such a build |
+| `RECALL_REPORT_URL` | HTTPS address that receives reports about AI text. Release builds stop without a valid one |
+| `RECALL_SUPPORT_EMAIL` | Optional support address. Defaults to the one in the privacy policy |
+| `RECALL_ALLOW_MISSING_REPORT_URL` | `true` allows a release build without a report address, for local testing only |
 
-The privacy policy is [docs/legal/privacy-policy.md](docs/legal/privacy-policy.md). The app shows the same file, and the
-published copy comes from `main`, so update both together.
-
-## Status
-
-Compiles and passes its unit tests; the feed parser was checked against real feeds
-(Acquired: 217 episodes, Google DeepMind: 52). Playback, downloads, cleanup, Ask
-(through a model server) and the Gemma 4 E2B download were checked on an Android 16 emulator.
-**Not yet run on a real phone**, and answers from the on-device models are still untested.
+The app bundles the [privacy policy](docs/legal/privacy-policy.md), and the public copy comes from `main`, so one edit updates both.
+Release steps and runbooks are in [live operations](specs/live-ops.okf.md).
