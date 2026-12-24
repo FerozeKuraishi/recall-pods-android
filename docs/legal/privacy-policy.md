@@ -1,6 +1,6 @@
 # Privacy policy for Recall Pods
 
-Effective date: 2026-12-21
+Effective date: 2026-12-24
 
 Contact: recallpodssupport@gmail.com
 
@@ -22,7 +22,7 @@ Every service the app connects to can see your internet address and basic reques
 - Podcast hosts provide feeds, cover art, audio and transcripts. Some hosts still use connections that are not encrypted. Hosts often pass audio requests through services that count downloads, and those services see the same request details.
 - Apple's podcast directory receives the words you search for. If a search finds nothing and you have set up an AI model, the model may reword your search and the new words are sent too.
 - If you paste a link to a web page, the app opens that page to find the podcast.
-- Hugging Face provides AI models you choose to download. If you entered a token, it is sent with the download, and only over an encrypted connection.
+- Hugging Face provides AI models you choose to download, over an encrypted connection. A Hugging Face token you save is not sent, because none of the models the app offers needs one.
 
 ## AI features
 
@@ -42,7 +42,11 @@ You can also choose to email a report instead. The app then opens your email app
 
 ## Sending diagnostic logs
 
-The app keeps a short local log of recent errors and crashes on your phone so you can share them if something goes wrong. Logs are never sent automatically. If you choose to email diagnostic logs, the app opens your email app with a draft containing device and app details, your active model name, recent error messages and crash details so you can review and send it yourself. Your subscriptions, questions, transcripts and keys are not included.
+The app keeps a short log of recent errors and crashes on your phone so you can share it if something goes wrong. Logs are never sent automatically. The log holds the time, an error code, the type of error and where in the app's code it happened. It does not hold the text of error messages, episode titles, links or search words.
+
+If you choose to email diagnostic logs, the app first shows you the whole report. It contains device and app details, your active model name, your Wi-Fi download setting, recent error codes, crash details and your note if you add one. If you imported a model yourself, its name is left out. The app then opens your email app with a draft, and nothing is sent unless you send that email. Your subscriptions, questions, transcripts and keys are not added to the report.
+
+You can also copy the report to share it yourself, or clear the saved logs in the app.
 
 ## Permissions
 

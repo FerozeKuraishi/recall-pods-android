@@ -114,6 +114,7 @@ This covers one rule per requirement, not every line.
 | G1, G2 | Same | Tests asked for together with the code, then rewritten in later rounds | No |
 | G4 | Same | Tests in a separate round, after the code | No |
 | [`POD-WU-15`](./build-plan.okf.md#wu-15) | Before the code, in the [first](./briefs/A1/brief-test.md) and [second](./briefs/A1/brief.md) briefs | [Failing test](../app/src/test/java/app/recall/pods/ArchitectureTest.kt) in `2a24b64`, code in `359952b` | Yes. It listed four wrong imports, now fixed |
+| [`POD-WU-13`](./build-plan.okf.md#wu-13) | Before the code, in this plan | [Failing tests](../app/src/test/java/app/recall/pods/PrivacyPolicyTest.kt) in `0342403`, policy in `12709df` | Yes. Both failed on the old wording |
 
 The order for L, N and G tickets comes from the saved model answers, which aren't in git.
 
@@ -121,7 +122,6 @@ The order for L, N and G tickets comes from the saved model answers, which aren'
 
 | Unit | First failing test | Smallest change that passes | Then |
 | :--- | :--- | :--- | :--- |
-| [`POD-WU-13`](./build-plan.okf.md#wu-13) Privacy policy | The bundled policy doesn't mention "recent error messages" and does mention event codes | Correct the policy text | The owner approves the wording |
 | [`POD-WU-11`](./build-plan.okf.md#wu-11) Granite 1B | `the 1B row offers Download then Use`, replacing `the 1B row stays import-only` | Update the runtime and add the pinned link, size and checksum | A real phone opens the file. A unit test can't show that |
 | [`POD-TD-03`](./tech-debt.okf.md#td-03) Database | An upgrade from schema version 3 keeps every id and position | Add the first instrumentation tests; fix what they find | Run them in CI |
 

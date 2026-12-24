@@ -125,10 +125,10 @@ flowchart LR
   * [ ] Ask and summarize offline, and record device, speed and failures
 
 ### <a id="wu-13"></a>`POD-WU-13`: D1: match the privacy policy to the app
-* **Status:** `pending`
+* **Status:** `in-progress`
 * **Depends On:** [`POD-WU-10`](#wu-10)
-* **Evidence:** [Gap](./evidence-map.okf.md#5-gaps)
-  * [ ] Update the log and Hugging Face token wording
+* **Evidence:** `0342403`, `12709df`, [`PrivacyPolicyTest`](../app/src/test/java/app/recall/pods/PrivacyPolicyTest.kt)
+  * [x] Update the log and Hugging Face token wording
   * [ ] The owner approves the published policy
 
 ### <a id="wu-14"></a>`POD-WU-14`: V1: release checks for 0.1.3
@@ -150,7 +150,7 @@ flowchart LR
 
 | ID | Decision | Who | Status |
 | :--- | :--- | :--- | :--- |
-| <a id="gate-01"></a>`POD-GATE-01` | Merge the specs and `POD-WU-15` | Owner | `pending` |
+| <a id="gate-01"></a>`POD-GATE-01` | Merge the specs and `POD-WU-15` | Owner | `approved` |
 | <a id="gate-02"></a>`POD-GATE-02` | Send a build to closed testing | Owner | `pending` |
 
 ## 4. Handoff log
@@ -160,3 +160,4 @@ flowchart LR
 | 2026-12-23 | `qwen4:35b-a3b`, Claude Opus 5.5 | 05–10 | Code, tests and emulator checks; six PRs merged | 11–14 |
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | — | Specs reconstructed and checked against `9fc78b0` | 15 |
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | 15 | Failing test, then the refactor | 11–14 |
+| 2026-12-24 | Claude Opus 5.6 | 13 | Failing tests, then the policy text | Owner approves the wording |
