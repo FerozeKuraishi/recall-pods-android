@@ -9,7 +9,7 @@ aidlc:
   module_code: "POD"
   phase: "build"
   status: "in-progress"
-  active_work_unit: "POD-WU-14"
+  active_work_unit: "POD-WU-16"
 generated:
   by: "agent/claude-opus-5-6"
   at: "2026-12-24T18:01:00Z"
@@ -38,12 +38,12 @@ flowchart LR
     U10 --> U15["15 One-way packages"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
-    U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
+    U10 --> U13["13 D1 policy"] --> U16["16 Report service"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15 done
-    class U11,U12,U14,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,G1 done
+    class U11,U12,U14,U16,G2 open
 ```
 
 ## 2. Work units
@@ -133,7 +133,7 @@ flowchart LR
 
 ### <a id="wu-14"></a>`POD-WU-14`: V1: release checks for 0.1.3
 * **Status:** `pending`
-* **Depends On:** [`POD-WU-13`](#wu-13)
+* **Depends On:** [`POD-WU-13`](#wu-13), [`POD-WU-16`](#wu-16)
 * **Evidence:** None yet
   * [ ] Signed bundle, lint, 16 KB pages, upgrade and playback checks
   * [ ] [`POD-GATE-02`](#gate-02) approved
@@ -146,12 +146,24 @@ flowchart LR
   * [x] No package loops remain, and the moved code is unchanged
   * [x] All 239 unit tests, lint and the debug build pass
 
+### <a id="wu-16"></a>`POD-WU-16`: S1: a service that receives AI reports
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-13`](#wu-13)
+* **Evidence:** [`POD-ADR-010`](./decisions/adr-010-report-service.okf.md), briefs [S1](./briefs/S1/brief-test.md)
+  * [ ] Failing service tests, then the service
+  * [ ] The app's own sending code delivers a report to the service on this computer
+  * [ ] The privacy policy names the host, the 90 days and backups
+  * [ ] [`POD-GATE-03`](#gate-03) approved
+  * [ ] The service is online, a made-up report arrives, and it is deleted again
+  * [ ] `RECALL_REPORT_URL` is set outside the repository
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |
 | :--- | :--- | :--- | :--- |
 | <a id="gate-01"></a>`POD-GATE-01` | Merge the specs and `POD-WU-15` | Owner | `approved` |
 | <a id="gate-02"></a>`POD-GATE-02` | Send a build to closed testing | Owner | `pending` |
+| <a id="gate-03"></a>`POD-GATE-03` | Put the report service online with Cloudflare, and keep reports for 90 days | Owner | `pending` |
 
 ## 4. Handoff log
 
