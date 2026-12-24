@@ -78,3 +78,8 @@ test("no answer contains report text for accepted or refused reports", async () 
   assert.ok(!bodyBad.includes("BAD_SECRET_NOTE"), "rejected response leaks note");
   assert.ok(!bodyBad.includes("BAD_SECRET_OUTPUT"), "rejected response leaks output");
 });
+
+test("a type that only starts like JSON gets 415", async () => {
+  assert.equal((await s.post(report(), { type: "application/json-seq" })).status, 415);
+  assert.equal((await s.rows()).length, 0);
+});

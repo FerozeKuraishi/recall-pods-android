@@ -53,3 +53,10 @@ test("yesterday's reports don't count toward today's limit", async () => {
   await seed(500, day(1));
   assert.equal((await s.post(report())).status, 202);
 });
+
+test("reports that arrive together can't pass the daily limit", async () => {
+  await seed(495, day());
+  const answers = await Promise.all(Array.from({ length: 20 }, () => s.post(report())));
+  assert.equal(answers.filter((res) => res.status === 202).length, 5);
+  assert.equal((await s.rows()).length, 500);
+});

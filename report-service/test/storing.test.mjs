@@ -112,3 +112,14 @@ test("when database fails, answer is 503, log has report_store_failed and no sen
   assert.ok(!log.includes(id), "log leaks id");
   assert.ok(!log.includes("192.0.2."), "log leaks sender IP");
 });
+
+test("a report without a model name is still accepted", async () => {
+  assert.equal((await s.post(report({ model: "" }))).status, 202);
+  assert.equal((await s.rows())[0].model, "");
+});
+
+test("a daily job that can't delete is reported as failed", async () => {
+  await s.db.prepare("DROP TABLE reports").run();
+  assert.notEqual((await s.runDaily()).outcome, "ok");
+  assert.ok(s.logs().includes("report_cleanup_failed"));
+});
