@@ -11,6 +11,8 @@ applied unless every block applies. The full exchange is saved in <out-dir>.
 import json, re, sys, time, urllib.request
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles can't print every character Qwen writes
+
 args = sys.argv[1:]
 cut = args.index("--")
 opts, ctx = args[:cut], args[cut + 1:]
