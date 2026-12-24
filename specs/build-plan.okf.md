@@ -9,7 +9,7 @@ aidlc:
   module_code: "POD"
   phase: "build"
   status: "in-progress"
-  active_work_unit: "POD-WU-13"
+  active_work_unit: "POD-WU-14"
 generated:
   by: "agent/claude-opus-5-6"
   at: "2026-12-24T18:01:00Z"
@@ -42,8 +42,8 @@ flowchart LR
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U15 done
-    class U11,U12,U13,U14,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15 done
+    class U11,U12,U14,G1,G2 open
 ```
 
 ## 2. Work units
@@ -125,11 +125,11 @@ flowchart LR
   * [ ] Ask and summarize offline, and record device, speed and failures
 
 ### <a id="wu-13"></a>`POD-WU-13`: D1: match the privacy policy to the app
-* **Status:** `in-progress`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-10`](#wu-10)
 * **Evidence:** `0342403`, `12709df`, [`PrivacyPolicyTest`](../app/src/test/java/app/recall/pods/PrivacyPolicyTest.kt)
   * [x] Update the log and Hugging Face token wording
-  * [ ] The owner approves the published policy
+  * [x] The owner approved the published policy (#16)
 
 ### <a id="wu-14"></a>`POD-WU-14`: V1: release checks for 0.1.3
 * **Status:** `pending`
