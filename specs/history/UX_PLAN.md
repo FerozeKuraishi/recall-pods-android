@@ -10,12 +10,12 @@ These are emulator captures from a temporary API 36 debug install with synthetic
 
 | Evidence | User impact | Target |
 | --- | --- | --- |
-| [Latest with three downloads](docs/ux/baseline/latest.png) | Check now gets the strongest emphasis even when audio is ready. | A first-time listener can find a show immediately. A returning listener can play the newest episode without scrolling. |
-| [Large text and mini-player](docs/ux/baseline/large-text.png) | At 150% text, Add a show clips. The player shows “The nig…” and drops the time. Its 10 icon actually skips back 15 seconds. | Reflow actions, preserve elapsed time and match the skip labels to playback. |
-| [Compact Shows in dark mode](docs/ux/baseline/compact-shows.png) | At 320 dp and 150%, the cover captions collide with the initials. Storage wraps onto a second line with a single letter. | Remove decorative text when space is tight and align all five destinations. |
-| [Ask after completion](docs/ux/baseline/ask-submitted.png) and [after scrolling](docs/ux/baseline/ask-result.png) | The question and suggestions look unchanged. The result exists below them. The server session is labeled “On device”. | Show the destination before submission and bring the answer into view once. |
-| [Models on a low-memory emulator](docs/ux/baseline/models.png) | A provider labeled Unsupported offers Use. A missing 2.6 GB model is tagged Active. | Separate selected, installed, configured and ready states. |
-| [Storage at 150%](docs/ux/baseline/storage.png) | Three narrow columns break words. Review cleanup follows every rule and every show. | Put the estimated savings and review action first, then show the rules. |
+| [Latest with three downloads](../../docs/ux/baseline/latest.png) | Check now gets the strongest emphasis even when audio is ready. | A first-time listener can find a show immediately. A returning listener can play the newest episode without scrolling. |
+| [Large text and mini-player](../../docs/ux/baseline/large-text.png) | At 150% text, Add a show clips. The player shows “The nig…” and drops the time. Its 10 icon actually skips back 15 seconds. | Reflow actions, preserve elapsed time and match the skip labels to playback. |
+| [Compact Shows in dark mode](../../docs/ux/baseline/compact-shows.png) | At 320 dp and 150%, the cover captions collide with the initials. Storage wraps onto a second line with a single letter. | Remove decorative text when space is tight and align all five destinations. |
+| [Ask after completion](../../docs/ux/baseline/ask-submitted.png) and [after scrolling](../../docs/ux/baseline/ask-result.png) | The question and suggestions look unchanged. The result exists below them. The server session is labeled “On device”. | Show the destination before submission and bring the answer into view once. |
+| [Models on a low-memory emulator](../../docs/ux/baseline/models.png) | A provider labeled Unsupported offers Use. A missing 2.6 GB model is tagged Active. | Separate selected, installed, configured and ready states. |
+| [Storage at 150%](../../docs/ux/baseline/storage.png) | Three narrow columns break words. Review cleanup follows every rule and every show. | Put the estimated savings and review action first, then show the rules. |
 
 I also reproduced two navigation issues. System Back from a show opened the launcher. After declining notifications, changing font scale triggered the permission prompt again. The search error and removal risks below come from reading the source.
 
@@ -105,7 +105,7 @@ Latest                         Check now
 1. Replace fixed 44 dp heights with a minimum of 48 dp and content padding that lets labels wrap vertically. Keep icons decorative alongside labels. Give text links and custom play circles full hit targets with separate button semantics.
 2. Use a wrapping `FlowRow` or stacked full-width actions where adjacent buttons would squeeze. Start with Play/Download, Keep/Mark played, Download/Models and Import/Refresh. Keep the primary action first in reading order.
 
-**Pass** — Check 100%, 150% and 200% text. All button labels are visible and tappable, including when a model name or episode title wraps. Tapping Keep or Play never opens the parent row. Verify disabled states and keyboard focus. Compare [the clipped example](docs/ux/baseline/large-text.png).
+**Pass** — Check 100%, 150% and 200% text. All button labels are visible and tappable, including when a model name or episode title wraps. Tapping Keep or Play never opens the parent row. Verify disabled states and keyboard focus. Compare [the clipped example](../../docs/ux/baseline/large-text.png).
 
 ### UX07 · P1 · M · Keep navigation and cover art readable
 
@@ -114,7 +114,7 @@ Latest                         Check now
 1. Preserve all five destinations. Use single-line labels when they fit. At compact width with large text, show a visible label for the selected destination and accessible names for every icon. If the selected label cannot fit, put the full destination name in the page heading. Prevent duplicate icon and label announcements.
 2. Remove the two decorative slogans from tight fallback covers. Keep the tinted rings and initials, fit them within the tile and exclude decorative lettering from accessibility. Use an adaptive grid with a minimum readable tile width, falling back to one column when needed.
 
-**Pass** — Repeat [compact dark Shows](docs/ux/baseline/compact-shows.png) with no image and a long name. No overlapping letters, split Storage label or misaligned targets. Check all five selected states, then a wider portrait or landscape screen with working artwork.
+**Pass** — Repeat [compact dark Shows](../../docs/ux/baseline/compact-shows.png) with no image and a long name. No overlapping letters, split Storage label or misaligned targets. Check all five selected states, then a wider portrait or landscape screen with working artwork.
 
 ### UX08 · P1 · M · Keep the current episode identifiable
 
@@ -163,7 +163,7 @@ Latest                         Check now
 | HTTP | Offer Configure, then Fetch and Save. Keep the distinction between configured and reachable. |
 | Compatible system AI or installed file | Use the actual status for setup or selection. Confirm deletion of an installed file by name and size. |
 
-**Pass** — Table-test each row including switching away mid-download, system vs file progress and import-only files. On a low-RAM emulator compare [Models](docs/ux/baseline/models.png). Unsupported has no Use, and an absent selected file is never called ready. A dialog opened just to browse makes no server probe. Use simulated download states.
+**Pass** — Table-test each row including switching away mid-download, system vs file progress and import-only files. On a low-RAM emulator compare [Models](../../docs/ux/baseline/models.png). Unsupported has no Use, and an absent selected file is never called ready. A dialog opened just to browse makes no server probe. Use simulated download states.
 
 ### UX12 · P2 · S · Explain the download choice before following
 
@@ -192,7 +192,7 @@ Latest                         Check now
 2. Replace the cramped stats on narrow or large-text layouts with labeled rows for Audio, Unfinished downloads and Models. Keep individual values readable. Preserve automatic cleanup, its paused explanation, per-show exclusions and the debug-only boundary.
 3. Let listeners uncheck files in the review dialog. Start with the captured preview, identify selections by path, recompute count and bytes and disable Remove when none remain. Submit only selected **original** `CleanupFile` objects via `vm.cleanStorage`. Never expand a stale preview to new files. Preserve eligibility rechecks and show actual freed bytes.
 
-**Pass** — On the fixture pause Automatic cleanup, then reduce Latest 3 to Latest 1 with outside-latest cleanup enabled. Two older downloaded files should qualify if unprotected. Deselect one, confirm and verify exactly one disappears. Kept, excluded and loaded items stay protected. Check Cancel, zero matches, changing eligibility and [large text](docs/ux/baseline/storage.png). Test subset totals in JUnit.
+**Pass** — On the fixture pause Automatic cleanup, then reduce Latest 3 to Latest 1 with outside-latest cleanup enabled. Two older downloaded files should qualify if unprotected. Deselect one, confirm and verify exactly one disappears. Kept, excluded and loaded items stay protected. Check Cancel, zero matches, changing eligibility and [large text](../../docs/ux/baseline/storage.png). Test subset totals in JUnit.
 
 ## Local verification
 

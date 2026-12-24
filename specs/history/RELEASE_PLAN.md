@@ -29,7 +29,7 @@ Run this optional PowerShell block from the repository root. Change the first li
 
 ```powershell
 $id = 'L1'
-$plan = (Get-Content -Raw -Encoding utf8 -LiteralPath RELEASE_PLAN.md).Replace("`r", "")
+$plan = (Get-Content -Raw -Encoding utf8 -LiteralPath specs/history/RELEASE_PLAN.md).Replace("`r", "")
 $section = ($plan -split '(?m)^###? ') | Where-Object { $_.StartsWith("$id · ") }
 if (-not $section) { throw 'Choose an ID from the table above' }
 ($plan -split "\n" | Where-Object { $_.StartsWith('> Implement only ticket') }).Replace('L1', $id)

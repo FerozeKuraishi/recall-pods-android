@@ -1,0 +1,99 @@
+---
+type: evidence-map
+title: "Recall Pods — Requirement, Code, Test and Commit Evidence"
+description: "Links each requirement and decision to the code, tests, commits and pull requests that show it, and lists what has no evidence yet."
+resource: "../app/src/main/java/app/recall/pods/"
+tags:
+  - evidence
+  - traceability
+aidlc:
+  module_code: "POD"
+  phase: "test"
+  status: "active"
+generated:
+  by: "agent/claude-opus-5-6"
+  at: "2026-12-24T17:00:00Z"
+sources:
+  - resource: "./history/PLAN.md"
+    description: "Architecture and phase plan"
+  - resource: "./history/UX_PLAN.md"
+    description: "UX tickets UX01-UX14"
+  - resource: "./history/RELEASE_PLAN.md"
+    description: "Release tickets L, N, G, D and V"
+---
+
+# Recall Pods — Requirement, Code, Test and Commit Evidence
+
+Baseline: commit `9fc78b0`, version 0.1.3 (versionCode 4). Kotlin paths start at
+[`app/src/main/java/app/recall/pods/`](../app/src/main/java/app/recall/pods/) and tests at
+[`app/src/test/java/app/recall/pods/`](../app/src/test/java/app/recall/pods/).
+
+## 1. How to read this
+
+The OKF specs were written on 2026-12-24 from the code, tests and history. They are a reconstruction,
+not the documents the app was first built from. The original plans and briefs are unchanged apart from
+their relative links and one script path, and they carry the dates that matter:
+
+| Document | First committed | What followed |
+| :--- | :--- | :--- |
+| [PLAN.md](./history/PLAN.md) | `a3dd558`, 2026-12-21 | Committed together with the work it describes, so git doesn't show it came first |
+| [UX_PLAN.md](./history/UX_PLAN.md) | `466eced`, 2026-12-20 | The redesign in `a3dd558`, the next day |
+| [RELEASE_PLAN.md](./history/RELEASE_PLAN.md) | `2aa67f9`, 2026-12-22 | Tickets L1–L4, N1–N4, G1, G2 and G4 on 2026-12-23 |
+| [briefs/](./briefs/README.md) | Written before each ticket on 2026-12-23; added to git on 2026-12-24 | One brief per model run, plus review feedback |
+
+The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
+
+## 2. Requirements
+
+| ID | Requirement | Code | Tests | Commits / PR |
+| :--- | :--- | :--- | :--- | :--- |
+| `POD-REQ-01` | Follow shows and keep the latest episodes on the phone | `data/Sync.kt`, `policy/Retention.kt`, `feed/FeedParser.kt`, `work/RefreshWorker.kt` | `RetentionTest`, `FeedParserTest` | `237e881`, `a3dd558` |
+| `POD-REQ-02` | Clean up storage without touching protected or loaded episodes | `data/MemorySaver.kt`, `policy/Retention.kt`, `play/PlaybackFiles.kt`, `work/CleanupWorker.kt` | `RetentionTest`, `UxHelpersTest` | `a3dd558` / #1 |
+| `POD-REQ-03` | Play in the background and resume in the right place | `play/PlaybackService.kt`, `play/PlaybackFiles.kt`, `ui/Player.kt` | `UxHelpersTest`, `KaiFindingsTest` | `2c387ae` / #2, `cf7ac78` / #3 |
+| `POD-REQ-04` | Summarize an episode without losing the saved summary | `ai/Features.kt` (`Summarizer`), `ai/PromptBudget.kt` | `AiUtilsTest`, `PromptBudgetTest` | `8ee2d36` / #3, `798e9ff` / #12 |
+| `POD-REQ-05` | Answer questions from episodes on the phone, with sources | `ai/Features.kt` (`Ask`), `ai/Transcripts.kt` (`Bm25`) | `TranscriptsTest`, `FollowUpTest`, `PromptBudgetTest` | `8366d61` / #4, `798e9ff` / #12 |
+| `POD-REQ-06` | Let the listener choose where AI runs | `ai/LlmBackend.kt`, `ai/AiRuntime.kt`, `ai/DeviceProfiler.kt`, `ui/ModelActions.kt` | `DeviceProfilerTest`, `DefaultModelTest`, `ModelActionsTest`, `SystemModelWaitTest` | `a3dd558` / #1, `90bb56d` / #6, `26ca6d8` / #13 |
+| `POD-REQ-07` | Download models that resume and are checked before use | `work/ModelDownloadWorker.kt`, `feed/Net.kt`, `ai/ModelCatalog.kt` | `AiUtilsTest`, `ModelJobsTest`, `GraniteCatalogTest` | `25bbfd3` / #10, `2803db1` / #12, `26ca6d8` / #13 |
+| `POD-REQ-08` | Honor the download network setting for the whole transfer | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` | `DownloadAndLogsTest`, `DownloadGateTest` | `030614d` / #8, `003f246` and `1d905ff` / #9 |
+| `POD-REQ-09` | Send keys and episode text only to the server the listener chose | `ai/ServerPolicy.kt`, `ai/LocalHttpBackend.kt`, `ai/AiRuntime.kt` (`AiSession`) | `ServerPolicyTest` | `b08d534` / #3 |
+| `POD-REQ-10` | Keep private data out of logs; share them only after review | `diag/AppLogs.kt`, `diag/ErrorText.kt`, `ui/LogReportDialog.kt` | `DownloadAndLogsTest`, `ErrorEventsTest`, `LogReviewTest`, `RecoveryTest` | `c089f4f` / #8, `df590ef` / #10, `8c9be83` and `01a5523` / #11 |
+| `POD-REQ-11` | Report an AI response from inside the app | `ai/AiReport.kt`, `ui/ReportDialog.kt` | `ReportSendTest`, `UxHelpersTest` | `87f5f33` / #3 |
+
+## 3. Decisions
+
+| ID | Decision | Commit | Main evidence |
+| :--- | :--- | :--- | :--- |
+| `POD-ADR-001` | One `LlmBackend` interface, three runtimes | `a3dd558` | `ai/LlmBackend.kt`, PLAN.md "Provider-Agnostic Architecture" |
+| `POD-ADR-002` | A saved sentinel detects native crashes while a model starts | `a3dd558`, `8366d61`, `ef8e698` | `ai/CrashGuard.kt`, `CrashGuardTest`, `ModelOpenTest` |
+| `POD-ADR-003` | BM25 keyword search over pages of chunks, no embeddings | `237e881`, `8366d61` | `ai/Transcripts.kt`, `FollowUpTest` |
+| `POD-ADR-004` | Show and episode ids are never reused | `312ff04` | `data/Store.kt` (`id_counters`), `EpisodeIdentityTest` |
+| `POD-ADR-005` | One network decision, rechecked during each transfer | `030614d`, `003f246` | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` |
+| `POD-ADR-006` | Models are pinned to a revision and checked with SHA-256 | `a3dd558`, `2803db1` | `ai/ModelCatalog.kt`, `GraniteCatalogTest` |
+| `POD-ADR-007` | Each AI job stays on one backend; keys are tied to an origin | `b08d534` | `ai/AiRuntime.kt`, `ai/ServerPolicy.kt`, `ServerPolicyTest` |
+| `POD-ADR-008` | Logs hold event codes, never free text | `c089f4f`, `8c9be83` | `diag/AppLogs.kt`, `DownloadAndLogsTest` |
+
+## 4. Who wrote what
+
+Sources: commit trailers, pull request descriptions, the briefs, and the owner's local session records.
+
+| Work | Written by | Checked by |
+| :--- | :--- | :--- |
+| Prototype, `237e881` | Claude Sonnet 5.5 with the owner | Unit tests, two real feeds |
+| UX tickets, `a3dd558` | Drafted by `gpt-oss:20b` through Ollama, then heavily corrected or rewritten by Claude Opus 5.5 | `qwen4:35b-a3b` drove most emulator checks; Claude compared its results with logs and screenshots |
+| R1–R5 and follow-ups, #3–#7 | Claude Opus 5.5 | `qwen4:35b-a3b` ran most emulator checks for R1–R4 |
+| First download setting and log email, `17d5358` | Gemini, according to RELEASE_PLAN.md | Reviewed in RELEASE_PLAN.md; reworked by L1–L4 and N1–N4 |
+| L1–L4, N1–N4, G1, G2, G4, #8–#13 | `qwen4:35b-a3b` through Ollama, from the [briefs](./briefs/README.md) | Claude Opus 5.5 reviewed every round, sent back or made fixes, built and tested |
+| These specs | Drafted by `qwen4:35b-a3b` | Checked against the code and rewritten by Claude Opus 5.6 |
+
+## 5. Gaps
+
+These have no evidence today. No spec should describe them as done.
+
+- **Release:** the app is a draft in Play Console and production is inactive (owner's console, 2026-12-24).
+- **On-device answers:** no recorded check of answer or summary quality from Gemma 4, Granite or Gemini Nano.
+- **G3 and G5:** Granite 1B is import-only, and no Granite file has been downloaded and run in full.
+- **D1:** the [privacy policy](../docs/legal/privacy-policy.md) still says logs include "recent error messages" and that a Hugging Face token is sent with a download. Since L1 and G4 neither is true for the built-in models.
+- **V1:** the full release checks haven't been recorded for 0.1.3.
+- **Report service:** the receiver's operator, retention and deletion process are undecided in the [Play Console guide](../store-listing/PLAY_CONSOLE_GUIDE.md).
+- **Speech-to-text, semantic search, GGUF models, OPML:** planned in PLAN.md phases 2–5 and not built.
+- **UI tests:** there are no automated Compose or instrumentation tests.
