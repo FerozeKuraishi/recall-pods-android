@@ -196,6 +196,11 @@ class DownloadAndLogsTest {
         assertEquals("App", AppLogs.safeComponent("http://x"))
     }
 
+    @Test fun `a log line never holds free text`() {
+        val line = AppLogs.formatEvent("now", "http://x", "Search failed for 'my query'", null, null)
+        assertEquals("now [App] invalid_event\n", line)
+    }
+
     @Test fun `frames are limited to the app and capped`() {
         val e = RuntimeException("should not appear")
         e.stackTrace = Array(100) { StackTraceElement("app.recall.pods.X", "m$it", "X.kt", it) } +
