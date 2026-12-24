@@ -24,4 +24,13 @@ class PrivacyPolicyTest {
         assertFalse(policy.contains("it is sent with the download"))
         assertTrue(policy.contains("A Hugging Face token you save is not sent"))
     }
+
+    @Test fun `the policy names the report host and how long reports are kept`() {
+        val service = listOf(File("../report-service/src/worker.js"), File("report-service/src/worker.js"))
+            .first { it.isFile }.readText()
+        val days = Regex("const DAYS_KEPT = (\\d+);").find(service)!!.groupValues[1]
+        assertTrue(policy.contains("runs on Cloudflare"))
+        assertTrue(policy.contains("Reports are deleted automatically after $days days"))
+        assertTrue(policy.contains("does not store your internet address"))
+    }
 }
