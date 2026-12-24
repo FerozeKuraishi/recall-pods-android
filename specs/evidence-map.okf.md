@@ -93,7 +93,6 @@ These have no evidence today. No spec should describe them as done.
 - **Release:** the app is a draft in Play Console and production is inactive (owner's console, 2026-12-24).
 - **On-device answers:** Gemini Nano set itself up and answered correctly on a Pixel 11 Pro (#5). Quality hasn't been measured for any model, and there is no recorded answer or summary from Gemma 4 or Granite on a phone.
 - **G3 and G5:** Granite 1B is import-only, and no Granite file has been downloaded and run in full.
-- **D1:** the [privacy policy](../docs/legal/privacy-policy.md) still says logs include "recent error messages" and that a Hugging Face token is sent with a download. Since L1 and G4 neither is true for the built-in models.
 - **V1:** the full release checks haven't been recorded for 0.1.3.
 - **Report service:** the receiver's operator, retention and deletion process are undecided in the [Play Console guide](../store-listing/PLAY_CONSOLE_GUIDE.md).
 - **Speech-to-text, semantic search, GGUF models, OPML:** planned in PLAN.md phases 2–5 and not built.
