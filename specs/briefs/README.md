@@ -20,5 +20,5 @@ model. It applies the answer only if every edit matches exactly one place.
 | G1 Small-model prompt budget | `798e9ff` | [brief](./G1/brief.md), [feedback 1](./G1/feedback1.md), [PromptBudget brief](./G1/brief-pb.md), [test brief](./G1/brief-test.md) |
 | G2 Granite 350M download | `2803db1` | [brief](./G2/brief.md), [edits brief](./G2/brief-edits.md), [test brief](./G2/brief-test.md) |
 | G4 Keep the working model | `26ca6d8` | [brief](./G4/brief.md), [test brief](./G4/brief-test.md) |
-| A1 One-way packages (`POD-WU-15`) | Not built yet | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
+| A1 One-way packages (`POD-WU-15`) | `2a24b64`, `359952b` | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
 | Spec drafts, 2026-12-24 | [specs/](../index.md) | [review](./SPECS/review.md) |

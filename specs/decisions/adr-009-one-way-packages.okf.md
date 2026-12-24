@@ -24,15 +24,15 @@ sources:
 
 # <a id="adr-009"></a>`POD-ADR-009`: Packages depend in one direction
 
-* **Status:** `proposed`
-* **Decided:** 2026-12-24 (`POD-WU-15`, not built yet)
+* **Status:** `accepted`
+* **Decided:** 2026-12-24 (`POD-WU-15`, `359952b`)
 * **Record:** Written before the code on 2026-12-24
 
 ## Context
-`ai` and `data` import each other, `data` and `play` import each other, and `diag` closes a longer loop. See [`POD-TD-01`](../tech-debt.okf.md#td-01). Nothing in the build prevents more loops.
+`ai` and `data` imported each other, `data` and `play` imported each other, and `diag` closed a longer loop. See [`POD-TD-01`](../tech-debt.okf.md#td-01). Nothing in the build prevented more loops.
 
 ## Options
-1. **Proposed:** move three helpers down and test the direction of imports
+1. **Chosen:** move three helpers down and test the direction of imports
 2. Split the app into Gradle modules now. Stronger, but impossible until the loops are gone
 3. Leave it and rely on review
 
@@ -50,4 +50,4 @@ The allowed direction is `ui` → `work` → `ai` → `data` → `diag` → `fee
 ## <a id="const-adr-009-01"></a>Rules for changes
 - **MUST:** Keep `ArchitectureTest` passing.
 - **MUST NOT:** Add an exception to it without a new decision record.
-- **Checked by:** `ArchitectureTest`, added by `POD-WU-15`
+- **Checked by:** `ArchitectureTest`, in every pull request

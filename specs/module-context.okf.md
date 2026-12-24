@@ -52,6 +52,7 @@ Kotlin, Compose, minSdk 31, targetSdk 36, one Gradle module, no backend.
 6. **Prompts:** size them with `PromptBudget`. The smallest model has 1,280 tokens for prompt and reply.
 7. **Built-in models:** change the revision, size and checksum together ([`POD-ADR-006`](./decisions/adr-006-verified-models.okf.md)).
 8. **Threads:** no database or file reads on the main thread.
+9. **Imports:** a package uses only the packages below it. `ArchitectureTest` lists them ([`POD-ADR-009`](./decisions/adr-009-one-way-packages.okf.md)).
 
 ## 3. Commands
 

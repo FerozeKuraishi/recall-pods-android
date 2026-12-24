@@ -26,11 +26,11 @@ sources:
 # Recall Pods — Test Spec
 
 **Result at `9fc78b0`:** 234 unit tests in 24 classes passed on 2026-12-24, and debug lint and the debug build
-succeeded. The [red checks](./tdd-plan.okf.md#red-checks) then led to one more test, so there are now 235. All are JVM tests. Some use local fake servers. There are no instrumentation or Compose UI tests.
+succeeded. The [red checks](./tdd-plan.okf.md#red-checks) led to one more test and [`POD-WU-15`](./build-plan.okf.md#wu-15) added four, so there are now 239 in 25 classes. All are JVM tests. Some use local fake servers. There are no instrumentation or Compose UI tests.
 
 ```mermaid
 flowchart TB
-    unit["JVM unit tests<br/>235, every change"] --> build["Lint and debug build<br/>every change"]
+    unit["JVM unit tests<br/>239, every change"] --> build["Lint and debug build<br/>every change"]
     build --> emu["Emulator checks with made-up feeds<br/>by hand or driven by a local model"]
     emu --> phone["Real phone<br/>few checks so far"]
 ```
@@ -52,6 +52,7 @@ flowchart TB
 | <a id="tc-11"></a>`POD-TC-11` | [`POD-REQ-11`](./product-spec.okf.md#req-11) Report an AI response | `ReportSendTest`, `UxHelpersTest` | Six fields, only 2xx counts, no redirects, same id on retry | The real report service, which isn't decided |
 | <a id="tc-12"></a>`POD-TC-12` | [`POD-ADR-004`](./decisions/adr-004-ids-never-reused.okf.md) Ids | `EpisodeIdentityTest` | Freed ids aren't given out again, stale sources don't play | Database migrations |
 | <a id="tc-13"></a>`POD-TC-13` | [`POD-ADR-002`](./decisions/adr-002-crash-guard.okf.md) Crash guard | `CrashGuardTest`, `ModelOpenTest` | Crash, normal close, app update, replaced file | A real driver crash on a phone |
+| <a id="tc-14"></a>`POD-TC-14` | [`POD-ADR-009`](./decisions/adr-009-one-way-packages.okf.md) One-way packages | `ArchitectureTest` | Every import between packages, a rule for each package, no loops in the rules | Reflection |
 
 Acceptance criteria and the test-first plan are in [tdd-plan.okf.md](./tdd-plan.okf.md).
 

@@ -21,7 +21,7 @@ Already built:
 Gaps to solve for a universal Play Store release:
 - Hardcoded single vendor/model (`LocalLlm` object) with no device RAM profiling, no streaming, no idle/memory-pressure unload, and no resumable foreground download.
 - No on-device transcription (most RSS feeds lack `<podcast:transcript>`).
-- In-RAM full-table BM25 scan ([Transcripts.kt](../../app/src/main/java/app/recall/pods/ai/Transcripts.kt)) that will not scale across large libraries or semantic queries.
+- In-RAM full-table BM25 scan ([Transcripts.kt](https://github.com/FerozeKuraishi/recall-pods-android/blob/9fc78b0/app/src/main/java/app/recall/pods/ai/Transcripts.kt)) that will not scale across large libraries or semantic queries.
 - Existing bugs:
   - Synchronous main-thread SQLite reads in Compose ([Screens.kt](../../app/src/main/java/app/recall/pods/ui/Screens.kt), [MainActivity.kt](../../app/src/main/java/app/recall/pods/MainActivity.kt)).
   - Play-then-seek race on Ask citations ([Player.kt](../../app/src/main/java/app/recall/pods/ui/Player.kt), [Screens.kt](../../app/src/main/java/app/recall/pods/ui/Screens.kt)).
@@ -187,7 +187,7 @@ flowchart TD
 *Goal: Fast, accurate local retrieval across thousands of chunks on every device tier.*
 
 1. **SQLite FTS5 (`chunks_fts`) — Universal Baseline**
-   - Instant sub-millisecond lexical search across all phones with zero extra RAM (replaces the full-table scan in [Transcripts.kt](../../app/src/main/java/app/recall/pods/ai/Transcripts.kt)).
+   - Instant sub-millisecond lexical search across all phones with zero extra RAM (replaces the full-table scan in [Transcripts.kt](https://github.com/FerozeKuraishi/recall-pods-android/blob/9fc78b0/app/src/main/java/app/recall/pods/ai/Transcripts.kt)).
 2. **Optional On-Device Semantic Embeddings (`EmbeddingBackend`)**
    - Pluggable embedder supporting **EmbeddingGemma** (LiteRT, Matryoshka 256-dim) or **MiniLM** (ONNX, tiny fallback for mid-range phones), storing quantized vectors as compact SQLite `BLOB`s.
    - Combines FTS5 + cosine similarity via **Reciprocal Rank Fusion (RRF)**; cleanly falls back to FTS5-only on low-RAM phones or when embeddings are disabled.
