@@ -1,7 +1,7 @@
 package app.recall.pods
 
 import app.recall.pods.feed.FeedParser
-import app.recall.pods.ai.Transcripts
+import app.recall.pods.feed.Transcripts
 import app.recall.pods.play.mayLoadMedia
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

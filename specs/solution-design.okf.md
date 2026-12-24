@@ -111,11 +111,8 @@ flowchart TB
     work --> ai
     work --> data
     ai --> data
-    data --> ai
     play --> data
-    data --> play
     data --> diag
-    diag --> ai
     data --> feed
     data --> policy
     diag --> feed
@@ -124,8 +121,8 @@ flowchart TB
 ```
 
 Arrows are imports. To stay readable, the diagram leaves out direct imports that skip a layer, such as `ui` to `data`.
-Two pairs of packages import each other, and there is a longer loop through `diag`. This is
-[`POD-TD-01`](./tech-debt.okf.md#td-01), and [`POD-ADR-009`](./decisions/adr-009-one-way-packages.okf.md) proposes the fix.
+No package leads back to itself. `ArchitectureTest` checks this in every pull request. See
+[`POD-ADR-009`](./decisions/adr-009-one-way-packages.okf.md) for the rule and the loops it removed.
 
 ## 2. Key flows
 
@@ -235,11 +232,11 @@ flowchart LR
 | `ui` | Screens, navigation, messages, player connection | `AppViewModel`, `ModelActions` |
 | `work` | Scheduling, retry and foreground work | `RefreshWorker`, `CleanupWorker`, `ModelDownloadWorker` |
 | `ai` | Backends, device fit, prompts, search ranking, reports | `LlmBackend`, `AiRuntime`, `Ask`, `Summarizer`, `CrashGuard` |
-| `play` | Media session, saved positions, who may load audio | `PlaybackService`, `PlaybackFiles` |
+| `play` | Media session, saved positions, who may load audio | `PlaybackService`, `mayLoadMedia` |
 | `data` | Database, feed sync, file cleanup | `Store`, `Sync`, `MemorySaver` |
 | `diag` | Local log, crash report, plain error messages | `AppLogs`, `ErrorText` |
-| `feed` | RSS parsing, HTTP, directory search, checked downloads | `FeedParser`, `Net` |
-| `policy` | Decisions about files and networks | `Retention`, `DownloadPolicy`, `DownloadGate` |
+| `feed` | RSS and transcript parsing, HTTP, directory search, checked downloads | `FeedParser`, `Transcripts`, `Net` |
+| `policy` | Decisions about files and networks | `Retention`, `PlaybackFiles`, `DownloadPolicy`, `DownloadGate` |
 | `model` | Data classes with no logic or Android types | `Show`, `Episode`, `Chunk` |
 
 `Sync` holds one lock around refresh, download, cleanup and unfollow, so they can't race over the same files.

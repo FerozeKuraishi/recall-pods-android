@@ -48,10 +48,10 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | ID | Requirement | Code | Tests | Commits / PR |
 | :--- | :--- | :--- | :--- | :--- |
 | `POD-REQ-01` | Follow shows and keep the latest episodes on the phone | `data/Sync.kt`, `policy/Retention.kt`, `feed/FeedParser.kt`, `work/RefreshWorker.kt` | `RetentionTest`, `FeedParserTest` | `237e881`, `a3dd558` |
-| `POD-REQ-02` | Clean up storage without touching protected or loaded episodes | `data/MemorySaver.kt`, `policy/Retention.kt`, `play/PlaybackFiles.kt`, `work/CleanupWorker.kt` | `RetentionTest`, `UxHelpersTest` | `a3dd558` / #1 |
-| `POD-REQ-03` | Play in the background and resume in the right place | `play/PlaybackService.kt`, `play/PlaybackFiles.kt`, `ui/Player.kt` | `UxHelpersTest`, `KaiFindingsTest` | `2c387ae` / #2, `cf7ac78` / #3 |
+| `POD-REQ-02` | Clean up storage without touching protected or loaded episodes | `data/MemorySaver.kt`, `policy/Retention.kt`, `policy/PlaybackFiles.kt`, `work/CleanupWorker.kt` | `RetentionTest`, `UxHelpersTest` | `a3dd558` / #1 |
+| `POD-REQ-03` | Play in the background and resume in the right place | `play/PlaybackService.kt`, `play/PlaybackRules.kt`, `ui/Player.kt` | `UxHelpersTest`, `KaiFindingsTest` | `2c387ae` / #2, `cf7ac78` / #3 |
 | `POD-REQ-04` | Summarize an episode without losing the saved summary | `ai/Features.kt` (`Summarizer`), `ai/PromptBudget.kt` | `AiUtilsTest`, `PromptBudgetTest` | `8ee2d36` / #3, `798e9ff` / #12 |
-| `POD-REQ-05` | Answer questions from episodes on the phone, with sources | `ai/Features.kt` (`Ask`), `ai/Transcripts.kt` (`Bm25`) | `TranscriptsTest`, `FollowUpTest`, `PromptBudgetTest` | `8366d61` / #4, `798e9ff` / #12 |
+| `POD-REQ-05` | Answer questions from episodes on the phone, with sources | `ai/Features.kt` (`Ask`), `ai/Bm25.kt` | `TranscriptsTest`, `FollowUpTest`, `PromptBudgetTest` | `8366d61` / #4, `798e9ff` / #12 |
 | `POD-REQ-06` | Let the listener choose where AI runs | `ai/LlmBackend.kt`, `ai/AiRuntime.kt`, `ai/DeviceProfiler.kt`, `ui/ModelActions.kt` | `DeviceProfilerTest`, `DefaultModelTest`, `ModelActionsTest`, `SystemModelWaitTest` | `a3dd558` / #1, `90bb56d` / #6, `26ca6d8` / #13 |
 | `POD-REQ-07` | Download models that resume and are checked before use | `work/ModelDownloadWorker.kt`, `feed/Net.kt`, `ai/ModelCatalog.kt` | `AiUtilsTest`, `ModelJobsTest`, `GraniteCatalogTest` | `25bbfd3` / #10, `2803db1` / #12, `26ca6d8` / #13 |
 | `POD-REQ-08` | Honor the download network setting for the whole transfer | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` | `DownloadAndLogsTest`, `DownloadGateTest` | `030614d` / #8, `003f246` and `1d905ff` / #9 |
@@ -65,13 +65,13 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | :--- | :--- | :--- | :--- |
 | `POD-ADR-001` | One `LlmBackend` interface, three runtimes | `a3dd558` | `ai/LlmBackend.kt`, PLAN.md "Provider-Agnostic Architecture" |
 | `POD-ADR-002` | A saved sentinel detects native crashes while a model starts | `a3dd558`, `8366d61`, `ef8e698` | `ai/CrashGuard.kt`, `CrashGuardTest`, `ModelOpenTest` |
-| `POD-ADR-003` | BM25 keyword search over pages of chunks, no embeddings | `237e881`, `8366d61` | `ai/Transcripts.kt`, `FollowUpTest` |
+| `POD-ADR-003` | BM25 keyword search over pages of chunks, no embeddings | `237e881`, `8366d61` | `ai/Bm25.kt`, `FollowUpTest` |
 | `POD-ADR-004` | Show and episode ids are never reused | `312ff04` | `data/Store.kt` (`id_counters`), `EpisodeIdentityTest` |
 | `POD-ADR-005` | One network decision, rechecked during each transfer | `030614d`, `003f246` | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` |
 | `POD-ADR-006` | Models are pinned to a revision and checked with SHA-256 | `a3dd558`, `2803db1` | `ai/ModelCatalog.kt`, `GraniteCatalogTest` |
 | `POD-ADR-007` | Each AI job stays on one backend; keys are tied to an origin | `b08d534` | `ai/AiRuntime.kt`, `ai/ServerPolicy.kt`, `ServerPolicyTest` |
 | `POD-ADR-008` | Logs hold event codes, never free text | `c089f4f`, `8c9be83` | `diag/AppLogs.kt`, `DownloadAndLogsTest` |
-| `POD-ADR-009` | Packages depend in one direction. Proposed, not built | — | [Brief A1](./briefs/A1/brief.md) |
+| `POD-ADR-009` | Packages depend in one direction | `2a24b64`, `359952b` | `ArchitectureTest`, [brief A1](./briefs/A1/brief.md) |
 
 ## 4. Who wrote what
 

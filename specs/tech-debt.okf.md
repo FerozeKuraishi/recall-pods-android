@@ -25,14 +25,6 @@ Found by reading the code at `9fc78b0`. Unless a source is named, the reason was
 
 ## 1. Active
 
-### <a id="td-01"></a>`POD-TD-01`: Packages import each other
-* **Status:** `active` · **Severity:** `medium`
-* **Where:** `ai` ↔ `data`, `data` ↔ `play`, and `data` → `diag` → `ai` → `data`
-* **Why it exists:** Shared helpers sit in the package that first needed them: `Transcripts` in `ai`, `PlaybackFiles` in `play`, the model name and email check in `ai`
-* **Cost of keeping it:** None of these packages can become its own module or be tested alone
-* **Until it's fixed:** Don't add another import from a lower package to a higher one
-* **Fix when:** Now. [`POD-WU-15`](./build-plan.okf.md#wu-15)
-
 ### <a id="td-02"></a>`POD-TD-02`: Two very large UI files
 * **Status:** `active` · **Severity:** `medium`
 * **Where:** `ui/Screens.kt` (1,062 lines) and `ui/AppViewModel.kt` (896 lines)
@@ -59,7 +51,7 @@ Found by reading the code at `9fc78b0`. Unless a source is named, the reason was
 
 ### <a id="td-05"></a>`POD-TD-05`: Search matches words, not meaning
 * **Status:** `active` · **Severity:** `low`
-* **Where:** `ai/Transcripts.kt` (`Bm25`)
+* **Where:** `ai/Bm25.kt`
 * **Why it exists:** [`POD-ADR-003`](./decisions/adr-003-bm25-search.okf.md)
 * **Cost of keeping it:** A question worded differently from the episode can find nothing. Only `a`–`z` and digits count as words, so other scripts aren't searchable
 * **Until it's fixed:** Don't promise search in every language
@@ -80,3 +72,4 @@ Found by reading the code at `9fc78b0`. Unless a source is named, the reason was
 | Every search loaded all text into memory and froze the screen | `8366d61` / #4 |
 | A deleted show's ids could be reused | `312ff04` / #3 |
 | Logs held free text | `c089f4f` / #8 |
+| <a id="td-01"></a>`POD-TD-01` Packages imported each other: `ai` ↔ `data`, `data` ↔ `play`, and a loop through `diag` | `359952b`, [`POD-WU-15`](./build-plan.okf.md#wu-15) |

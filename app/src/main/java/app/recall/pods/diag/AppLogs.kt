@@ -9,9 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import app.recall.pods.BuildConfig
-import app.recall.pods.ai.AiReports
-import app.recall.pods.ai.AiRuntime
 import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.SupportEmail
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,6 +46,7 @@ object AppLogs {
     private val installed = AtomicBoolean(false)
     private val fileLock = Any()
     @Volatile private var appContext: Context? = null
+    @Volatile private var activeModelLabel: ((Context) -> String)? = null
 
     private val writer: ExecutorService =
         Executors.newSingleThreadExecutor { r -> Thread(r, "AppLogs").apply { isDaemon = true } }
@@ -182,7 +182,8 @@ object AppLogs {
         }
     }
 
-    fun install(context: Context) {
+    fun install(context: Context, activeModel: (Context) -> String) {
+        activeModelLabel = activeModel
         val app = context.applicationContext
         appContext = app
         if (installed.compareAndSet(false, true)) {
@@ -287,7 +288,7 @@ object AppLogs {
     }
 
     /** The support address from the build, or null when none is configured. */
-    fun supportAddress(): String? = BuildConfig.AI_REPORT_EMAIL.trim().takeIf { AiReports.isValidEmail(it) }
+    fun supportAddress(): String? = BuildConfig.AI_REPORT_EMAIL.trim().takeIf { SupportEmail.isValid(it) }
 
     fun buildReport(context: Context, userNote: String = ""): Pair<String, String> =
         composeReport(readSource(context), userNote)
@@ -385,13 +386,12 @@ object AppLogs {
             "Device: ${Build.MANUFACTURER} ${Build.MODEL} | Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
 
     private fun deviceInfo(context: Context): String = runCatching {
-        val model = AiRuntime.activeSpec(context)
-        val modelLabel = if (model.id.startsWith("imported:")) "Imported model" else model.displayName
+        val label = activeModelLabel?.invoke(context) ?: error("not installed")
         buildString {
             append("App: Recall Pods ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             append(" | Device: ${Build.MANUFACTURER} ${Build.MODEL}")
             append(" | Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-            append(" | Active model: $modelLabel (${model.runtime.name})")
+            append(" | Active model: $label")
             append(" | Wi-Fi only downloads: ${DownloadPolicy.wifiOnly(context)}")
         }
     }.getOrElse { basicDeviceInfo() }

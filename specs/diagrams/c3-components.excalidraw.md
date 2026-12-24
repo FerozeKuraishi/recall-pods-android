@@ -14,10 +14,10 @@ aidlc:
   canonical_diagram_ref: "../solution-design.okf.md#c3-component"
   sync_status: "synced"
   expected_node_count: 9
-  expected_edge_count: 16
+  expected_edge_count: 13
 generated:
   by: "agent/claude-opus-5-6"
-  at: "2026-12-24T18:01:00Z"
+  at: "2026-12-24T18:07:00Z"
 sources:
   - resource: "../solution-design.okf.md"
     description: "Owns the Mermaid diagram this board lays out"
@@ -26,7 +26,7 @@ sources:
 # Recall Pods — Component Board
 
 The [Mermaid diagram](../solution-design.okf.md#c3-component) is the source. This file stores a layout for the
-Excalidraw extension in VS Code or Obsidian. Dashed red arrows are the imports that close a loop ([`POD-TD-01`](../tech-debt.okf.md#td-01)).
+Excalidraw extension in VS Code or Obsidian. No arrows form a loop, and `ArchitectureTest` keeps it that way.
 
 | Canvas id | Label | Diagram | Code |
 | :--- | :--- | :--- | :--- |
@@ -96,9 +96,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1017,
+   "seed": 1014,
    "version": 1,
-   "versionNonce": 2017,
+   "versionNonce": 2014,
    "isDeleted": false,
    "boundElements": [
     {
@@ -140,9 +140,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1018,
+   "seed": 1015,
    "version": 1,
-   "versionNonce": 2018,
+   "versionNonce": 2015,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -180,9 +180,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1019,
+   "seed": 1016,
    "version": 1,
-   "versionNonce": 2019,
+   "versionNonce": 2016,
    "isDeleted": false,
    "boundElements": [
     {
@@ -224,9 +224,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1020,
+   "seed": 1017,
    "version": 1,
-   "versionNonce": 2020,
+   "versionNonce": 2017,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -264,9 +264,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1021,
+   "seed": 1018,
    "version": 1,
-   "versionNonce": 2021,
+   "versionNonce": 2018,
    "isDeleted": false,
    "boundElements": [
     {
@@ -284,14 +284,6 @@ data classes ^model
     {
      "type": "arrow",
      "id": "arrow-ai-data"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-data-ai"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-diag-ai"
     }
    ],
    "updated": 1766592000000,
@@ -316,9 +308,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1022,
+   "seed": 1019,
    "version": 1,
-   "versionNonce": 2022,
+   "versionNonce": 2019,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -356,9 +348,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1023,
+   "seed": 1020,
    "version": 1,
-   "versionNonce": 2023,
+   "versionNonce": 2020,
    "isDeleted": false,
    "boundElements": [
     {
@@ -372,10 +364,6 @@ data classes ^model
     {
      "type": "arrow",
      "id": "arrow-play-data"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-data-play"
     }
    ],
    "updated": 1766592000000,
@@ -400,9 +388,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1024,
+   "seed": 1021,
    "version": 1,
-   "versionNonce": 2024,
+   "versionNonce": 2021,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -440,9 +428,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1025,
+   "seed": 1022,
    "version": 1,
-   "versionNonce": 2025,
+   "versionNonce": 2022,
    "isDeleted": false,
    "boundElements": [
     {
@@ -459,15 +447,7 @@ data classes ^model
     },
     {
      "type": "arrow",
-     "id": "arrow-data-ai"
-    },
-    {
-     "type": "arrow",
      "id": "arrow-play-data"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-data-play"
     },
     {
      "type": "arrow",
@@ -504,9 +484,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1026,
+   "seed": 1023,
    "version": 1,
-   "versionNonce": 2026,
+   "versionNonce": 2023,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -544,9 +524,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1027,
+   "seed": 1024,
    "version": 1,
-   "versionNonce": 2027,
+   "versionNonce": 2024,
    "isDeleted": false,
    "boundElements": [
     {
@@ -556,10 +536,6 @@ data classes ^model
     {
      "type": "arrow",
      "id": "arrow-data-diag"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-diag-ai"
     },
     {
      "type": "arrow",
@@ -592,9 +568,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1028,
+   "seed": 1025,
    "version": 1,
-   "versionNonce": 2028,
+   "versionNonce": 2025,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -632,9 +608,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1029,
+   "seed": 1026,
    "version": 1,
-   "versionNonce": 2029,
+   "versionNonce": 2026,
    "isDeleted": false,
    "boundElements": [
     {
@@ -676,9 +652,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1030,
+   "seed": 1027,
    "version": 1,
-   "versionNonce": 2030,
+   "versionNonce": 2027,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -716,9 +692,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1031,
+   "seed": 1028,
    "version": 1,
-   "versionNonce": 2031,
+   "versionNonce": 2028,
    "isDeleted": false,
    "boundElements": [
     {
@@ -756,9 +732,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1032,
+   "seed": 1029,
    "version": 1,
-   "versionNonce": 2032,
+   "versionNonce": 2029,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -796,9 +772,9 @@ data classes ^model
    "roundness": {
     "type": 3
    },
-   "seed": 1033,
+   "seed": 1030,
    "version": 1,
-   "versionNonce": 2033,
+   "versionNonce": 2030,
    "isDeleted": false,
    "boundElements": [
     {
@@ -832,9 +808,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1034,
+   "seed": 1031,
    "version": 1,
-   "versionNonce": 2034,
+   "versionNonce": 2031,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -1105,7 +1081,7 @@ data classes ^model
   {
    "id": "arrow-ai-data",
    "type": "arrow",
-   "x": 544,
+   "x": 530,
    "y": 416,
    "width": 0,
    "height": 58,
@@ -1153,60 +1129,10 @@ data classes ^model
    "endArrowhead": "arrow"
   },
   {
-   "id": "arrow-data-ai",
-   "type": "arrow",
-   "x": 516,
-   "y": 474,
-   "width": 0,
-   "height": 58,
-   "angle": 0,
-   "strokeColor": "#c92a2a",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 2,
-   "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1007,
-   "version": 1,
-   "versionNonce": 2007,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766592000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0
-    ],
-    [
-     0,
-     -58
-    ]
-   ],
-   "lastCommittedPoint": null,
-   "startBinding": {
-    "elementId": "rect-data",
-    "focus": 0,
-    "gap": 6
-   },
-   "endBinding": {
-    "elementId": "rect-ai",
-    "focus": 0,
-    "gap": 6
-   },
-   "startArrowhead": null,
-   "endArrowhead": "arrow"
-  },
-  {
    "id": "arrow-play-data",
    "type": "arrow",
    "x": 780,
-   "y": 402,
+   "y": 416,
    "width": 139,
    "height": 58,
    "angle": 0,
@@ -1220,9 +1146,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1008,
+   "seed": 1007,
    "version": 1,
-   "versionNonce": 2008,
+   "versionNonce": 2007,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -1253,56 +1179,6 @@ data classes ^model
    "endArrowhead": "arrow"
   },
   {
-   "id": "arrow-data-play",
-   "type": "arrow",
-   "x": 640,
-   "y": 488,
-   "width": 139,
-   "height": 58,
-   "angle": 0,
-   "strokeColor": "#c92a2a",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 2,
-   "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1009,
-   "version": 1,
-   "versionNonce": 2009,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766592000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0
-    ],
-    [
-     139,
-     -58
-    ]
-   ],
-   "lastCommittedPoint": null,
-   "startBinding": {
-    "elementId": "rect-data",
-    "focus": 0,
-    "gap": 6
-   },
-   "endBinding": {
-    "elementId": "rect-play",
-    "focus": 0,
-    "gap": 6
-   },
-   "startArrowhead": null,
-   "endArrowhead": "arrow"
-  },
-  {
    "id": "arrow-data-diag",
    "type": "arrow",
    "x": 646,
@@ -1320,9 +1196,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1010,
+   "seed": 1008,
    "version": 1,
-   "versionNonce": 2010,
+   "versionNonce": 2008,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -1353,56 +1229,6 @@ data classes ^model
    "endArrowhead": "arrow"
   },
   {
-   "id": "arrow-diag-ai",
-   "type": "arrow",
-   "x": 780,
-   "y": 474,
-   "width": 139,
-   "height": 58,
-   "angle": 0,
-   "strokeColor": "#c92a2a",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 2,
-   "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1011,
-   "version": 1,
-   "versionNonce": 2011,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766592000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0
-    ],
-    [
-     -139,
-     -58
-    ]
-   ],
-   "lastCommittedPoint": null,
-   "startBinding": {
-    "elementId": "rect-diag",
-    "focus": 0,
-    "gap": 6
-   },
-   "endBinding": {
-    "elementId": "rect-ai",
-    "focus": 0,
-    "gap": 6
-   },
-   "startArrowhead": null,
-   "endArrowhead": "arrow"
-  },
-  {
    "id": "arrow-data-feed",
    "type": "arrow",
    "x": 444,
@@ -1420,9 +1246,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1012,
+   "seed": 1009,
    "version": 1,
-   "versionNonce": 2012,
+   "versionNonce": 2009,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -1470,9 +1296,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1013,
+   "seed": 1010,
    "version": 1,
-   "versionNonce": 2013,
+   "versionNonce": 2010,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -1520,9 +1346,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1014,
+   "seed": 1011,
    "version": 1,
-   "versionNonce": 2014,
+   "versionNonce": 2011,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -1570,9 +1396,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1015,
+   "seed": 1012,
    "version": 1,
-   "versionNonce": 2015,
+   "versionNonce": 2012,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,
@@ -1620,9 +1446,9 @@ data classes ^model
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1016,
+   "seed": 1013,
    "version": 1,
-   "versionNonce": 2016,
+   "versionNonce": 2013,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766592000000,

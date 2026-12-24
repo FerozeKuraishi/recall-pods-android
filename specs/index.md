@@ -29,7 +29,7 @@ Start with the solution design for the diagrams, or the evidence map to check a 
 - [ADR-006](./decisions/adr-006-verified-models.okf.md) — Pinned and checked model files
 - [ADR-007](./decisions/adr-007-pinned-ai-jobs.okf.md) — Each AI job stays on one backend
 - [ADR-008](./decisions/adr-008-event-code-logs.okf.md) — Logs hold event codes, never free text
-- [ADR-009](./decisions/adr-009-one-way-packages.okf.md) — Packages depend in one direction (proposed)
+- [ADR-009](./decisions/adr-009-one-way-packages.okf.md) — Packages depend in one direction
 
 ## Build, test and release
 - [Module context](./module-context.okf.md) — read first when changing code

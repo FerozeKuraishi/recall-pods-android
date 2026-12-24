@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import app.recall.pods.BuildConfig
 import app.recall.pods.feed.Net
+import app.recall.pods.policy.SupportEmail
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.URI
@@ -110,15 +111,7 @@ object AiReports {
         else -> "The report was not sent. Try again."
     }
 
-    internal fun isValidEmail(email: String): Boolean {
-        val trimmed = email.trim()
-        if (trimmed.isEmpty() || trimmed == "CONTACT_EMAIL_HERE") return false
-        if (trimmed.any { it.isWhitespace() || it.isISOControl() }) return false
-        val parts = trimmed.split('@')
-        if (parts.size != 2) return false
-        val (local, domain) = parts
-        return local.isNotEmpty() && domain.length >= 3 && '.' in domain && !domain.startsWith('.') && !domain.endsWith('.')
-    }
+    internal fun isValidEmail(email: String): Boolean = SupportEmail.isValid(email)
 
     fun openEmail(context: Context, report: AiReport) {
         val address = BuildConfig.AI_REPORT_EMAIL.trim()

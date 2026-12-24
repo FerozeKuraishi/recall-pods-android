@@ -9,7 +9,7 @@ aidlc:
   module_code: "POD"
   phase: "build"
   status: "in-progress"
-  active_work_unit: "POD-WU-15"
+  active_work_unit: "POD-WU-13"
 generated:
   by: "agent/claude-opus-5-6"
   at: "2026-12-24T18:01:00Z"
@@ -42,8 +42,8 @@ flowchart LR
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10 done
-    class U11,U12,U13,U14,U15,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U15 done
+    class U11,U12,U13,U14,G1,G2 open
 ```
 
 ## 2. Work units
@@ -139,12 +139,12 @@ flowchart LR
   * [ ] [`POD-GATE-02`](#gate-02) approved
 
 ### <a id="wu-15"></a>`POD-WU-15`: One-way package dependencies
-* **Status:** `pending`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-10`](#wu-10)
 * **Evidence:** [`POD-ADR-009`](./decisions/adr-009-one-way-packages.okf.md), brief [A1](./briefs/A1/brief.md)
-  * [ ] `ArchitectureTest` fails on the current code and passes after the change
-  * [ ] No package loops remain, and behavior is unchanged
-  * [ ] All earlier tests still pass
+  * [x] `ArchitectureTest` failed with four wrong imports in `2a24b64` and passes in `359952b`
+  * [x] No package loops remain, and the moved code is unchanged
+  * [x] All 239 unit tests, lint and the debug build pass
 
 ## 3. Gates
 
@@ -159,3 +159,4 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-23 | `qwen4:35b-a3b`, Claude Opus 5.5 | 05–10 | Code, tests and emulator checks; six PRs merged | 11–14 |
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | — | Specs reconstructed and checked against `9fc78b0` | 15 |
+| 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | 15 | Failing test, then the refactor | 11–14 |

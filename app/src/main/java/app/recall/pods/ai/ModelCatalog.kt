@@ -4,6 +4,11 @@ import android.content.Context
 import app.recall.pods.feed.Net
 import java.io.File
 
+/** The model's name for a log report. An imported file's own name stays private. */
+internal fun logLabel(spec: ModelSpec): String =
+    if (spec.id.startsWith("imported:")) "Imported model (${spec.runtime.name})"
+    else "${spec.displayName} (${spec.runtime.name})"
+
 /** Curated, vendor-neutral local model catalog plus user-imported `.litertlm` files. */
 object ModelCatalog {
     const val GEMINI_NANO_ID = "google-gemini-nano-aicore"
