@@ -1,7 +1,7 @@
 package app.recall.pods
 
 import app.recall.pods.ai.Bm25
-import app.recall.pods.ai.Transcripts
+import app.recall.pods.feed.Transcripts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

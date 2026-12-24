@@ -1,5 +1,9 @@
 package app.recall.pods
 
+import app.recall.pods.ai.ModelCatalog
+import app.recall.pods.ai.ModelSpec
+import app.recall.pods.ai.RuntimeKind
+import app.recall.pods.ai.logLabel
 import app.recall.pods.diag.AppLogs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +60,37 @@ class LogReviewTest {
 
         val nonEmpty = AppLogs.LogSource(device = "dev", lastCrash = null, events = "2024-01-01 [App] test\n")
         assertFalse(nonEmpty.isEmpty)
+    }
+
+    @Test
+    fun `an imported model never shows its file name in the log label`() {
+        val imported = ModelSpec(
+            id = "imported:My private model.litertlm",
+            displayName = "My private model",
+            provider = "Imported · LiteRT-LM",
+            runtime = RuntimeKind.LITERT_LM,
+            fileName = "My private model.litertlm",
+            sizeBytes = 1_000_000_000L,
+            minRamMb = 4000,
+            contextTokens = 4096,
+            licenseName = "User-provided model",
+            notes = "Imported local LiteRT-LM bundle.",
+        )
+        assertEquals("Imported model (LITERT_LM)", logLabel(imported))
+
+        val builtIn = ModelSpec(
+            id = ModelCatalog.GEMMA_4_E2B_ID,
+            displayName = "Gemma 4 E2B",
+            provider = "Google · LiteRT-LM",
+            runtime = RuntimeKind.LITERT_LM,
+            fileName = "gemma-4-E2B-it.litertlm",
+            sizeBytes = 2_481_831_936L,
+            minRamMb = 6000,
+            contextTokens = 8192,
+            licenseName = "Apache-2.0",
+            notes = "Balanced on-device quality and speed for 6-16 GB Android phones.",
+        )
+        assertEquals("Gemma 4 E2B (LITERT_LM)", logLabel(builtIn))
     }
 
     @Test

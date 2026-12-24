@@ -1,10 +1,10 @@
 package app.recall.pods.data
 
 import android.content.Context
-import app.recall.pods.ai.Transcripts
 import app.recall.pods.diag.AppLogs
 import app.recall.pods.diag.ErrorText
 import app.recall.pods.feed.Net
+import app.recall.pods.feed.Transcripts
 import app.recall.pods.model.Episode
 import app.recall.pods.model.Show
 import app.recall.pods.model.TextSource

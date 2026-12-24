@@ -16,7 +16,7 @@ CHECKS = [  # id, what is broken, file, exact text, replacement, test class that
      "!it.downloaded && !it.played && ", "!it.downloaded && ", "RetentionTest"),
     ("POD-REQ-02", "Clean up protected episodes", "policy/Retention.kt",
      "e.downloaded && !e.kept && ", "e.downloaded && ", "RetentionTest"),
-    ("POD-REQ-03", "Resume a finished episode at its end", "play/PlaybackFiles.kt",
+    ("POD-REQ-03", "Resume a finished episode at its end", "play/PlaybackRules.kt",
      "if (ended || (durationMs > 0 && positionMs >= durationMs - 5000)) 0L else ", "", "UxHelpersTest"),
     ("POD-REQ-04", "Save an empty summary", "ai/Features.kt",
      "text.trim().ifEmpty { null }", "text.trim()", "AiUtilsTest"),
