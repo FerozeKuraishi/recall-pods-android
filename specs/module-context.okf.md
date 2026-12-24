@@ -1,160 +1,63 @@
 ---
 type: module-context
-title: "Recall Pods — Co-Located Agent Context Card"
-description: "Fast-loading local memory card for coding agents operating in app/src/main/java/app/recall/pods/. Summarizes boundaries, entrypoints, invariants, active decisions, and local commands."
-resource: "app/src/main/java/app/recall/pods/"
+title: "Recall Pods — Module Context"
+description: "The short card to read before changing code: package map, rules and commands."
+resource: "../app/src/main/java/app/recall/pods/"
 tags:
   - module-context
-  - agent-memory
-  - co-located
-  - phase-build
-  - android
+  - agents
 aidlc:
   module_code: "POD"
   phase: "build"
   status: "active"
 generated:
-  by: "agent/qwen4-35b-a3b"
-  at: "2026-12-24T18:00:00Z"
+  by: "agent/claude-opus-5-6"
+  at: "2026-12-24T18:01:00Z"
 sources:
-  - resource: "./evidence-map.okf.md"
-    description: "Requirement, code, test and commit evidence"
-  - resource: "./history/PLAN.md"
-    description: "Architecture and phase plan"
-  - resource: "./history/UX_PLAN.md"
-    description: "UX tickets UX01–UX14"
-  - resource: "./history/RELEASE_PLAN.md"
-    description: "Release tickets L, N, G, D and V"
+  - resource: "./product-spec.okf.md"
+    description: "Requirements"
+  - resource: "./solution-design.okf.md"
+    description: "Architecture"
+  - resource: "./tech-debt.okf.md"
+    description: "Known debt"
 ---
 
-# `Recall Pods` — Co-Located Agent Context Card
+# Recall Pods — Module Context
 
-> **AGENT READ-FIRST DIRECTIVE:**
-> You are inside `app/src/main/java/app/recall/pods/`. Read this file **before** reading or editing source files in this directory. It provides the local bounded context, entrypoints, and non-negotiable guardrails.
+**What it is:** a private Android podcast player with optional AI summaries and cited answers.
+Kotlin, Compose, minSdk 31, targetSdk 36, one Gradle module, no backend.
 
----
+**What it isn't:** a cloud service, a transcriber or a sync client.
 
-## 1. Module Purpose & Bounded Context
+## 1. Where to look
 
-* **What This Module Owns:** Recall Pods is an Android podcast player that follows shows, downloads and retains episodes, plays audio in the background with resume, and runs on-device or server AI for summarization and question-answering. The module owns all domain logic, data persistence, AI orchestration, playback, and background work scheduling.
-* **What This Module Explicitly Does NOT Own:** The app is a single Android application module (`app.recall.pods`). There are no sibling modules. All code lives under one namespace. External services (report receiver, Hugging Face model hosting) are not owned by this module.
-* **Upstream Product Value Link:** Implements `POD-REQ-01` through `POD-REQ-11` as recorded in the evidence map. The app is a draft in Play Console; production is inactive.
-
----
-
-## 2. Public Surface Area & Entrypoints
-
-> External modules may **ONLY** import from the public entrypoints listed below. Deep imports into `domain/` or `infrastructure/` from outside this folder are forbidden.
-
-| Entrypoint File | Exported Symbol(s) | Consumer Type | Contract Reference |
-| :--- | :--- | :--- | :--- |
-| `RecallApp.kt` | `RecallApp` (Application) | Android framework lifecycle | Not recorded |
-| `ai/LlmBackend.kt` | `LlmBackend` interface | Internal AI subsystem | `POD-ADR-001` |
-| `ai/AiRuntime.kt` | `AiRuntime`, `AiSession` | Internal AI subsystem | `POD-ADR-007` |
-| `play/PlaybackService.kt` | `PlaybackService` | Android MediaSession | `POD-REQ-03` |
-| `work/RefreshWorker.kt` | `RefreshWorker` | WorkManager | `POD-REQ-01` |
-| `work/CleanupWorker.kt` | `CleanupWorker` | WorkManager | `POD-REQ-02` |
-| `work/ModelDownloadWorker.kt` | `ModelDownloadWorker` | WorkManager | `POD-REQ-07` |
-
----
-
-## 3. Co-Located File Map
-
-```text
-app/src/main/java/app/recall/pods/
-├── RecallApp.kt                        # Application entrypoint; memory-pressure AI unload
-├── ai/                                   # LLM backends, runtime, crash guard, transcripts, prompts
-│   ├── LlmBackend.kt                     # One interface, three runtimes (POD-ADR-001)
-│   ├── AiRuntime.kt                      # Session lifecycle, backend pinning (POD-ADR-007)
-│   ├── CrashGuard.kt                      # Sentinel detects native crashes (POD-ADR-002)
-│   ├── Transcripts.kt                     # BM25 keyword search (POD-ADR-003)
-│   ├── ModelCatalog.kt                    # Pinned revisions, SHA-256 checks (POD-ADR-006)
-│   ├── ServerPolicy.kt                    # Keys tied to origin (POD-ADR-007)
-│   ├── LocalHttpBackend.kt                # Server backend implementation
-│   ├── DeviceProfiler.kt                  # On-device model selection
-│   ├── PromptBudget.kt                    # Token budget management
-│   ├── Features.kt                        # Summarizer, Ask
-│   ├── AiReport.kt                        # Report submission
-│   └── ModelCatalog.kt                    # Model revision pinning
-├── data/                                   # Persistence layer
-│   ├── Store.kt                            # Database, id_counters (POD-ADR-004)
-│   ├── Sync.kt                             # Feed sync, storage cleanup
-│   └── MemorySaver.kt                      # Storage cleanup logic
-├── policy/                                 # Retention, download policy
-│   ├── Retention.kt                        # Episode retention rules
-│   ├── DownloadPolicy.kt                   # Network decision (POD-ADR-005)
-│   └── DownloadGate.kt                     # Rechecks during transfer
-├── feed/                                   # Feed parsing and network
-│   ├── FeedParser.kt                       # RSS/Atom parsing
-│   └── Net.kt                              # HTTP client for feeds and models
-├── play/                                   # Playback
-│   ├── PlaybackService.kt                  # Media3 ExoPlayer service
-│   └── PlaybackFiles.kt                    # Protect loaded episode, position logic
-├── work/                                   # Background workers
-│   ├── RefreshWorker.kt                    # Periodic feed refresh
-│   ├── CleanupWorker.kt                    # Periodic storage cleanup
-│   └── ModelDownloadWorker.kt              # Resumable model download
-├── ui/                                     # Compose UI
-│   ├── Player.kt                            # Player controls
-│   ├── ModelActions.kt                     # Model selection UI
-│   ├── LogReportDialog.kt                  # Log sharing dialog
-│   └── ReportDialog.kt                     # AI report dialog
-├── diag/                                   # Diagnostics
-│   ├── AppLogs.kt                           # Event-code-only logging (POD-ADR-008)
-│   └── ErrorText.kt                         # Error text sanitization
-└── module-context.okf.md                    # [THIS FILE]
-```
-
----
-
-## 4. Non-Negotiable Local Rules for Coding Agents
-
-1. **Domain Purity:** Zero I/O, zero framework decorators, zero database or HTTP imports inside pure domain logic. The `policy/` package holds pure decision logic (`Retention`, `DownloadPolicy`, `DownloadGate`).
-2. **Backend Pinning (`POD-ADR-007`):** Each AI job stays on one backend. Keys are tied to an origin via `ServerPolicy`. Never mix backends within a single job.
-3. **Log Hygiene (`POD-ADR-008`):** Logs hold event codes, never free text. `AppLogs` enforces this. Never log episode content, API keys, or user text.
-4. **ID Never Reused (`POD-ADR-004`):** Show and episode ids are never reused. `Store.kt` uses `id_counters` to guarantee monotonic assignment.
-5. **Model Integrity (`POD-ADR-006`):** Models are pinned to a revision and checked with SHA-256 before use. Never skip the checksum.
-6. **Download Network Gate (`POD-ADR-005`):** One network decision, rechecked during each transfer via `DownloadGate`. Never cache the decision across transfers.
-7. **Crash Guard (`POD-ADR-002`):** A saved sentinel detects native crashes while a model starts. `CrashGuard` writes the sentinel before model load and checks it on restart.
-8. **Tech Debt Containment:**
-   - The privacy policy still says logs include "recent error messages" and that a Hugging Face token is sent with a download. Since L1 and G4 neither is true for the built-in models. This is a known gap (D1).
-   - No automated Compose or instrumentation UI tests exist.
-   - Speech-to-text, semantic search, GGUF models, and OPML are planned in PLAN.md phases 2–5 and not built.
-
----
-
-## 5. Local Verification Commands (Run Before Completing Any Task)
-
-```text
-1. Typecheck & static analysis : ./gradlew compileDebugKotlin
-2. Lint & boundary check       : ./gradlew lintDebug
-3. Unit & contract tests       : ./gradlew testDebugUnitTest
-4. Build release (requires RECALL_REPORT_URL) : ./gradlew assembleRelease
-```
-
----
-
-## 6. Key Architectural Decisions (Quick Reference)
-
-| ID | Decision | Key Files |
+| To change | Start in | Test |
 | :--- | :--- | :--- |
-| `POD-ADR-001` | One `LlmBackend` interface, three runtimes | `ai/LlmBackend.kt` |
-| `POD-ADR-002` | Saved sentinel detects native crashes during model start | `ai/CrashGuard.kt` |
-| `POD-ADR-003` | BM25 keyword search over pages of chunks, no embeddings | `ai/Transcripts.kt` |
-| `POD-ADR-004` | Show and episode ids are never reused | `data/Store.kt` |
-| `POD-ADR-005` | One network decision, rechecked during each transfer | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` |
-| `POD-ADR-006` | Models pinned to a revision, checked with SHA-256 | `ai/ModelCatalog.kt` |
-| `POD-ADR-007` | Each AI job stays on one backend; keys tied to origin | `ai/AiRuntime.kt`, `ai/ServerPolicy.kt` |
-| `POD-ADR-008` | Logs hold event codes, never free text | `diag/AppLogs.kt` |
+| What downloads or gets deleted | `policy/Retention.kt`, `data/MemorySaver.kt` | `RetentionTest` |
+| When downloads may run | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` | `DownloadAndLogsTest`, `DownloadGateTest` |
+| Feed refresh | `data/Sync.kt`, `feed/FeedParser.kt` | `FeedParserTest` |
+| Answers and summaries | `ai/Features.kt`, `ai/PromptBudget.kt` | `PromptBudgetTest`, `TranscriptsTest` |
+| A model or runtime | `ai/ModelCatalog.kt`, an `LlmBackend` | `GraniteCatalogTest`, `AiUtilsTest` |
+| Model server rules | `ai/ServerPolicy.kt` | `ServerPolicyTest` |
+| Model buttons and states | `ui/ModelActions.kt` | `ModelActionsTest` |
+| Logs and error messages | `diag/AppLogs.kt`, `diag/ErrorText.kt` | `ErrorEventsTest`, `LogReviewTest` |
 
----
+## 2. Rules
 
-## 7. Build Configuration Notes
+1. **Logs:** use `AppLogs.record(component, event_code, error, status)`. Never pass text a person wrote or a server returned ([`POD-ADR-008`](./decisions/adr-008-event-code-logs.okf.md)).
+2. **AI jobs:** get one `AiRuntime.session()` per job. Don't fetch the backend again midway ([`POD-ADR-007`](./decisions/adr-007-pinned-ai-jobs.okf.md)).
+3. **Offline downloads:** go through a `DownloadGate`. Waiting isn't a failure ([`POD-ADR-005`](./decisions/adr-005-download-gate.okf.md)).
+4. **Files and the library:** change them through `Sync`, which holds the lock.
+5. **New rows:** use `Store.insertWithNewId` for shows and episodes ([`POD-ADR-004`](./decisions/adr-004-ids-never-reused.okf.md)).
+6. **Prompts:** size them with `PromptBudget`. The smallest model has 1,280 tokens for prompt and reply.
+7. **Built-in models:** change the revision, size and checksum together ([`POD-ADR-006`](./decisions/adr-006-verified-models.okf.md)).
+8. **Threads:** no database or file reads on the main thread.
 
-* **Namespace:** `app.recall.pods`
-* **Min SDK:** 31, Target SDK: 36, Compile SDK: 37
-* **Version:** 0.1.3 (versionCode 4)
-* **Debug builds** append `.debug` to the application ID and `-debug` to the version name.
-* **Release builds** require `RECALL_REPORT_URL` (HTTPS, no credentials) in `~/.gradle/gradle.properties`. The `checkReportEndpoint` task enforces this.
-* **Signing** requires `RECALL_STORE_FILE` and `RECALL_STORE_PASSWORD` in `~/.gradle/gradle.properties`. Without them, release builds stay unsigned.
-* **Key dependencies:** Compose BOM 2026.09.00, Media3 1.11.1, OkHttp 5.5.0, LiteRT-LM 0.17.1, ML Kit GenAI Prompt 1.0.0-beta4, WorkManager 2.12.0, Navigation Compose 2.10.2.
+## 3. Commands
+
+```sh
+./gradlew :app:testDebugUnitTest --tests "*RetentionTest"
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+node scripts/ux-fixture.cjs                  # made-up feed and model server
+node scripts/validate_okf.mjs --root specs
+```

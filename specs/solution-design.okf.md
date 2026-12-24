@@ -1,247 +1,245 @@
 ---
 type: solution-design
-title: "Recall Pods — Solution Architecture (C1–C3)"
-description: "Architectural blueprint defining system context (C1), containers (C2), and components (C3) for the Recall Pods single-module Android app."
-resource: "app/src/main/java/app/recall/pods/"
+title: "Recall Pods — Solution Design"
+description: "C1 to C3 diagrams, key flows, quality targets and package boundaries of the Android app."
+resource: "../app/src/main/java/app/recall/pods/"
 tags:
   - architecture
-  - solution-design
-  - c4-model
-  - phase-2
+  - c4
+  - android
 aidlc:
   module_code: "POD"
   phase: "architecture"
-  status: "draft"
-  architect: "Claude Opus 5.6"
+  status: "active"
 generated:
-  by: "agent/qwen4-35b-a3b"
-  at: "2026-12-24T18:00:00Z"
+  by: "agent/claude-opus-5-6"
+  at: "2026-12-24T18:01:00Z"
 sources:
-  - resource: "../01-product/product-spec.okf.md"
-    description: "Upstream product requirements and business invariants"
+  - resource: "./product-spec.okf.md"
+    description: "Requirements"
+  - resource: "./evidence-map.okf.md"
+    description: "Code, test and commit evidence"
 ---
 
-# Recall Pods — Solution Architecture
+# Recall Pods — Solution Design
 
-## 1. Architectural Overview & Executive Summary
+A single-module Kotlin app: Jetpack Compose, SQLite, WorkManager, Media3 and OkHttp. There is no backend.
+The listener's data stays in the app's private storage, and AI runs behind one interface with three runtimes.
 
-- **Solution Summary:** Recall Pods is a single-module Android app that lets a listener follow podcast shows, keep the latest episodes on-device, play them in the background, and use on-device or server AI to summarize and answer questions about episode content. The architecture separates data persistence, feed parsing, AI inference, playback, policy enforcement, diagnostics, and background work into distinct packages with controlled dependencies.
-- **Architectural Pattern:** Layered with a provider-agnostic AI abstraction. The `ai` package defines a `LlmBackend` interface that three runtime implementations satisfy (ML Kit GenAI, LiteRT-LM, local HTTP server). Policy packages (`policy/`) enforce network and retention rules that the data and work layers consult before acting.
-- **Key Design Drivers:**
-  1. Listener chooses where AI runs — on-device or a local server — without the rest of the app knowing which runtime is active ([`POD-REQ-06`](../01-product/product-spec.okf.md#req-06), [`POD-ADR-001`](./decision-record.okf.md#adr-001)).
-  2. Private data (keys, episode text) reaches only the server the listener chose; logs hold event codes, never free text ([`POD-REQ-09`](../01-product/product-spec.okf.md#req-09), [`POD-REQ-10`](../01-product/product-spec.okf.md#req-10), [`POD-ADR-007`](./decision-record.okf.md#adr-007), [`POD-ADR-008`](./decision-record.okf.md#adr-008)).
-  3. Storage cleanup never deletes a protected or currently loaded episode ([`POD-REQ-02`](../01-product/product-spec.okf.md#req-02)).
+## 1. Diagrams
 
----
-
-## 2. Quality Attributes & Non-Functional Requirements (NFRs)
-
-| NFR ID | Category | Target / SLA | Architectural Mechanism | Verification Link |
-| :--- | :--- | :--- | :--- | :--- |
-| `POD-NFR-01` | **Privacy & Data Isolation** | Keys and episode text sent only to the listener-chosen server; logs contain event codes, never free text | `ai/ServerPolicy.kt` pins origin per job; `diag/AppLogs.kt` records structured codes only | Not recorded |
-| `POD-NFR-02` | **Reliability / Crash Recovery** | Detect native crashes during model load and recover without user action | `ai/CrashGuard.kt` writes a sentinel before model open; checks `ApplicationExitInfo` on next launch | Not recorded |
-| `POD-NFR-03` | **Network Policy** | Honor the listener's Wi-Fi-only setting for the whole transfer, rechecked per chunk | `policy/DownloadPolicy.kt` and `policy/DownloadGate.kt` gate each download callback | Not recorded |
-| `POD-NFR-04` | **Memory Pressure** | Release on-device AI engines when the system signals low memory | `RecallApp.onTrimMemory` / `onLowMemory` call `AiRuntime.unload()` | Not recorded |
-
----
-
-## 3. C1–C3 Architecture Diagrams
-
-### <a id="c1-system-context"></a>3.1 C1 — System Context Diagram
+### <a id="c1-system-context"></a>1.1 C1 — System context
 
 ```mermaid
 flowchart TB
-    listener["Listener<br/>[Person]"]
+    listener(["Listener"])
+    app["<b>Recall Pods</b><br/>Android app"]
+    listener --> app
 
-    subgraph AppBoundary["Recall Pods (Android App)"]
-        app["Recall Pods<br/>[Software System]"]
+    subgraph Always["Podcast services"]
+        hosts["Podcast hosts<br/>feeds, audio, art, transcripts"]
+        apple["Apple Podcasts directory"]
     end
+    subgraph Optional["Only if the listener chooses"]
+        hf["Hugging Face<br/>model files"]
+        server["Listener's own model server"]
+        report["Report service or email"]
+    end
+    aicore["Android AICore / ML Kit<br/>Gemini Nano, on the phone"]
 
-    feed_host["Podcast Feed Hosts<br/>[External System]"]
-    model_host["Model File Hosts<br/>e.g. Hugging Face<br/>[External System]"]
-    local_server["Listener's Local LLM Server<br/>[External System]"]
-    aicore["Android AICore<br/>[Platform Service]"]
-    report_svc["AI Report Receiver<br/>[External System]"]
-
-    listener -- "Follows shows, plays episodes, asks questions" --> app
-    app -- "Fetches RSS/Atom feeds" --> feed_host
-    app -- "Downloads model files" --> model_host
-    app -- "Sends prompts to chosen backend" --> local_server
-    app -- "On-device inference via AICore" --> aicore
-    app -- "Submits AI answer reports" --> report_svc
+    app -- "GET, http or https" --> hosts
+    app -- "search words, https" --> apple
+    app -- "GET, https" --> hf
+    app -- "prompts and excerpts" --> server
+    app -- "reviewed report, https" --> report
+    app -- "prompts, on the phone" --> aicore
 ```
 
-### <a id="c2-container"></a>3.2 C2 — Container Diagram
+ML Kit sends Google its own diagnostics. The [privacy policy](../docs/legal/privacy-policy.md) covers this.
+
+### <a id="c2-container"></a>1.2 C2 — Inside the app
 
 ```mermaid
 flowchart TB
-    subgraph Device["Android Device"]
-        subgraph AppProcess["Recall Pods Process"]
-            ui_layer["UI Layer (Compose)<br/>[Container]"]
-            work_layer["WorkManager Schedulers<br/>[Container]"]
-            ai_engine["AI Engine (selected runtime)<br/>[Container]"]
-            playback["Media3 ExoPlayer<br/>[Container]"]
-            store[("Room / SQLite<br/>[Container]")]
-            files[("App Files Dir<br/>episodes/, models/<br/>[Container]")]
-        end
+    subgraph Process["App process"]
+        ui["Compose UI<br/>MainActivity, AppViewModel"]
+        play["PlaybackService<br/>Media3 foreground service"]
+        work["WorkManager jobs<br/>refresh, cleanup, model download"]
+        ai["AI runtime<br/>AiRuntime and one active LlmBackend"]
     end
-
-    ui_layer -- "Reads/writes episodes & shows" --> store
-    ui_layer -- "Triggers playback" --> playback
-    ui_layer -- "Requests AI completion" --> ai_engine
-    work_layer -- "Refreshes feeds, downloads, cleans" --> store
-    work_layer -- "Writes episode audio" --> files
-    playback -- "Reads audio files" --> files
-    ai_engine -- "Reads model files" --> files
+    subgraph Storage["Private app storage"]
+        db[("SQLite<br/>recall-pods.db, v4")]
+        audio["files/episodes/<br/>audio"]
+        models["files/models/<br/>.litertlm files"]
+        logs["files/logs/<br/>up to 32 KiB of events"]
+        prefs["SharedPreferences<br/>settings, crash guard"]
+    end
+    ui --> play
+    ui --> work
+    ui --> ai
+    ui --> db
+    play --> db
+    play --> audio
+    work --> db
+    work --> audio
+    work --> models
+    ai --> db
+    ai --> models
+    ai --> prefs
+    ui --> logs
 ```
 
-### <a id="c3-component"></a>3.3 C3 — Component Diagram
+### <a id="c3-component"></a>1.3 C3 — Packages
+
+*Board:* [c3-components.excalidraw.md](./diagrams/c3-components.excalidraw.md)
 
 ```mermaid
 flowchart TB
-    subgraph ModuleBoundary["app.recall.pods"]
-        subgraph UI["ui"]
-            screens["Compose Screens & ViewModels"]
-            player_ui["Player Controls"]
-            model_actions["ModelActions"]
-            log_dialog["LogReportDialog"]
-            report_dialog["ReportDialog"]
-        end
+    ui["ui<br/>screens and state"]
+    work["work<br/>background jobs"]
+    ai["ai<br/>backends, Ask, summaries"]
+    play["play<br/>playback"]
+    data["data<br/>store, sync, cleanup"]
+    diag["diag<br/>logs and error text"]
+    feed["feed<br/>RSS and HTTP"]
+    policy["policy<br/>retention and network rules"]
+    model["model<br/>data classes"]
 
-        subgraph AI["ai"]
-            llm_backend["LlmBackend (interface)"]
-            ai_runtime["AiRuntime (singleton)"]
-            ai_session["AiSession"]
-            mlkit["MlKitGenAiBackend"]
-            litertlm["LiteRtLmBackend"]
-            local_http["LocalHttpBackend"]
-            crash_guard["CrashGuard"]
-            model_catalog["ModelCatalog"]
-            server_policy["ServerPolicy"]
-            transcripts["Transcripts (BM25)"]
-            prompt_budget["PromptBudget"]
-            ai_features["Features (Summarizer, Ask)"]
-            device_profiler["DeviceProfiler"]
-            ai_report["AiReport"]
-        end
-
-        subgraph DATA["data"]
-            store_comp["Store (Room/SQLite)"]
-            sync_comp["Sync"]
-            memory_saver["MemorySaver"]
-        end
-
-        subgraph FEED["feed"]
-            feed_parser["FeedParser"]
-            net_comp["Net"]
-        end
-
-        subgraph MODEL["model"]
-            episode["Episode"]
-            show["Show"]
-            text_source["TextSource"]
-        end
-
-        subgraph POLICY["policy"]
-            retention["Retention"]
-            download_policy["DownloadPolicy"]
-            download_gate["DownloadGate"]
-        end
-
-        subgraph PLAY["play"]
-            playback_service["PlaybackService"]
-            playback_files["PlaybackFiles"]
-        end
-
-        subgraph DIAG["diag"]
-            app_logs["AppLogs"]
-            error_text["ErrorText"]
-        end
-
-        subgraph WORK["work"]
-            refresh_worker["RefreshWorker"]
-            cleanup_worker["CleanupWorker"]
-            model_download_worker["ModelDownloadWorker"]
-        end
-    end
-
-    screens --> sync_comp
-    screens --> ai_features
-    player_ui --> playback_service
-    model_actions --> ai_runtime
-    log_dialog --> app_logs
-    report_dialog --> ai_report
-
-    ai_features --> ai_runtime
-    ai_runtime --> llm_backend
-    llm_backend --> mlkit
-    llm_backend --> litertlm
-    llm_backend --> local_http
-    ai_runtime --> crash_guard
-    ai_runtime --> model_catalog
-    ai_session --> llm_backend
-    server_policy --> local_http
-
-    sync_comp --> store_comp
-    sync_comp --> feed_parser
-    sync_comp --> net_comp
-    sync_comp --> memory_saver
-    sync_comp --> retention
-    sync_comp --> download_gate
-    memory_saver --> retention
-    memory_saver --> playback_files
-
-    refresh_worker --> sync_comp
-    cleanup_worker --> memory_saver
-    model_download_worker --> net_comp
-    model_download_worker --> download_gate
-
-    playback_service --> playback_files
-    playback_service --> store_comp
-
-    transcripts --> store_comp
-    prompt_budget --> ai_features
+    ui --> work
+    ui --> ai
+    ui --> play
+    work --> ai
+    work --> data
+    ai --> data
+    data --> ai
+    play --> data
+    data --> play
+    data --> diag
+    diag --> ai
+    data --> feed
+    data --> policy
+    diag --> feed
+    diag --> policy
+    feed --> model
 ```
 
----
+Arrows are imports. To stay readable, the diagram leaves out direct imports that skip a layer, such as `ui` to `data`.
+Two pairs of packages import each other, and there is a longer loop through `diag`. This is
+[`POD-TD-01`](./tech-debt.okf.md#td-01), and [`POD-ADR-009`](./decisions/adr-009-one-way-packages.okf.md) proposes the fix.
 
-## 4. Component Responsibilities & Code Mapping
+## 2. Key flows
 
-| Component (C3) | Code Path | Responsibility | Allowed Dependencies | Forbidden Dependencies |
-| :--- | :--- | :--- | :--- | :--- |
-| **UI** | `ui/` | Compose screens, ViewModels, player controls, model selection, log/report dialogs | `ai/`, `data/`, `play/`, `model/`, `diag/` | `work/` internals, direct network calls |
-| **AI** | `ai/` | Provider-agnostic inference, crash guard, model catalog, BM25 search, prompt budgeting, server policy, AI reporting | `model/`, `diag/`, `policy/` | `ui/`, `work/`, `play/` |
-| **Data** | `data/` | Persistence (Store), feed refresh orchestration (Sync), storage cleanup (MemorySaver) | `model/`, `feed/`, `policy/`, `ai/` (Transcripts), `diag/` | `ui/`, `work/`, `play/` |
-| **Feed** | `feed/` | RSS/Atom parsing, HTTP fetch and download | Standard library, OkHttp | `ui/`, `ai/`, `data/`, `play/` |
-| **Model** | `model/` | Pure data classes: Episode, Show, TextSource | No dependencies | All other packages |
-| **Policy** | `policy/` | Retention rules, download network gating | `model/` | `ui/`, `ai/`, `data/`, `play/`, `work/` |
-| **Play** | `play/` | Media3 playback service, file protection for loaded episodes | `model/` | `ui/`, `ai/`, `data/`, `work/` |
-| **Diag** | `diag/` | Structured event logging, error text sanitization | No dependencies on other app packages | All other packages |
-| **Work** | `work/` | WorkManager workers: feed refresh, cleanup, model download | `data/`, `policy/`, `feed/`, `ai/` | `ui/`, `play/` |
+### <a id="flow-ask"></a>2.1 Ask a question
 
----
+```mermaid
+sequenceDiagram
+    actor L as Listener
+    participant VM as AppViewModel
+    participant A as Ask
+    participant S as Store
+    participant R as AiRuntime
+    participant B as LlmBackend
 
-## 5. Cross-Cutting Architectural Concerns
+    L->>VM: question
+    VM->>A: askStream
+    loop pages of 2,000 chunks
+        A->>S: chunkTextPage
+        S-->>A: chunk text
+        A->>A: BM25 score
+    end
+    alt nothing matches
+        A-->>L: "I could not find anything"
+    else up to 5 excerpts
+        A->>R: session
+        R-->>A: backend fixed for this job
+        A->>A: fit question and excerpts to the context
+        A-->>L: numbered sources
+        A->>B: streamComplete
+        loop while the settings are unchanged
+            B-->>A: text so far
+            A-->>L: answer with [n] citations
+        end
+    end
+```
 
-- **Authentication & Authorization:** The app has no multi-tenant auth. The listener's chosen server URL and optional API key are stored in `AiPreferences` and pinned per job via `AiSession`. `ServerPolicy` ensures keys and text reach only the origin the listener selected.
-- **Error Handling Strategy:** Domain errors (e.g., `AiSettingsChanged`) are typed exceptions. Infrastructure errors are caught at the `Sync` and worker boundaries, logged as event codes via `AppLogs`, and surfaced to the user through `ErrorText.describe`.
-- **Idempotency & Concurrency Control:** `Sync` uses a single `Mutex` so that cleanup, feed refresh, and download cannot interleave. Episode and show IDs are never reused (`POD-ADR-004`). `AiRuntime` uses a `Mutex` for backend switching and an `AtomicLong` generation counter to detect settings changes mid-job.
-- **Observability Hook Points:** `diag/AppLogs` records structured event codes (never free text, per `POD-ADR-008`). `ErrorText` sanitizes exceptions for user-facing display. `AiRuntime.lastStats` exposes inference throughput. The `LogReportDialog` lets the listener review and share logs after explicit consent.
+### <a id="flow-download"></a>2.2 Model download
 
----
+```mermaid
+stateDiagram-v2
+    [*] --> Queued: tap Download
+    Queued --> Failed: not enough storage
+    Queued --> Waiting: network not allowed
+    Waiting --> Queued: network or setting allows it
+    Queued --> Downloading
+    Downloading --> Waiting: network or setting changes, .part kept
+    Downloading --> Waiting: network error, up to 20 failures
+    Downloading --> Paused: Pause, .part kept
+    Paused --> Queued: Download again
+    Downloading --> Checking: all bytes received
+    Downloading --> Failed: refused, or 20 failures
+    Checking --> Failed: wrong SHA-256, file deleted
+    Checking --> Ready: match, .verified written
+    Ready --> [*]
+    Failed --> [*]
+```
 
-## 6. Traceability Matrix (Product → Architecture → Decisions)
+### <a id="flow-crash-guard"></a>2.3 Starting a model safely
 
-| Product Req ID | Architectural Component(s) | Governing Decision |
+```mermaid
+flowchart TD
+    Start["Start a model"] --> Pick["Next accelerator<br/>GPU then CPU, or CPU only on an emulator"]
+    Pick --> Mark["Save a marker to disk"]
+    Mark --> Init{"Native start"}
+    Init -- "works" --> Clear["Clear the marker"] --> Run["Generate"]
+    Init -- "error, more to try" --> Fail["Mark this one failed"] --> Pick
+    Init -- "error on CPU" --> Msg["Explain what to do"]
+    Init -- "process dies" --> Next["Next launch finds the marker"]
+    Next --> Crash{"Was it a crash<br/>or a freeze?"}
+    Crash -- "yes" --> Block["Skip that accelerator,<br/>or that file if on CPU"]
+    Crash -- "no" --> Ignore["Clear the marker"]
+```
+
+### <a id="flow-privacy"></a>2.4 Where private data can go
+
+```mermaid
+flowchart LR
+    subgraph Phone["Stays on the phone"]
+        lib["Library, positions,<br/>transcripts, summaries"]
+        key["API key and its origin"]
+        log["Event-code log"]
+    end
+    lib -- "question and excerpts" --> pick{"Selected AI"}
+    pick -- "LiteRT-LM or Gemini Nano" --> local["Runs on the phone"]
+    pick -- "own server" --> pol{"ServerPolicy"}
+    key --> pol
+    pol -- "allowed address and matching origin" --> srv["That server only,<br/>no redirects"]
+    pol -- "anything else" --> stop["Nothing is sent"]
+    log -- "listener reviews it" --> mail["Email draft or clipboard"]
+```
+
+## 3. Quality targets
+
+| ID | Target | How | Evidence |
+| :--- | :--- | :--- | :--- |
+| <a id="nfr-01"></a>`POD-NFR-01` | Private text and keys never reach an unintended host or log | `ServerPolicy`, `AiSession`, event codes | [`POD-TC-09`](./test-spec.okf.md#tc-09), [`POD-TC-10`](./test-spec.okf.md#tc-10) |
+| <a id="nfr-02"></a>`POD-NFR-02` | Search doesn't freeze the screen in a large library | Pages read on IO, scored off the main thread | 50,000 chunks took 1.5 s on an emulator debug build, down from about 14.6 s (#4). Not timed on a phone |
+| <a id="nfr-03"></a>`POD-NFR-03` | A native crash doesn't repeat on every launch | Crash guard | [`POD-TC-13`](./test-spec.okf.md#tc-13) |
+| <a id="nfr-04"></a>`POD-NFR-04` | Models don't hold memory when idle | Unloaded after 150 s idle, in the background and on low memory | Code only. No automated test |
+| <a id="nfr-05"></a>`POD-NFR-05` | Usable at 200% text and 360 dp width | Reflowing actions, 48 dp targets | Manual emulator checks (#1) |
+| <a id="nfr-06"></a>`POD-NFR-06` | One response can't exhaust memory | Limits of 24 MB for feeds and 8 MB for other text, after decompression | [`POD-TC-05`](./test-spec.okf.md#tc-05) |
+
+## <a id="component-mapping"></a>4. Package responsibilities
+
+| Package | Owns | Notable types |
 | :--- | :--- | :--- |
-| `POD-REQ-01` | `data/Sync`, `policy/Retention`, `feed/FeedParser`, `work/RefreshWorker` | Not recorded |
-| `POD-REQ-02` | `data/MemorySaver`, `policy/Retention`, `play/PlaybackFiles`, `work/CleanupWorker` | Not recorded |
-| `POD-REQ-03` | `play/PlaybackService`, `play/PlaybackFiles`, `ui/Player` | Not recorded |
-| `POD-REQ-04` | `ai/Features` (Summarizer), `ai/PromptBudget` | Not recorded |
-| `POD-REQ-05` | `ai/Features` (Ask), `ai/Transcripts` (BM25) | `POD-ADR-003` |
-| `POD-REQ-06` | `ai/LlmBackend`, `ai/AiRuntime`, `ai/DeviceProfiler`, `ui/ModelActions` | `POD-ADR-001` |
-| `POD-REQ-07` | `work/ModelDownloadWorker`, `feed/Net`, `ai/ModelCatalog` | `POD-ADR-006` |
-| `POD-REQ-08` | `policy/DownloadPolicy`, `policy/DownloadGate` | `POD-ADR-005` |
-| `POD-REQ-09` | `ai/ServerPolicy`, `ai/LocalHttpBackend`, `ai/AiRuntime` (AiSession) | `POD-ADR-007` |
-| `POD-REQ-10` | `diag/AppLogs`, `diag/ErrorText`, `ui/LogReportDialog` | `POD-ADR-008` |
-| `POD-REQ-11` | `ai/AiReport`, `ui/ReportDialog` | Not recorded |
+| `ui` | Screens, navigation, messages, player connection | `AppViewModel`, `ModelActions` |
+| `work` | Scheduling, retry and foreground work | `RefreshWorker`, `CleanupWorker`, `ModelDownloadWorker` |
+| `ai` | Backends, device fit, prompts, search ranking, reports | `LlmBackend`, `AiRuntime`, `Ask`, `Summarizer`, `CrashGuard` |
+| `play` | Media session, saved positions, who may load audio | `PlaybackService`, `PlaybackFiles` |
+| `data` | Database, feed sync, file cleanup | `Store`, `Sync`, `MemorySaver` |
+| `diag` | Local log, crash report, plain error messages | `AppLogs`, `ErrorText` |
+| `feed` | RSS parsing, HTTP, directory search, checked downloads | `FeedParser`, `Net` |
+| `policy` | Decisions about files and networks | `Retention`, `DownloadPolicy`, `DownloadGate` |
+| `model` | Data classes with no logic or Android types | `Show`, `Episode`, `Chunk` |
+
+`Sync` holds one lock around refresh, download, cleanup and unfollow, so they can't race over the same files.

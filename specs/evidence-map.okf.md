@@ -12,7 +12,7 @@ aidlc:
   status: "active"
 generated:
   by: "agent/claude-opus-5-6"
-  at: "2026-12-24T17:00:00Z"
+  at: "2026-12-24T18:01:00Z"
 sources:
   - resource: "./history/PLAN.md"
     description: "Architecture and phase plan"
@@ -71,6 +71,7 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | `POD-ADR-006` | Models are pinned to a revision and checked with SHA-256 | `a3dd558`, `2803db1` | `ai/ModelCatalog.kt`, `GraniteCatalogTest` |
 | `POD-ADR-007` | Each AI job stays on one backend; keys are tied to an origin | `b08d534` | `ai/AiRuntime.kt`, `ai/ServerPolicy.kt`, `ServerPolicyTest` |
 | `POD-ADR-008` | Logs hold event codes, never free text | `c089f4f`, `8c9be83` | `diag/AppLogs.kt`, `DownloadAndLogsTest` |
+| `POD-ADR-009` | Packages depend in one direction. Proposed, not built | — | [Brief A1](./briefs/A1/brief.md) |
 
 ## 4. Who wrote what
 
@@ -90,10 +91,11 @@ Sources: commit trailers, pull request descriptions, the briefs, and the owner's
 These have no evidence today. No spec should describe them as done.
 
 - **Release:** the app is a draft in Play Console and production is inactive (owner's console, 2026-12-24).
-- **On-device answers:** no recorded check of answer or summary quality from Gemma 4, Granite or Gemini Nano.
+- **On-device answers:** Gemini Nano set itself up and answered correctly on a Pixel 11 Pro (#5). Quality hasn't been measured for any model, and there is no recorded answer or summary from Gemma 4 or Granite on a phone.
 - **G3 and G5:** Granite 1B is import-only, and no Granite file has been downloaded and run in full.
 - **D1:** the [privacy policy](../docs/legal/privacy-policy.md) still says logs include "recent error messages" and that a Hugging Face token is sent with a download. Since L1 and G4 neither is true for the built-in models.
 - **V1:** the full release checks haven't been recorded for 0.1.3.
 - **Report service:** the receiver's operator, retention and deletion process are undecided in the [Play Console guide](../store-listing/PLAY_CONSOLE_GUIDE.md).
 - **Speech-to-text, semantic search, GGUF models, OPML:** planned in PLAN.md phases 2–5 and not built.
 - **UI tests:** there are no automated Compose or instrumentation tests.
+- **Test-first:** features up to 0.1.3 weren't built test-first. The [TDD plan](./tdd-plan.okf.md#4-the-order-tests-and-code-were-really-written-in) shows the real order.
