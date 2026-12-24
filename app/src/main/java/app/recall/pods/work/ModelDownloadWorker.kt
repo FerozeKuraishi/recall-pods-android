@@ -23,6 +23,7 @@ import androidx.work.WorkerParameters
 import app.recall.pods.R
 import app.recall.pods.ai.AiRuntime
 import app.recall.pods.ai.ModelCatalog
+import app.recall.pods.ai.ModelSpec
 import app.recall.pods.diag.AppLogs
 import app.recall.pods.diag.ErrorText
 import app.recall.pods.feed.DownloadRejected
@@ -54,13 +55,9 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         val dest = ModelCatalog.fileFor(applicationContext, spec)
             ?: return@withContext Result.failure(errorData(ERR_NOT_FILE))
 
-        // Check free disk space (account for any bytes already downloaded in .part).
         val part = File(dest.path + ".part")
-        val remainingNeeded = (spec.sizeBytes - if (part.isFile) part.length() else 0L).coerceAtLeast(0L)
         val freeBytes = StatFs(applicationContext.filesDir.path).availableBytes
-        if (remainingNeeded > 0L && freeBytes < remainingNeeded + 256L * 1024 * 1024) {
-            return@withContext Result.failure(errorData(ERR_NO_SPACE))
-        }
+        if (!hasRoom(spec.sizeBytes, if (part.isFile) part.length() else 0L, freeBytes)) return@withContext Result.failure(errorData(ERR_NO_SPACE))
 
         // Check download policy before starting foreground work.
         if (DownloadPolicy.decision(applicationContext) != NetworkDecision.ALLOWED) {
@@ -73,7 +70,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         try { setForeground(foregroundInfo(spec.displayName, 0, indeterminate = true)) }
         catch (e: IllegalStateException) { Log.w("ModelDownload", "Continuing without a foreground service", e) }
 
-        val token = AiRuntime.settings(applicationContext).hfToken.ifBlank { null }
+        val token = downloadToken(spec, AiRuntime.settings(applicationContext).hfToken)
         var lastEmitMs = 0L
         val gate = DownloadGate.forContext(applicationContext)
 
@@ -85,6 +82,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
                     bearerToken = token,
                     resume = true,
                     expectedSha256 = spec.sha256,
+                    onVerifying = { setProgressAsync(Data.Builder().putString(KEY_MODEL_ID, spec.id).putString(KEY_PHASE, PHASE_VERIFYING).putLong(KEY_DONE, spec.sizeBytes).putLong(KEY_TOTAL, spec.sizeBytes).putInt(KEY_PERCENT, 100).build()) },
                     onProgress = { done, total ->
                         if (isStopped) throw InterruptedException("Download cancelled")
                         gate.check()
@@ -182,6 +180,18 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         const val KEY_PERCENT = "percent"
         const val KEY_ERROR = "error"
         const val KEY_STATUS = "status"
+        const val KEY_PHASE = "phase"
+        const val PHASE_VERIFYING = "verifying"
+
+        /** Public files download without a token. A saved token goes only to a model that needs one. */
+        internal fun downloadToken(spec: ModelSpec, savedToken: String): String? =
+            savedToken.trim().takeIf { spec.requiresToken && it.isNotEmpty() }
+
+        /** Room for the rest of the file plus a 256 MB margin. */
+        internal fun hasRoom(sizeBytes: Long, partBytes: Long, freeBytes: Long): Boolean {
+            val remaining = (sizeBytes - partBytes).coerceAtLeast(0L)
+            return remaining == 0L || freeBytes >= remaining + 256L * 1024 * 1024
+        }
         private const val CHANNEL_ID = "model_downloads"
         private const val NOTIF_ID = 4201
         internal const val MAX_ATTEMPTS = 20

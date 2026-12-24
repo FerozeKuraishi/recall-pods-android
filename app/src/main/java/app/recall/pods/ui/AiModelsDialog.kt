@@ -444,9 +444,9 @@ internal fun ModelActions(spec: ModelSpec, ui: ModelUi, vm: AppViewModel, onConf
             ModelAction.USE -> PrimaryButton("Use", { vm.selectModel(spec.id) })
             ModelAction.DOWNLOAD -> PrimaryButton(
                 if (spec.sizeBytes > 0L) "Download ${formatBytes(spec.sizeBytes)}" else "Download",
-                { vm.selectModel(spec.id); vm.downloadModel(spec) }, icon = Icons.Default.Download,
+                { vm.downloadModel(spec) }, icon = Icons.Default.Download,
             )
-            ModelAction.SETUP_SYSTEM -> PrimaryButton("Set up system AI", { vm.selectModel(spec.id); vm.downloadModel(spec) })
+            ModelAction.SETUP_SYSTEM -> PrimaryButton("Set up system AI", { vm.downloadModel(spec) })
             ModelAction.IMPORT -> ImportButton(vm, primary = true)
             ModelAction.CONFIGURE -> PrimaryButton(if (spec.id == vm.activeModel.id) "Change server" else "Set up a server", onConfigure)
             ModelAction.PAUSE -> QuietButton("Pause", { vm.cancelModelDownload() })

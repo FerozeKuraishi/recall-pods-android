@@ -2,6 +2,7 @@ package app.recall.pods.ui
 
 import android.app.Application
 import android.net.Uri
+import android.os.StatFs
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.getValue
@@ -132,6 +133,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     var downloadingModelId by mutableStateOf<String?>(null); private set
     var modelDownloadQueued by mutableStateOf(false); private set
+    var modelVerifying by mutableStateOf(false); private set
     var modelProgress by mutableStateOf<Float?>(null); private set
     var modelDownloadedBytes by mutableStateOf(0L); private set
     var modelTotalBytes by mutableStateOf(0L); private set
@@ -343,6 +345,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             downloadQueued = modelDownloadQueued,
             network = networkDecision,
             partialBytes = partialModels[spec.id] ?: 0L,
+            verifying = modelVerifying,
         ),
     )
 
@@ -353,6 +356,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (info == null) {
                     downloadingModelId = null
                     modelDownloadQueued = false
+                    modelVerifying = false
                     modelProgress = null
                     followedWorkId = null
                     lastObservedWorkState = null
@@ -366,6 +370,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         val pct = info.progress.getInt(ModelDownloadWorker.KEY_PERCENT, 0)
                         downloadingModelId = id
                         modelDownloadQueued = info.state == WorkInfo.State.ENQUEUED
+                        modelVerifying = info.state == WorkInfo.State.RUNNING && info.progress.getString(ModelDownloadWorker.KEY_PHASE) == ModelDownloadWorker.PHASE_VERIFYING
                         modelDownloadedBytes = done
                         modelTotalBytes = total
                         modelProgress = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else pct / 100f
@@ -374,10 +379,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         val wasRunning = info.id == followedWorkId && (lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED)
                         downloadingModelId = null
                         modelDownloadQueued = false
+                        modelVerifying = false
                         modelProgress = null
                         if (wasRunning) {
-                            postInfo("Model downloaded and ready on device.")
-                            refreshAiState()
+                            onModelDownloaded(info.outputData.getString(ModelDownloadWorker.KEY_MODEL_ID) ?: ModelDownloadWorker.modelIdOf(info))
                             reloadStorage()
                         }
                     }
@@ -385,6 +390,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                         val wasRunning = info.id == followedWorkId && (lastObservedWorkState == WorkInfo.State.RUNNING || lastObservedWorkState == WorkInfo.State.ENQUEUED)
                         downloadingModelId = null
                         modelDownloadQueued = false
+                        modelVerifying = false
                         modelProgress = null
                         if (wasRunning) {
                             val name = ModelDownloadWorker.modelIdOf(info)?.let { id -> catalog.firstOrNull { it.id == id }?.displayName } ?: "the model"
@@ -395,6 +401,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     WorkInfo.State.CANCELLED -> {
                         downloadingModelId = null
                         modelDownloadQueued = false
+                        modelVerifying = false
                         modelProgress = null
                     }
                     else -> {}
@@ -613,6 +620,13 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             postInfo("Import ${spec.fileName ?: "a model file"} from storage to use ${spec.displayName}.")
             return
         }
+        val dest = ModelCatalog.fileFor(app, spec)
+        val partBytes = dest?.let { File(it.path + ".part").length() } ?: 0L
+        val freeBytes = runCatching { StatFs(app.filesDir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        if (!ModelDownloadWorker.hasRoom(spec.sizeBytes, partBytes, freeBytes)) {
+            postNotice(ModelDownloadWorker.failureText(ModelDownloadWorker.ERR_NO_SPACE, 0, spec.displayName), isError = true)
+            return
+        }
         if (!confirmedDataPlan && DownloadPolicy.usesDataPlan(DownloadPolicy.currentFacts(app), wifiOnlyDownloads)) { meteredDownloadPrompt = spec; return }
         downloadingModelId = spec.id
         modelProgress = 0f
@@ -628,9 +642,30 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         ModelDownloadWorker.cancel(app)
         downloadingModelId = null
         modelDownloadQueued = false
+        modelVerifying = false
         modelProgress = null
         postInfo("Model download paused. Partial progress is kept for resume.")
         refreshAiState()
+    }
+
+    /** A model file finished downloading and passed its checksum. It replaces the current model only if that one does not work. */
+    private fun onModelDownloaded(modelId: String?) {
+        viewModelScope.launch {
+            val spec = modelId?.let { id -> catalog.firstOrNull { it.id == id } }
+            val verified = spec != null && withContext(Dispatchers.IO) {
+                ModelCatalog.fileFor(app, spec)?.let { ModelCatalog.isVerified(it, spec) } ?: false
+            }
+            val activeReady = backendStatus is BackendStatus.Ready && activeModel.id != spec?.id
+            if (spec != null && spec.id != activeModel.id && switchAfterDownload(activeReady, verified)) {
+                withContext(Dispatchers.IO) { AiRuntime.switchModel(app, spec.id) }
+                postInfo("${spec.displayName} is downloaded and checked. Ask and Summarize use it now.")
+            } else if (spec != null && spec.id != activeModel.id) {
+                postInfo("${spec.displayName} is downloaded and checked. Tap Use to switch to it.")
+            } else {
+                postInfo("${spec?.displayName ?: "The model"} is downloaded and ready on this phone.")
+            }
+            refreshAiState()
+        }
     }
 
     fun confirmMeteredDownload() { val spec = meteredDownloadPrompt ?: return; meteredDownloadPrompt = null; downloadModel(spec, confirmedDataPlan = true) }

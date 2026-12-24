@@ -2,11 +2,13 @@ package app.recall.pods
 
 import app.recall.pods.ai.BackendStatus
 import app.recall.pods.ai.Compatibility
+import app.recall.pods.ai.ModelCatalog
 import app.recall.pods.ai.ModelSpec
 import app.recall.pods.ai.RuntimeKind
 import app.recall.pods.ui.ModelAction
 import app.recall.pods.ui.ModelState
 import app.recall.pods.ui.modelUi
+import app.recall.pods.ui.switchAfterDownload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -141,5 +143,65 @@ class ModelActionsTest {
             downloadQueued = false, network = app.recall.pods.policy.NetworkDecision.ALLOWED, partialBytes = 1_000_000))
         assertEquals(ModelAction.DOWNLOAD, ui.primary)
         assertTrue(ui.note!!.contains("Paused at"))
+    }
+
+    @Test fun `a download being checked shows progress and offers no pause`() {
+        val verifying = modelUi(ModelState(file, false, false, Compatibility.COMPATIBLE, null, "file", false, verifying = true))
+        assertTrue(verifying.progress)
+        assertNull(verifying.primary)
+        assertTrue(verifying.note!!.contains("Checking the download"))
+
+        val otherVerifying = modelUi(ModelState(file, false, false, Compatibility.COMPATIBLE, null, "other", false, verifying = true))
+        assertTrue(otherVerifying.note!!.contains("Another model is downloading"))
+    }
+
+    @Test fun `the 350M row offers Download then Use`() {
+        val spec = ModelCatalog.builtIn.first { it.id == ModelCatalog.GRANITE_4_350M_ID }
+        assertEquals(ModelAction.DOWNLOAD, state(spec).primary)
+
+        val installed = state(spec, installed = true)
+        assertEquals(ModelAction.USE, installed.primary)
+        assertEquals(ModelAction.DELETE, installed.secondary)
+
+        val chosen = state(spec, selected = true, installed = true, status = BackendStatus.Ready)
+        assertEquals("Selected · ready", chosen.label)
+        assertNull(chosen.primary)
+    }
+
+    @Test fun `the 1B row stays import-only`() {
+        val spec = ModelCatalog.builtIn.first { it.id == ModelCatalog.GRANITE_4_1B_ID }
+        assertEquals(ModelAction.IMPORT, state(spec).primary)
+        assertEquals(ModelAction.IMPORT, state(spec, download = ModelCatalog.GRANITE_4_350M_ID).primary)
+    }
+
+    @Test fun `another active download blocks a second one`() {
+        val spec = ModelCatalog.builtIn.first { it.id == ModelCatalog.GRANITE_4_350M_ID }
+        val ui = state(spec, download = ModelCatalog.GEMMA_4_E2B_ID)
+        assertNull(ui.primary)
+        assertFalse(ui.progress)
+        assertTrue(ui.note!!.contains("Another model is downloading"))
+    }
+
+    @Test fun `an unavailable runtime offers neither download nor use`() {
+        val spec = ModelCatalog.builtIn.first { it.id == ModelCatalog.GRANITE_4_350M_ID }
+        val ui = state(spec, compatibility = Compatibility.UNSUPPORTED, status = BackendStatus.Unavailable("No LiteRT-LM on this phone."))
+        assertNull(ui.primary)
+        assertTrue(ui.note!!.contains("No LiteRT-LM on this phone."))
+    }
+
+    @Test fun `an imported file can be used or deleted and never downloaded`() {
+        val imported = ModelSpec("imported:x.litertlm", "x", "Imported · LiteRT-LM", RuntimeKind.LITERT_LM,
+            fileName = "x.litertlm", sizeBytes = 50_000_000)
+        val installed = state(imported, installed = true)
+        assertEquals(ModelAction.USE, installed.primary)
+        assertEquals(ModelAction.DELETE, installed.secondary)
+        assertEquals(ModelAction.IMPORT, state(imported).primary)
+    }
+
+    @Test fun `a working model is never replaced after a download`() {
+        assertFalse(switchAfterDownload(activeReady = true, downloadedVerified = true))
+        assertTrue(switchAfterDownload(activeReady = false, downloadedVerified = true))
+        assertFalse(switchAfterDownload(activeReady = false, downloadedVerified = false))
+        assertFalse(switchAfterDownload(activeReady = true, downloadedVerified = false))
     }
 }

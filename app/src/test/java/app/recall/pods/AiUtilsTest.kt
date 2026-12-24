@@ -7,6 +7,7 @@ import app.recall.pods.ai.Summarizer
 import app.recall.pods.ai.cleanModelOutput
 import app.recall.pods.feed.DownloadRejected
 import app.recall.pods.feed.Net
+import app.recall.pods.work.ModelDownloadWorker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -165,6 +166,101 @@ class AiUtilsTest {
             try {
                 Net.download("http://127.0.0.1:${server.localPort}/model", File(dir, "m"), bearerToken = "hf_dummy")
                 assertNull("the token went over plain http", auth)
+            } finally { dir.deleteRecursively() }
+        }
+    }
+
+    @Test fun publicModelsDownloadWithoutAToken() {
+        val withUrl = ModelCatalog.builtIn.filter { it.downloadUrl != null }
+        assertTrue(withUrl.isNotEmpty())
+        for (spec in withUrl) {
+            assertFalse("${spec.id} should not require a token", spec.requiresToken)
+            assertNull("${spec.id} should not need a token", ModelDownloadWorker.downloadToken(spec, "hf_saved"))
+        }
+        val copy = withUrl.first().copy(requiresToken = true)
+        assertEquals("hf_saved", ModelDownloadWorker.downloadToken(copy, " hf_saved "))
+        assertNull(ModelDownloadWorker.downloadToken(copy, "  "))
+    }
+
+    @Test fun aPublicDownloadSendsNoAuthorizationHeader() {
+        val publicSpec = ModelCatalog.builtIn.first { it.id == ModelCatalog.GRANITE_4_350M_ID }
+        val dir = Files.createTempDirectory("recall-public").toFile()
+        ServerSocket(0, 5, InetAddress.getLoopbackAddress()).use { server ->
+            var auth: String? = "not read"
+            thread(isDaemon = true) {
+                runCatching {
+                    server.accept().use { socket ->
+                        val lines = socket.getInputStream().bufferedReader().let { r -> generateSequence { r.readLine()?.takeIf { it.isNotEmpty() } }.toList() }
+                        auth = lines.firstOrNull { it.startsWith("Authorization:", true) }
+                        socket.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc".toByteArray()); flush() }
+                    }
+                }
+            }
+            try {
+                val dest = File(dir, "m")
+                Net.download("http://127.0.0.1:${server.localPort}/model", dest,
+                    bearerToken = ModelDownloadWorker.downloadToken(publicSpec, "hf_dummy"))
+                assertNull("no Authorization header should be sent for a public model", auth)
+                assertEquals("abc", dest.readText())
+            } finally { dir.deleteRecursively() }
+        }
+    }
+
+    @Test fun storageIsCheckedBeforeDownloading() {
+        val mib = 1024L * 1024
+        assertFalse(ModelDownloadWorker.hasRoom(500 * mib, 0, 700 * mib))
+        assertTrue(ModelDownloadWorker.hasRoom(500 * mib, 0, 756 * mib))
+        assertTrue(ModelDownloadWorker.hasRoom(500 * mib, 400 * mib, 356 * mib))
+        assertFalse(ModelDownloadWorker.hasRoom(500 * mib, 400 * mib, 355 * mib))
+        assertTrue(ModelDownloadWorker.hasRoom(500 * mib, 500 * mib, 0))
+        assertTrue(ModelDownloadWorker.hasRoom(500 * mib, 600 * mib, 0))
+        val text = ModelDownloadWorker.failureText(ModelDownloadWorker.ERR_NO_SPACE, 0, "IBM Granite 4.0 350M")
+        assertTrue(text, text.contains("Not enough free storage"))
+        assertTrue(text, text.contains("IBM Granite 4.0 350M"))
+    }
+
+    @Test fun aWrongHashIsReportedAndCheckingIsAnnounced() {
+        val dir = Files.createTempDirectory("recall-verify").toFile()
+        ServerSocket(0, 5, InetAddress.getLoopbackAddress()).use { server ->
+            thread(isDaemon = true) {
+                runCatching {
+                    while (true) server.accept().use { socket ->
+                        val request = socket.getInputStream().bufferedReader()
+                        while (!request.readLine().isNullOrEmpty()) { /* skip headers */ }
+                        socket.getOutputStream().apply {
+                            write("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc".toByteArray())
+                            flush()
+                        }
+                    }
+                }
+            }
+            try {
+                val url = "http://127.0.0.1:${server.localPort}/model"
+
+                var verifyingCount = 0
+                val good = File(dir, "good")
+                Net.download(url, good, expectedSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                    onVerifying = { verifyingCount++ })
+                assertEquals(1, verifyingCount)
+                assertEquals("abc", good.readText())
+
+                verifyingCount = 0
+                val bad = File(dir, "bad")
+                assertThrows(DownloadRejected::class.java) {
+                    Net.download(url, bad, expectedSha256 = "0".repeat(64), onVerifying = { verifyingCount++ })
+                }
+                assertEquals(1, verifyingCount)
+                assertFalse(bad.exists())
+                assertFalse(File(bad.path + ".part").exists())
+
+                verifyingCount = 0
+                val noSha = File(dir, "noSha")
+                Net.download(url, noSha, expectedSha256 = null, onVerifying = { verifyingCount++ })
+                assertEquals(0, verifyingCount)
+                assertEquals("abc", noSha.readText())
+
+                val text = ModelDownloadWorker.failureText(ModelDownloadWorker.ERR_CHECKSUM, 0, "M")
+                assertTrue(text, text.contains("damaged"))
             } finally { dir.deleteRecursively() }
         }
     }
