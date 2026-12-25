@@ -4,7 +4,7 @@ Effective date: 2026-12-24
 
 Contact: recallpodssupport@gmail.com
 
-Recall Pods is an Android podcast app. It has no account and no ads. The developer runs no server that receives your subscriptions, listening history or questions. The developer receives something from the app only when you choose to send a report about an AI response, as described below.
+Recall Pods is an Android podcast app. It has no account and no ads. The developer runs no server that receives your subscriptions, listening history or questions. The developer receives something from you only when you choose to send an email, as described below.
 
 ## What stays on your phone
 
@@ -34,11 +34,9 @@ Android's built-in AI uses Google's ML Kit, which runs the model on your phone. 
 
 ## Reporting an AI response
 
-If you report an AI response, the app sends a report to the developer's report service over an encrypted connection. The report contains your reason, your note if you add one, the AI response, the model name, the app version and a random report number. Before you send it, the app shows exactly what will be sent.
+If you report an AI response, the app opens your email app with a draft to the contact email above. The draft contains your reason, your note if you add one, the AI response, the model name and the app version. You can read and change it first, and nothing is sent unless you send that email.
 
-Your question, your subscriptions and your settings are not added to the report. An AI response can repeat details from your question, so check it before you send. Reports are used only to review and improve the app's AI features.
-
-You can also choose to email a report instead. The app then opens your email app with a draft to the contact email above, and nothing is sent unless you send that email.
+Your question, your subscriptions and your settings are not added to the report. An AI response can repeat details from your question, so check it before you send. Your email provider handles the email like any other. Reports are used only to review and improve the app's AI features.
 
 ## Sending diagnostic logs
 
