@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Recall Pods — Foreground Service Demo</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #F8F7F2;
+      color: #243A30;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 20px;
+      line-height: 1.5;
+    }
+    h1 { font-family: Georgia, serif; font-weight: 400; margin-bottom: 8px; }
+    p, li { color: #4A5A52; }
+    .player {
+      margin: 24px 0;
+      text-align: center;
+      background: #FFFEFA;
+      border: 1px solid #DDDFD4;
+      border-radius: 16px;
+      padding: 20px;
+    }
+    video { max-width: 360px; width: 100%; border-radius: 12px; background: #181F1C; }
+    code { background: #EDEFE4; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+    a { color: #285543; }
+  </style>
+</head>
+<body>
+  <h1>Recall Pods — Foreground Service Demo</h1>
+  <p>Package: <code>app.recall.pods</code> · Demo recording for Google Play Console review.</p>
+
+  <div class="player">
+    <video controls playsinline preload="metadata" src="./fgs-demo.mp4"></video>
+    <p><a href="./fgs-demo.mp4">Download MP4 directly</a></p>
+  </div>
+
+  <ul>
+    <li><strong>0:00–0:08 — <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code>:</strong> Plays a podcast episode in the background with Android system media notification controls, seek/pause buttons, and Bluetooth/speaker audio output switching (<code>This phone</code>).</li>
+    <li><strong>0:16–0:44 — <code>FOREGROUND_SERVICE_DATA_SYNC</code>:</strong> User initiates an offline AI model download (IBM Granite 4.0 350M, 468.2 MB) and leaves the app; a live foreground progress notification keeps the download visible and running.</li>
+  </ul>
+</body>
+</html>
