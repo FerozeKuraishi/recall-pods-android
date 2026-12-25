@@ -55,7 +55,7 @@ Features take an `AiSession` from `AiRuntime.session()`. It fixes the backend fo
 | <a id="ep-05"></a>`POD-EP-05` | `GET` model file at a pinned Hugging Face revision | `Range` when resuming. No token for built-in models | Model download |
 | <a id="ep-06"></a>`POD-EP-06` | `GET {server}/api/tags`, then `/v1/models` if that gives nothing | API key, if allowed | Checking a server |
 | <a id="ep-07"></a>`POD-EP-07` | `POST {server}/v1/chat/completions` | Model, system text, prompt, temperature, `stream: true`; API key, if allowed | Ask, summaries, search rewording |
-| <a id="ep-08"></a>`POD-EP-08` | `POST` to the `RECALL_REPORT_URL` set at build time | Six fields: `kind`, `reason`, `note`, `output`, `model`, `appVersion`; an `Idempotency-Key` | The listener sends a report |
+| <a id="ep-08"></a>`POD-EP-08` | `POST` to the `RECALL_REPORT_URL` set at build time. Not set for 0.1.3, so the app opens an email draft | Six fields: `kind`, `reason`, `note`, `output`, `model`, `appVersion`; an `Idempotency-Key` | The listener sends a report |
 
 Google's ML Kit library makes its own requests, which the app doesn't control.
 

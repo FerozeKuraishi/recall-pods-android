@@ -94,7 +94,7 @@ These have no evidence today. No spec should describe them as done.
 - **On-device answers:** Gemini Nano set itself up and answered correctly on a Pixel 11 Pro (#5). Quality hasn't been measured for any model, and there is no recorded answer or summary from Gemma 4 or Granite on a phone.
 - **G3 and G5:** Granite 1B is import-only, and no Granite file has been downloaded and run in full.
 - **V1:** the full release checks haven't been recorded for 0.1.3.
-- **Report service:** the receiver's operator, retention and deletion process are undecided in the [Play Console guide](../store-listing/PLAY_CONSOLE_GUIDE.md).
+- **AI reports:** the owner chose email on 2026-12-24. The app can also post to a report service, but none is set up.
 - **Speech-to-text, semantic search, GGUF models, OPML:** planned in PLAN.md phases 2–5 and not built.
 - **UI tests:** there are no automated Compose or instrumentation tests.
 - **Test-first:** features up to 0.1.3 weren't built test-first. The [TDD plan](./tdd-plan.okf.md#4-the-order-tests-and-code-were-really-written-in) shows the real order.

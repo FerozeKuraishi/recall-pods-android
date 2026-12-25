@@ -43,7 +43,7 @@ The 12 testers and 14 days are Google's rule for new personal accounts, as recor
 ## 2. Release checklist
 
 1. Raise `versionCode` and `versionName`.
-2. Set `RECALL_STORE_FILE`, `RECALL_STORE_PASSWORD` and `RECALL_REPORT_URL` outside the repository. The build stops without a valid report address.
+2. Set `RECALL_STORE_FILE` and `RECALL_STORE_PASSWORD` outside the repository. Reports go by email, so add `-PRECALL_ALLOW_MISSING_REPORT_URL=true` to the build.
 3. Run `./gradlew :app:testDebugUnitTest :app:lintRelease :app:bundleRelease`.
 4. Check signing, 16 KB alignment, a clean install, an upgrade, and background playback.
 5. Match the [privacy policy](../docs/legal/privacy-policy.md) and Data safety answers to the build.
@@ -55,7 +55,7 @@ The 12 testers and 14 days are Google's rule for new personal accounts, as recor
 | :--- | :--- | :--- |
 | Crashes and freezes | Play Console vitals | Only from people who share diagnostics with Google |
 | What failed on one phone | Log the listener emails after reviewing it | 32 KiB of event codes, no private text |
-| Bad AI answers | In-app reports | The receiving service isn't decided |
+| Bad AI answers | Emails to the support address | Only if the listener sends the draft |
 | Usage, retention, answer quality | — | Not collected, by design |
 
 ## 4. Runbooks

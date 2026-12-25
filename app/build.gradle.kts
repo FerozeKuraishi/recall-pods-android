@@ -13,7 +13,7 @@ android {
         applicationId = "app.recall.pods"
         minSdk = 31
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         versionName = "0.1.3"
         manifestPlaceholders["appLabel"] = "Recall Pods"
         // HTTPS address that receives "Report this answer" submissions as JSON, or support email fallback.

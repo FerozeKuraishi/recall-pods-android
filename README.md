@@ -113,9 +113,9 @@ Set these in your user-level `~/.gradle/gradle.properties`, never in this repo:
 | :--- | :--- |
 | `RECALL_STORE_FILE` | Path to the upload keystore (key alias `upload`). Without it the bundle is unsigned |
 | `RECALL_STORE_PASSWORD` | Password for the keystore and the key |
-| `RECALL_REPORT_URL` | HTTPS address that receives reports about AI text. Release builds stop without a valid one |
+| `RECALL_REPORT_URL` | Not used for 0.1.3: reports about AI text open an email draft. An HTTPS address here would send them from inside the app instead |
 | `RECALL_SUPPORT_EMAIL` | Optional support address. Defaults to the one in the privacy policy |
-| `RECALL_ALLOW_MISSING_REPORT_URL` | `true` allows a release build without a report address, for local testing only |
+| `RECALL_ALLOW_MISSING_REPORT_URL` | `true` builds a release that reports by email. Needed for 0.1.3, because release builds otherwise stop without a report address |
 
 The app bundles the [privacy policy](docs/legal/privacy-policy.md), and the public copy comes from `main`, so one edit updates both.
 Release steps and runbooks are in [live operations](specs/live-ops.okf.md).
