@@ -11,3 +11,5 @@ local.properties
 .build/
 .swiftpm/
 __pycache__/
+xcuserdata/
+*.xcresult
