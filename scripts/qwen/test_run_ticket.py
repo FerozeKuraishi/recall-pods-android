@@ -80,6 +80,14 @@ class RunTicketTest(unittest.TestCase):
         self.assertIn("Swift", system)
         self.assertNotIn("Android", system)
 
+    def test_a_misspelled_marker_rejects_the_whole_answer(self):
+        bad = "===EDIT a.txt===\n<<<OLD\none\n>>>NEW\n1\n===END\n\n" + edit_block("a.txt", "two", "2")
+        for answer in (bad, "===FILE a.txt===\n1\n===END\n" + file_block("b.txt", "2")):
+            with self.subTest(answer[:12]):
+                r = self.run_ticket(answer)
+                self.assertNotEqual(0, r.returncode)
+                self.assertEqual("one\ntwo\n", self.text())
+
     def test_unknown_options_are_refused(self):
         r = self.run_ticket(edit_block("a.txt", "two", "three"), "--alow", "a.txt")
         self.assertNotEqual(0, r.returncode)
