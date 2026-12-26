@@ -88,7 +88,7 @@ flowchart LR
 - **Exit** — no out-of-scope writes on negative tests, no silent model substitution, clean diff and Mac-compiled Swift sample. The runner remains a development tool only.
 
 ### <a id="wu-03"></a>IOS-WU-03 · Build the app shell
-**Status** in progress. **Depends on** 01. **Owner** frontier. **Decisions** ADR-006 and ADR-007.
+**Status** completed on hosted Macs. **Depends on** 01. **Owner** frontier. **Decisions** ADR-006 and ADR-007.
 
 - Add an Xcode project with a shared `RecallPods` scheme, a SwiftUI shell and unit and UI test targets. It depends on the local `RecallRules` package.
 - Qwen drafts the [app tests](../briefs/IOS-03A/brief-test.md) and the [five tabs](../briefs/IOS-03A/brief.md). Frontier owns the project file, scheme and CI.

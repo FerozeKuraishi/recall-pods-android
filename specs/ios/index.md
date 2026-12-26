@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Recall Pods for iOS
 
-**In progress · 26 December 2026 · Android baseline `c8c1f57`.** Work has started on the rules. There is no iPhone app or device result yet.
+**In progress · 26 December 2026 · Android baseline `c8c1f57`.** The retention rules match Android, and an empty five-tab app runs in Simulator. Nothing has run on an iPhone.
 The [Android release](../product-spec.okf.md) keeps its current scope.
 
 Build the iPhone player in **Swift and SwiftUI**. Kotlin Multiplatform (KMP) is optional.

@@ -44,8 +44,8 @@ flowchart LR
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17 done
-    class U11,U12,U14,U18,U19,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19 done
+    class U11,U12,U14,U18,G1,G2 open
 ```
 
 ## 2. Work units
@@ -175,11 +175,11 @@ flowchart LR
   * [x] CI runs the runner tests and the Swift package tests ([first run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51984673121))
 
 ### <a id="wu-19"></a>`POD-WU-19`: iPhone app shell
-* **Status:** `in-progress`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-18`](#wu-18)
 * **Scope:** [`IOS-WU-03`](./ios/build-plan.okf.md#wu-03). The Android app doesn't change.
-  * [ ] The app opens in Simulator with five tabs and calls the shared rules
-  * [ ] A hosted Mac builds it for a device without signing and runs its tests
+  * [x] The app opens in Simulator with five tabs and calls the shared rules
+  * [x] A hosted Mac builds it for a device without signing and runs its tests ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51991249110))
 
 ## 3. Gates
 
@@ -200,3 +200,4 @@ flowchart LR
 | 2026-12-26 | Codex | 17 | [iPhone planning bundle](./ios/index.md) after planning commit `21be38b` | Begin [iOS baseline](./ios/build-plan.okf.md#wu-01) when implementation starts |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 18 | Plan reordered, runner guarded, retention rules in Swift | The [app shell](./ios/build-plan.okf.md#wu-03) |
 | 2026-12-26 | Antigravity | 16 | Caught & fixed R8 `ComponentRegistrar.<init>()` stripping (`813326d`, `450b303`); Pixel 11 Pro 7/7 PASS (Gemini Nano Summarize/Ask, Playback, Storage/Wi-Fi/Policy/Logs, 0 crashes); bumped to `6 (0.1.4)` | Upload `6 (0.1.4)` `.aab` to Closed testing; LiteRT-LM `.litertlm` download/inference still untested on device |
+| 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |
