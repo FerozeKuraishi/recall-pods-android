@@ -30,5 +30,6 @@ IOS-04C is done (`0037077`). IOS-04A and IOS-04B are **unrun drafts**. All follo
 | Ticket | Test first | Implementation after red |
 | --- | --- | --- |
 | IOS-04C · Swift retention with shared cases | [Android test](./IOS-04C/brief-android.md), [feedback](./IOS-04C/feedback1.md), [Swift test](./IOS-04C/brief-test.md) | [Swift rule](./IOS-04C/brief.md), [feedback](./IOS-04C/feedback2.md) |
+| IOS-03A · iPhone app shell | [App tests](./IOS-03A/brief-test.md) | [Five tabs](./IOS-03A/brief.md) |
 | IOS-04A · Move the Kotlin retention rules (deferred to IOS-WU-13) | [Android test](./IOS-04A/brief-test.md) | [Shared source](./IOS-04A/brief.md) |
 | IOS-04B · Connect the Swift adapter (deferred to IOS-WU-13) | [XCTest](./IOS-04B/brief-test.md) | [Swift bridge](./IOS-04B/brief.md) |

@@ -172,7 +172,14 @@ flowchart LR
 * **Scope:** [`IOS-WU-02`](./ios/build-plan.okf.md#wu-02) and [`IOS-WU-04`](./ios/build-plan.okf.md#wu-04). The Android app's own code doesn't change.
   * [x] The Qwen runner refuses files outside its ticket and can preview without writing (`ee4d987`, `bbabf4c`)
   * [x] Android and Swift pass the same retention cases (`951d736`, `6987dc3`, `0037077`)
-  * [ ] CI runs the runner tests and the Swift package tests
+  * [x] CI runs the runner tests and the Swift package tests ([first run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51984673121))
+
+### <a id="wu-19"></a>`POD-WU-19`: iPhone app shell
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-18`](#wu-18)
+* **Scope:** [`IOS-WU-03`](./ios/build-plan.okf.md#wu-03). The Android app doesn't change.
+  * [ ] The app opens in Simulator with five tabs and calls the shared rules
+  * [ ] A hosted Mac builds it for a device without signing and runs its tests
 
 ## 3. Gates
 
@@ -191,4 +198,4 @@ flowchart LR
 | 2026-12-24 | Claude Opus 5.6 | 13 | Failing tests, then the policy text | Owner approves the wording |
 | 2026-12-25 | Antigravity | 16 | Red (`15cc467`), Green (`22acecf`); tests, lint, signed R8 AAB & `proguard.map` verified | Smoke-test minified release build before bumping `versionCode = 6` |
 | 2026-12-26 | Codex | 17 | [iPhone planning bundle](./ios/index.md) after planning commit `21be38b` | Begin [iOS baseline](./ios/build-plan.okf.md#wu-01) when implementation starts |
-| 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 18 | Plan reordered, runner guarded, retention rules in Swift | Push for the first CI run, then the [app shell](./ios/build-plan.okf.md#wu-03) |
+| 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 18 | Plan reordered, runner guarded, retention rules in Swift | The [app shell](./ios/build-plan.okf.md#wu-03) |

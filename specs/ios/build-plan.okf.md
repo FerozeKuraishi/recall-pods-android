@@ -88,14 +88,16 @@ flowchart LR
 - **Exit** — no out-of-scope writes on negative tests, no silent model substitution, clean diff and Mac-compiled Swift sample. The runner remains a development tool only.
 
 ### <a id="wu-03"></a>IOS-WU-03 · Build the app shell
-**Depends on** 01. **Owner** frontier. **Decisions** ADR-006 and ADR-007.
+**Status** in progress. **Depends on** 01. **Owner** frontier. **Decisions** ADR-006 and ADR-007.
 
 - Add an Xcode project with a shared `RecallPods` scheme, a SwiftUI shell and unit and UI test targets. It depends on the local `RecallRules` package.
+- Qwen drafts the [app tests](../briefs/IOS-03A/brief-test.md) and the [five tabs](../briefs/IOS-03A/brief.md). Frontier owns the project file, scheme and CI.
+- Unfinished screens say so. The bundle identifier `app.recall.pods` is a placeholder until the owner registers one.
 - Add a Mac CI job that builds for a device without signing and runs Simulator tests. Pin the runner image and Xcode version. Keep the Linux jobs unchanged.
 - **Exit** — a clean checkout builds the app on a Mac runner, one test calls a rule through the app target, and Android still builds without Xcode.
 
 ### <a id="wu-04"></a>IOS-WU-04 · Match Android retention in Swift
-**Status** in progress. Passes on Linux and Android. The Mac run is open. **Depends on** 02. **Criteria** 01.2, 02.1. **Decisions** ADR-006 and ADR-007.
+**Status** in progress. Passes on Android, Linux and a Mac runner. The SQL inbox comparison is open. **Depends on** 02. **Criteria** 01.2, 02.1. **Decisions** ADR-006 and ADR-007.
 
 - Frontier writes `contracts/v1/retention.json` by hand from the [requirements](./product-spec.okf.md#req-01) and [worked cases](./test-spec.okf.md#fixtures).
 - Qwen drafts the [Android contract test](../briefs/IOS-04C/brief-android.md), the [Swift test](../briefs/IOS-04C/brief-test.md) and the [Swift rule](../briefs/IOS-04C/brief.md) in separate calls.
