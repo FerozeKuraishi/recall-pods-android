@@ -82,6 +82,12 @@ jobs:
           xcodebuild test -project ios/RecallPods.xcodeproj -scheme RecallPods
           -destination "platform=iOS Simulator,name=iPhone 17,OS=26.2" -derivedDataPath build/simulator
           -resultBundlePath build/RecallPods.xcresult -quiet
+      - name: Show test results
+        if: always()
+        run: |
+          xcrun xcresulttool get test-results summary --path build/RecallPods.xcresult --compact
+          echo
+          xcrun xcresulttool get test-results tests --path build/RecallPods.xcresult --compact
       - name: Export screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path build/RecallPods.xcresult --output-path build/screenshots
