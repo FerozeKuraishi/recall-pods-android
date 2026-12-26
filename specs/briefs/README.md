@@ -22,3 +22,12 @@ model. It applies the answer only if every edit matches exactly one place.
 | G4 Keep the working model | `26ca6d8` | [brief](./G4/brief.md), [test brief](./G4/brief-test.md) |
 | A1 One-way packages (`POD-WU-15`) | `2a24b64`, `359952b` | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
 | Spec drafts, 2026-12-24 | [specs/](../index.md) | [review](./SPECS/review.md) |
+
+## Proposed iOS tickets
+
+These are **unrun drafts** for the [iOS workflow](../ios/aidlc-workflow.okf.md). Verify the runner and toolchains before dispatch.
+
+| Ticket | Test first | Implementation after red |
+| --- | --- | --- |
+| IOS-04A · Move the Kotlin retention rules | [Android test](./IOS-04A/brief-test.md) | [Shared source](./IOS-04A/brief.md) |
+| IOS-04B · Connect the Swift adapter | [XCTest](./IOS-04B/brief-test.md) | [Swift bridge](./IOS-04B/brief.md) |

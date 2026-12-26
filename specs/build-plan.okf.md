@@ -44,8 +44,8 @@ flowchart LR
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15 done
-    class U11,U12,U14,U16,U17,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U17 done
+    class U11,U12,U14,U16,G1,G2 open
 ```
 
 ## 2. Work units
@@ -158,13 +158,13 @@ flowchart LR
   * [ ] Smoke-test minified release build on device or emulator (playback, Ask, Summarize, Models, Storage)
 
 ### <a id="wu-17"></a>`POD-WU-17` — Plan an iOS companion and reusable rules
-* **Status:** `in-progress`
+* **Status:** `completed`
 * **Depends On:** [POD-WU-15](#wu-15)
 * **Scope** — Planning only. The [Android requirements](./product-spec.okf.md#4-requirements) and [package rules](./decisions/adr-009-one-way-packages.okf.md) remain the baseline. No change to Android release scope.
-  * [ ] Map all eleven requirements to proposed iOS behavior, tests and deliberate differences.
-  * [ ] Specify what to share, what to keep native, how to prove parity and how to replace each dependency.
-  * [ ] Sequence the build, frontier review, separate Qwen 4 test and implementation briefs, device checks and release decisions.
-  * [ ] Validate both spec trees and record checks and exclusions.
+  * [x] Map all eleven requirements to [iOS behavior, tests and deliberate differences](./ios/evidence-map.okf.md).
+  * [x] Document [reusable code and native services](./ios/solution-design.okf.md), parity checks and replacement options.
+  * [x] Sequence the [build](./ios/build-plan.okf.md), [frontier review](./ios/aidlc-workflow.okf.md), [Qwen 4 briefs](./briefs/README.md#proposed-ios-tickets), device checks and release decisions.
+  * [x] Validate both spec trees and record [checks and exclusions](./ios/evidence-map.okf.md). All iOS implementation work remains pending.
 
 ## 3. Gates
 
@@ -182,3 +182,4 @@ flowchart LR
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | 15 | Failing test, then the refactor | 11–14 |
 | 2026-12-24 | Claude Opus 5.6 | 13 | Failing tests, then the policy text | Owner approves the wording |
 | 2026-12-25 | Antigravity | 16 | Red (`15cc467`), Green (`22acecf`); tests, lint, signed R8 AAB & `proguard.map` verified | Smoke-test minified release build before bumping `versionCode = 6` |
+| 2026-12-26 | Codex | 17 | [iPhone planning bundle](./ios/index.md) after planning commit `21be38b` | Begin [iOS baseline](./ios/build-plan.okf.md#wu-01) when implementation starts |
