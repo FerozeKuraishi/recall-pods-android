@@ -149,13 +149,13 @@ flowchart LR
   * [x] All 239 unit tests, lint and the debug build pass
 
 ### <a id="wu-16"></a>`POD-WU-16`: Enable R8 shrinking and obfuscation for release builds
-* **Status:** `pending`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-10`](#wu-10)
-* **Evidence:** `15cc467` (Red), `22acecf` (Green), [`ReleaseOptimizationTest`](../app/src/test/java/app/recall/pods/ReleaseOptimizationTest.kt)
+* **Evidence:** `15cc467` (Red), `22acecf` (Green), `813326d` (Red `ComponentRegistrar`), `450b303` (Green `ComponentRegistrar`), [`ReleaseOptimizationTest`](../app/src/test/java/app/recall/pods/ReleaseOptimizationTest.kt)
   * [x] Enable R8 code shrinking, resource shrinking and obfuscation in `app/build.gradle.kts`
-  * [x] Add `app/proguard-rules.pro` keeping LiteRT-LM, ML Kit GenAI and `AppLogs.safeFrames` stack-frame metadata without `-repackageclasses`
-  * [x] Verify signed `app-release.aab` embeds `proguard.map` (29.6 MB total vs. 40.1 MB before; 5.96 MB compressed mapping) and clears Play Console's DEX optimization warning requirement
-  * [ ] Smoke-test minified release build on device or emulator (playback, Ask, Summarize, Models, Storage)
+  * [x] Add `app/proguard-rules.pro` keeping LiteRT-LM, ML Kit GenAI, `ComponentRegistrar` constructors and `AppLogs.safeFrames` stack-frame metadata without `-repackageclasses`
+  * [x] Verify signed `app-release.aab` embeds `proguard.map` and clears Play Console's DEX optimization warning requirement
+  * [x] Smoke-test minified release build on device and emulator (verified on API 36 emulator and physical Pixel 11 Pro: 7/7 PASS including real Gemini Nano Summarize & Ask, Playback, Storage/Wi-Fi toggle/Privacy Policy/Email logs, 0 crashes; LiteRT-LM `.litertlm` model weight download/inference not run on device)
 
 ### <a id="wu-17"></a>`POD-WU-17` — Plan an iOS companion and reusable rules
 * **Status:** `completed`
@@ -199,3 +199,4 @@ flowchart LR
 | 2026-12-25 | Antigravity | 16 | Red (`15cc467`), Green (`22acecf`); tests, lint, signed R8 AAB & `proguard.map` verified | Smoke-test minified release build before bumping `versionCode = 6` |
 | 2026-12-26 | Codex | 17 | [iPhone planning bundle](./ios/index.md) after planning commit `21be38b` | Begin [iOS baseline](./ios/build-plan.okf.md#wu-01) when implementation starts |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 18 | Plan reordered, runner guarded, retention rules in Swift | The [app shell](./ios/build-plan.okf.md#wu-03) |
+| 2026-12-26 | Antigravity | 16 | Caught & fixed R8 `ComponentRegistrar.<init>()` stripping (`813326d`, `450b303`); Pixel 11 Pro 7/7 PASS (Gemini Nano Summarize/Ask, Playback, Storage/Wi-Fi/Policy/Logs, 0 crashes); bumped to `6 (0.1.4)` | Upload `6 (0.1.4)` `.aab` to Closed testing; LiteRT-LM `.litertlm` download/inference still untested on device |

@@ -25,6 +25,8 @@ class ReleaseOptimizationTest {
         val rules = file.readText()
         assertTrue("Expected keep rule for LiteRT-LM", rules.contains("com.google.ai.edge.litertlm.**"))
         assertTrue("Expected keep rule for ML Kit GenAI", rules.contains("com.google.mlkit.genai.**"))
+        assertTrue("Expected keep rule for ML Kit ComponentRegistrar", rules.contains("com.google.firebase.components.ComponentRegistrar"))
+        assertTrue("Expected ComponentRegistrar constructor to be kept for R8 full mode", rules.contains("<init>()"))
         assertTrue("Expected SourceFile attribute to be kept", rules.contains("SourceFile"))
         assertTrue("Expected LineNumberTable attribute to be kept", rules.contains("LineNumberTable"))
         assertFalse("Must not use -repackageclasses so AppLogs.safeFrames keeps app.recall.pods frames", rules.contains("-repackageclasses"))
