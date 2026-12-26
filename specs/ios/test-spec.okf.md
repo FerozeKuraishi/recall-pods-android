@@ -24,7 +24,7 @@ sources:
 
 # Proposed test matrix
 
-**All iOS cases are unrun.** Common tests exercise pure functions. JVM/Android and Swift tests run shared examples through the actual consumer.
+**Only the retention cases have run**, on Linux and Android ([results](./evidence-map.okf.md#record)). They are in [retention.json](../../contracts/v1/retention.json), which adds R4 to R12 to the table below. Everything else is unrun. Common tests exercise pure functions. JVM/Android and Swift tests run shared examples through the actual consumer.
 Simulator tests cover adapters and UI. A real phone must demonstrate audio, network transitions, storage protection and resource use.
 
 ## <a id="fixtures"></a>Fixture protocol

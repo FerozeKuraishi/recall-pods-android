@@ -26,7 +26,7 @@ sources:
 
 # Frontier orchestration and Qwen 4 delivery
 
-**State** — planning only. No generation, comparison, build or owner approval is recorded for iOS.
+**State** — started on 26 December 2026. [Results so far](./evidence-map.okf.md#record).
 One frontier model owns the dependency order, architecture and evidence. Qwen 4 drafts small changes locally.
 Treat each model response as an unverified diff. Builds and acceptance criteria decide whether it works.
 
@@ -40,6 +40,8 @@ Treat each model response as an unverified diff. Builds and acceptance criteria 
 | Owner | Approve material scope differences, merge and distribution. Supply approved Mac and device access, signing and any real-weight authorization | Secrets stay outside prompts, Git, logs and review artifacts |
 
 ## <a id="runner"></a>Runner preflight
+
+**Done for the runner itself** in `bbabf4c`: allowed paths, preview, replay checks and a Swift profile, tested by [test_run_ticket.py](../../scripts/qwen/test_run_ticket.py). It now defaults to `qwen4:35b-a3b`. The write-restricted sandbox in step 3 isn't set up. The next paragraph describes the old version.
 
 Read [run_ticket.py](../../scripts/qwen/run_ticket.py) on the working branch. At `c8c1f57` it defaults to
 `qwen3.6:27b-coding`, sends to loopback Ollama, writes the full exchange under its output directory,
@@ -88,8 +90,7 @@ flowchart LR
 
 ## Example dispatch for IOS-04A
 
-The following is the **proposed CLI after 02**, including new `--profile`, `--allow` and `--dry-run` behavior.
-Today's script ignores these flags and can write immediately. Do not run this example until the preflight tests pass on the reviewed runner.
+The runner supports these options now. IOS-04A itself is deferred to [IOS-WU-13](./build-plan.okf.md#wu-13), so use this as a pattern.
 Run from the isolated repository root. Set `PRIVATE_RUNS` to a private folder outside it.
 
 ```sh

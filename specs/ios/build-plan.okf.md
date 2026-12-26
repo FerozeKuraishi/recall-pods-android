@@ -80,7 +80,7 @@ flowchart LR
 - **Exit** — a reproducible Android baseline, pending-device list and reviewed parity table. Resolve any pre-existing failure before using it as proof of a regression.
 
 ### <a id="wu-02"></a>IOS-WU-02 · Prepare Qwen 4 for bounded tickets
-**Status** in progress.
+**Status** in progress. Runner tests pass. The restricted sandbox is open.
 **Depends on** 01. **Owner** frontier for runner controls and security review. **Decision** ADR-005.
 
 - Test the [runner](./aidlc-workflow.okf.md#runner) with saved synthetic replies before changing it. Add profiles, exact output allowlists, preview and replay on the reviewed base. Keep original Android usage working.
@@ -95,7 +95,7 @@ flowchart LR
 - **Exit** — a clean checkout builds the app on a Mac runner, one test calls a rule through the app target, and Android still builds without Xcode.
 
 ### <a id="wu-04"></a>IOS-WU-04 · Match Android retention in Swift
-**Status** in progress. **Depends on** 02. **Criteria** 01.2, 02.1. **Decisions** ADR-006 and ADR-007.
+**Status** in progress. Passes on Linux and Android. The Mac run is open. **Depends on** 02. **Criteria** 01.2, 02.1. **Decisions** ADR-006 and ADR-007.
 
 - Frontier writes `contracts/v1/retention.json` by hand from the [requirements](./product-spec.okf.md#req-01) and [worked cases](./test-spec.okf.md#fixtures).
 - Qwen drafts the [Android contract test](../briefs/IOS-04C/brief-android.md), the [Swift test](../briefs/IOS-04C/brief-test.md) and the [Swift rule](../briefs/IOS-04C/brief.md) in separate calls.
