@@ -33,6 +33,11 @@ class IosProjectTest(unittest.TestCase):
         self.assertEqual({"17.0"}, set(re.findall(r"IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+);", text)))
         self.assertNotIn("DEVELOPMENT_TEAM", text)
 
+    def test_ci_still_checks_both_apps_and_the_specs(self):
+        ci = (IOS.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        jobs = set(re.findall(r"^  ([\w-]+):$", ci.split("\njobs:\n")[1], re.M))
+        self.assertLessEqual({"specs", "android", "ios-rules-linux", "ios-build-mac", "ios-simulator"}, jobs)
+
     def test_the_rules_import_nothing(self):
         sources = list((IOS / "RecallRules/Sources").rglob("*.swift"))
         self.assertTrue(sources)
