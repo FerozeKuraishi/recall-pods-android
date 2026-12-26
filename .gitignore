@@ -8,3 +8,6 @@ local.properties
 .idea/
 *.iml
 .kotlin/
+.build/
+.swiftpm/
+__pycache__/
