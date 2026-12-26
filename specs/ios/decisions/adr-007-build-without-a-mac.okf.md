@@ -41,6 +41,7 @@ docker run --rm -v "$PWD:/repo" -w /repo/ios/RecallRules swift:6.4.4-noble \
 ## Limits
 
 - Linux proves the rules, not the app. SwiftUI, AVPlayer, Keychain and URLSession behavior need a Mac runner, and audio, locking and network changes need a real iPhone.
+- Hosted Macs can be busy. On 26 December 2026 GitHub twice cancelled a `macos-26` job after 15 minutes without a machine. Simulator tests now use `macos-15` with Xcode 26.3, the device build uses `macos-26` with Xcode 26.6, and a pull request needs two Macs instead of three.
 - Debugging through CI is slow. **A Mac and an iPhone are still needed before [IOS-WU-07](../build-plan.okf.md#wu-07) can pass Gate 02**, and signing needs an Apple developer account.
 - If the repository becomes private, Mac minutes are billed. The commands stay runnable on any Mac, so CI remains replaceable.
 - Foundation differs slightly between Linux and Apple. Use it only in tests, or where both hosts run the same cases.
