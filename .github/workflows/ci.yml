@@ -23,6 +23,25 @@ jobs:
           node-version: 24
       - name: Validate OKF specs
         run: node scripts/validate_okf.mjs --root specs
+      - name: Test the local-model runner
+        run: python3 -m unittest discover -s scripts/qwen
+
+  ios-rules-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: swift:6.4.4-noble
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the iPhone rules
+        run: swift test --package-path ios/RecallRules
+
+  ios-rules-mac:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the iPhone rules
+        run: swift test --package-path ios/RecallRules
 
   android:
     runs-on: ubuntu-latest
