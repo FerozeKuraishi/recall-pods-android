@@ -45,6 +45,52 @@ public enum Retention {
         deletePlayed: Bool = true, deleteOutsideLatest: Bool = true,
         downloadedBeforeDays: Int? = nil, protectedIds: Set<Int64> = []
     ) -> RetentionPlan {
-        RetentionPlan(download: [], delete: [])
+        // Sort newest first by pubTs, then by higher id.
+        let ordered = episodes.sorted { a, b in
+            if a.pubTs != b.pubTs { return a.pubTs > b.pubTs }
+            return a.id > b.id
+        }
+
+        // Take the newest N before any filtering.
+        let latest: [EpisodeState]
+        if keepLatest == allEpisodes {
+            latest = ordered
+        } else {
+            latest = Array(ordered.prefix(max(0, keepLatest)))
+        }
+        let latestIds = Set(latest.map { $0.id })
+
+        // Download: from latest, newest first, unplayed, not downloaded, not blocked.
+        let download = latest
+            .filter { !$0.downloaded && !$0.played && !$0.autoDownloadBlocked }
+            .map { $0.id }
+
+        // Delete: keep input order, only when autoDelete is on.
+        let delete: [Int64]
+        if autoDelete {
+            let ageThreshold: Int64? = downloadedBeforeDays.flatMap { days in
+                let clamped = max(1, days)
+                let (result, overflow) = Int64(clamped).multipliedReportingOverflow(by: dayMs)
+                return overflow ? nil : result
+            }
+            delete = episodes.filter { e in
+                guard e.downloaded, !e.kept, !protectedIds.contains(e.id) else { return false }
+                if deletePlayed, e.played, let playedAt = e.playedAt, now - playedAt >= graceMs {
+                    return true
+                }
+                if deleteOutsideLatest, !latestIds.contains(e.id) {
+                    return true
+                }
+                if let threshold = ageThreshold, let downloadedAt = e.downloadedAt,
+                   now - downloadedAt >= threshold {
+                    return true
+                }
+                return false
+            }.map { $0.id }
+        } else {
+            delete = []
+        }
+
+        return RetentionPlan(download: download, delete: delete)
     }
 }
