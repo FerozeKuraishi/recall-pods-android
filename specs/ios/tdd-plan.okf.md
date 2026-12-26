@@ -35,9 +35,9 @@ Never introduce a production defect to manufacture the initial failure.
 | --- | --- | --- | --- |
 | 01 | Observation only. Record Android results on unmodified code | No fix in a baseline ticket | Distinguish existing gaps from iOS scope |
 | 02 | A synthetic runner response writes a second disallowed file in a disposable directory | Validate the complete patch and allowed paths before writing | Recheck replay, unchanged bases, parent paths, symlinks, mixed edits, Swift profile and original Android calls |
-| 03 | A repository structure test sees only `:app` and no shared scheme | Add build targets and shared scheme | Assert a linked call from Swift in a separate ticket, then build both hosts |
+| 03 | A structure test finds no shared `RecallPods` scheme | Add the Xcode project and scheme | Call a rule through the app target on a Mac runner |
 | 04 · Swift baseline | The native protocol cannot produce the expected download and deletion IDs for case R1 | Implement retention in Swift using the same rule contract | Compare all cases against Android before evaluating KMP |
-| 04 · KMP experiment | [SharedRetentionTest](../briefs/IOS-04A/brief-test.md) reports Android sources where a shared owner is required | [Move two unchanged files](../briefs/IOS-04A/brief.md) | JVM, native and Swift fixtures, SQL cutoff, maintenance comparison and replacement drill |
+| 13 · KMP experiment | [SharedRetentionTest](../briefs/IOS-04A/brief-test.md) reports Android sources where a shared owner is required | [Move two unchanged files](../briefs/IOS-04A/brief.md) | JVM, native and Swift fixtures, SQL cutoff, maintenance comparison and replacement drill |
 | 05 | Re-follow after deleting the highest ID reuses a stale reference in a scratch store | Allocate from a transactional high-water mark | Close, reopen, migrate, refresh a moved enclosure and interrupt a write |
 | 06 | A change from Wi-Fi to cellular during a slow transfer advances bytes after the next gate check | Cancel the task and persist waiting state | Confirm no failure count or duplicate file after relaunch on device |
 | 07 | A paused item selected in an earlier preview can be unlinked | Recheck the loaded identity at deletion | Headset removal, interruption, lock, end, item switch and stale approval |

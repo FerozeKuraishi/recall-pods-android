@@ -29,7 +29,7 @@ sources:
 Today [settings.gradle.kts](../../settings.gradle.kts) includes only `:app`. Preserve its application ID, versioning,
 SQLite v4, Compose, Media3, WorkManager and AI implementations. Add one native iPhone project in this repository.
 The diagram and layout below show the optional shared library under evaluation in [ADR-001](./decisions/adr-001-shared-rules.okf.md).
-On the native path, each client implements the same rules locally and runs the same fixtures.
+**The native path is the current choice** ([ADR-006](./decisions/adr-006-swift-rules-first.okf.md)): the iPhone rules go in `ios/RecallRules`, and each client runs the same fixtures.
 Keep both clients buildable from a checkout. Never require a hosted build API, remote package registry for our own code,
 cloud database or model service to open the library.
 

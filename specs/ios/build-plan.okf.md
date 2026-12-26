@@ -26,7 +26,9 @@ sources:
 
 # Build plan for the iPhone app
 
-**All work below is pending.** The current deliverable is this plan. Start at 01. Use one branch per small change,
+**Work has started.** Units show their status below. Those without one are pending.
+On 26 December 2026 the order changed: Swift rules come first ([ADR-006](./decisions/adr-006-swift-rules-first.okf.md)) and the rules build without a Mac ([ADR-007](./decisions/adr-007-build-without-a-mac.okf.md)).
+ Use one branch per small change,
 commit a work unit before the test, and commit red before green. Each numbered unit groups multiple test-first tickets.
 The [frontier model](./aidlc-workflow.okf.md) owns integration, evidence and sequencing. “Qwen” below means separate
 test and implementation calls with independent review. Use [the test-first table](./tdd-plan.okf.md) for the first assertion in each unit.
@@ -39,11 +41,11 @@ Reserve owner time for signing, privacy, content rights and beta decisions. Host
 
 | Planning allowance | Focused engineering days | Exit |
 | --- | ---: | --- |
-| 01–04 · baseline, worker controls, shared proof | 7–14 | Choose the shared implementation or its Swift fallback |
+| 01–04 · baseline, worker controls, app shell, Swift retention | 7–14, estimated with KMP included | Swift and Android pass the same retention cases |
 | 05–07 · player and durable offline library | 15–25 | Device-tested listening and cleanup |
 | 08–10 · retrieval, server AI, reporting and portability | 12–22 | Beta features verified on synthetic data |
 | 11 · hardening, signing and beta preparation | 5–10 | Release candidate ready for owner decision |
-| **Total to candidate** | **39–71** | Excludes optional 12, procurement, approval and review queues |
+| **Total to candidate** | **39–71** | Excludes optional 12 and 13, procurement, approval and review queues |
 
 These estimates assume one experienced maintainer with model assistance. Actual throughput and delivery dates remain unknown.
 Re-estimate after 04 using actual red/green cycles, Mac build time, defects and native code effort. Re-estimate again after 07.
@@ -53,10 +55,10 @@ Budget 3–5 additional days to evaluate one local runtime in 12. Estimate integ
 flowchart LR
     A["01 Baseline"] --> B["02 Worker controls"]
     A --> C["03 Toolchains"]
-    B --> D["04 Retention proof"]
-    C --> D
-    D --> G{"01 Choose engine"}
+    B --> D["04 Swift retention"]
+    D --> G{"Gate 01<br/>rules match"}
     G --> E["05 Library"]
+    C --> E
     E --> F["06 Transfers"]
     F --> H["07 Player and cleanup"]
     H --> I["08 Search"]
@@ -65,6 +67,7 @@ flowchart LR
     J --> L["11 Candidate"]
     K --> L
     J -. optional .-> M["12 Local AI"]
+    G -. optional .-> N["13 KMP experiment"]
 ```
 
 ## Work units
@@ -77,32 +80,31 @@ flowchart LR
 - **Exit** — a reproducible Android baseline, pending-device list and reviewed parity table. Resolve any pre-existing failure before using it as proof of a regression.
 
 ### <a id="wu-02"></a>IOS-WU-02 · Prepare Qwen 4 for bounded tickets
+**Status** in progress.
 **Depends on** 01. **Owner** frontier for runner controls and security review. **Decision** ADR-005.
 
 - Test the [runner](./aidlc-workflow.okf.md#runner) with saved synthetic replies before changing it. Add profiles, exact output allowlists, preview and replay on the reviewed base. Keep original Android usage working.
 - Verify local model tag and digest. Calibrate one Kotlin and one Swift change in disposable targets. If the model is unavailable, continue independent work and leave delegation unverified.
 - **Exit** — no out-of-scope writes on negative tests, no silent model substitution, clean diff and Mac-compiled Swift sample. The runner remains a development tool only.
 
-### <a id="wu-03"></a>IOS-WU-03 · Establish two build paths
-**Depends on** 01. **Owner** frontier. **Decision** ADR-001.
+### <a id="wu-03"></a>IOS-WU-03 · Build the app shell
+**Depends on** 01. **Owner** frontier. **Decisions** ADR-006 and ADR-007.
 
-- Pin a compatible Gradle, AGP, Kotlin, Compose, Xcode and SDK combination in a small integration branch. Keep any Android toolchain upgrade independently revertible.
-- Build the SwiftUI shell, shared scheme, unit/UI test targets and Swift protocol independently first. Record the native build cost.
-- In the KMP experiment, add a library with JVM and Apple targets, Android project dependency, isolated Swift wrapper and minimal framework call.
-  Add a Mac test job or documented local equivalent. Preserve existing Linux CI.
-- **Exit** — clean checkout builds Android without Xcode, runs JVM tests and links device and simulator frameworks on Mac. A native Swift control build runs without KMP. Record cost and compatibility failures.
-- **Fallback** — if compatibility work exhausts the feasibility allowance, record the failure and continue with only the native baseline in 04. Bring both results to Gate 01.
+- Add an Xcode project with a shared `RecallPods` scheme, a SwiftUI shell and unit and UI test targets. It depends on the local `RecallRules` package.
+- Add a Mac CI job that builds for a device without signing and runs Simulator tests. Pin the runner image and Xcode version. Keep the Linux jobs unchanged.
+- **Exit** — a clean checkout builds the app on a Mac runner, one test calls a rule through the app target, and Android still builds without Xcode.
 
-### <a id="wu-04"></a>IOS-WU-04 · Prove one shared retention rule
-**Depends on** 02 and 03. **Criteria** 01.2, 02.1. **Decision** ADR-001.
+### <a id="wu-04"></a>IOS-WU-04 · Match Android retention in Swift
+**Status** in progress. **Depends on** 02. **Criteria** 01.2, 02.1. **Decisions** ADR-006 and ADR-007.
 
-- Establish the native Swift retention baseline against the Android examples before moving Kotlin. Keep the native implementation available for comparison and the exit test.
-- On the KMP path, Qwen takes [IOS-04A red](../briefs/IOS-04A/brief-test.md) then [green](../briefs/IOS-04A/brief.md). Frontier finishes the move, checks combined package boundaries and compares the Android inbox query with the same inputs.
-- Frontier defines the separate Swift adapter's unavailable state and the generated facade. Add common tests, then use [IOS-04B red](../briefs/IOS-04B/brief-test.md) and [green](../briefs/IOS-04B/brief.md) for the adapter. Run all vectors through JVM, Kotlin/Native and Swift, including the original Android consumer.
-- **Exit** — apply [ADR-001's comparison and exit test](./decisions/adr-001-shared-rules.okf.md#selection) at [Gate 01](#gate-01). If KMP cannot link, meet the budget or demonstrate maintenance savings, retain Android Kotlin and the tested Swift implementation. On this path replace subsequent common-code tickets with paired contract tests and Swift ports.
+- Frontier writes `contracts/v1/retention.json` by hand from the [requirements](./product-spec.okf.md#req-01) and [worked cases](./test-spec.okf.md#fixtures).
+- Qwen drafts the [Android contract test](../briefs/IOS-04C/brief-android.md), the [Swift test](../briefs/IOS-04C/brief-test.md) and the [Swift rule](../briefs/IOS-04C/brief.md) in separate calls.
+- The Android test describes behavior that already exists, so it should pass at once. Break the rule on purpose to show that the test notices. The Swift test must fail first.
+- Add a Linux CI job for the Swift package.
+- **Exit** — both apps give the same ordered IDs for every case, on Linux and on a Mac runner. Then review [Gate 01](#gate-01).
 
 ### <a id="wu-05"></a>IOS-WU-05 · Follow one feed and persist the library
-**Depends on** 04 and Gate 01. **Criteria** 01.1–2, 02.2, 10.1. **Decision** ADR-003.
+**Depends on** 03, 04 and Gate 01. **Criteria** 01.1–2, 02.2, 10.1. **Decision** ADR-003.
 
 - Frontier owns the SQLite schema, writer, migration harness, protection and safe event sink. Qwen drafts record mappings, RSS normalization, Latest, Shows, Add and detail views in separate tickets.
 - Follow, refresh, change N, persist and reopen. Supply a fake player and transfer queue until 06–07. Exercise moved audio, failed feeds, oversized input and ID reuse.
@@ -153,11 +155,17 @@ flowchart LR
 - Compare system and bundled providers with tiny synthetic artifacts first. Only after approval, use permitted real weights and test offline on named devices. Qwen drafts provider-independent test cases. Frontier reviews runtime lifecycle, licensing, memory, integrity, initialization recovery and file consent.
 - **Exit** — document enable or defer per device family. If enabled, rerun 11 with the changed disclosures. A failed evaluation ships no extra provider and leaves the base candidate independent.
 
+### <a id="wu-13"></a>IOS-WU-13 · Try Kotlin Multiplatform (optional)
+**Depends on** Gate 01 and [the triggers in ADR-006](./decisions/adr-006-swift-rules-first.okf.md#when-to-run-the-kmp-experiment). **Decision** ADR-001.
+
+- Run [IOS-04A](../briefs/IOS-04A/brief-test.md) and [IOS-04B](../briefs/IOS-04B/brief-test.md) with a supported Kotlin version, in a branch that can be dropped.
+- **Exit** — apply [ADR-001's criteria](./decisions/adr-001-shared-rules.okf.md#selection). Without a measured saving, keep the Swift rules.
+
 ## Decisions and handoff
 
 | Gate | Decision maker and evidence | State |
 | --- | --- | --- |
-| <a id="gate-01"></a>IOS-GATE-01 | Owner reviews the frontier comparison of parity, costs and Swift replacement and selects the implementation | Pending |
+| <a id="gate-01"></a>IOS-GATE-01 | Swift and Android pass the same retention cases on Linux and a Mac runner. Owner reviews the result | Pending |
 | <a id="gate-02"></a>IOS-GATE-02 | Frontier verifies player, lock screen, real network and file races. Owner reviews private build scope | Pending |
 | <a id="gate-03"></a>IOS-GATE-03 | Owner approves a named archive for TestFlight with device, privacy and support evidence | Pending |
 | <a id="gate-04"></a>IOS-GATE-04 | Owner reviews beta defects, updated requirements, disclosures and archive before App Store submission | Pending |

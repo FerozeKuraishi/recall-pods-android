@@ -31,6 +31,7 @@ sources:
 # <a id="adr-001"></a>IOS-ADR-001 · Native SwiftUI and optional Kotlin Multiplatform
 
 **Status** — proposed on 26 December 2026. [Gate 01](../build-plan.okf.md#gate-01) remains open. No iPhone build or benchmark has run.
+[IOS-ADR-006](./adr-006-swift-rules-first.okf.md) changes the order: Swift rules ship first and the KMP experiment below is deferred to [IOS-WU-13](../build-plan.okf.md#wu-13).
 
 ## Decision
 

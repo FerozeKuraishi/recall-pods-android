@@ -37,7 +37,7 @@ flowchart LR
     U4 --> U5["05 L1, N1"] --> U6["06 N2, N3"] --> U7["07 L4, N4"] --> U8["08 L2, L3"] --> U9["09 G1, G2"] --> U10["10 G4"]
     U10 --> U15["15 One-way packages"]
     U10 --> U16["16 R8 release"]
-    U15 --> U17["17 iOS feasibility and reuse plan"]
+    U15 --> U17["17 iOS feasibility and reuse plan"] --> U18["18 iPhone rules"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
     U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
@@ -45,7 +45,7 @@ flowchart LR
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
     class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U17 done
-    class U11,U12,U14,U16,G1,G2 open
+    class U11,U12,U14,U16,U18,G1,G2 open
 ```
 
 ## 2. Work units
@@ -165,6 +165,14 @@ flowchart LR
   * [x] Document [reusable code and native services](./ios/solution-design.okf.md), parity checks and replacement options.
   * [x] Sequence the [build](./ios/build-plan.okf.md), [frontier review](./ios/aidlc-workflow.okf.md), [Qwen 4 briefs](./briefs/README.md#proposed-ios-tickets), device checks and release decisions.
   * [x] Validate both spec trees and record [checks and exclusions](./ios/evidence-map.okf.md). All iOS implementation work remains pending.
+
+### <a id="wu-18"></a>`POD-WU-18`: Start the iPhone rules
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-17`](#wu-17)
+* **Scope:** [`IOS-WU-02`](./ios/build-plan.okf.md#wu-02) and [`IOS-WU-04`](./ios/build-plan.okf.md#wu-04). The Android app's own code doesn't change.
+  * [ ] The Qwen runner refuses files outside its ticket and can preview without writing
+  * [ ] Android and Swift pass the same retention cases
+  * [ ] CI runs the runner tests and the Swift package tests
 
 ## 3. Gates
 

@@ -38,6 +38,9 @@ sources:
 
 Only the reference column exists at the planning baseline. Never point a build at a path in this table before its setup ticket.
 
+**Changed on 26 December 2026.** iPhone rules live in `ios/RecallRules`, a Swift package with no Apple imports ([ADR-006](./decisions/adr-006-swift-rules-first.okf.md), [ADR-007](./decisions/adr-007-build-without-a-mac.okf.md)).
+The `shared/` rows above apply only if [IOS-WU-13](./build-plan.okf.md#wu-13) goes ahead.
+
 ## Rules for both apps
 
 1. A plan selects candidate IDs. A single writer rechecks identity, policy, protections and file generation at the instant of mutation. Paused audio stays protected.
