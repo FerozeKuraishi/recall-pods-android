@@ -1,6 +1,14 @@
 """Asks a local Qwen model to implement a ticket, then applies its answer to a worktree.
 
-Usage: qwencode.py <repo> <brief.md> <out-dir> [--feedback <file>] [--model NAME] -- <context paths...>
+Usage: run_ticket.py <repo> <brief.md> <out-dir> [options] -- <context paths...>
+  --allow PATH      a file the answer may write; repeat for more. One other path rejects the whole answer
+  --dry-run         show the change without writing it
+  --answer FILE     replay a saved answer instead of asking the model
+  --profile NAME    android (default), common or swift
+  --feedback FILE   review notes on the previous attempt
+  --model NAME      default qwen4:35b-a3b
+  --skip-empty      ignore EDIT blocks that have no >>>NEW part
+Keep <out-dir> outside the repository: it holds the full exchange.
 
 Qwen answers with blocks:
   ===FILE <repo-relative path>===        whole new file content          ===END===
@@ -8,19 +16,33 @@ Qwen answers with blocks:
 Every OLD must match exactly one place (whitespace at line ends and starts ignored). Nothing is
 applied unless every block applies. The full exchange is saved in <out-dir>.
 """
-import json, re, sys, time, urllib.request
+import argparse, difflib, hashlib, json, re, sys, time, urllib.request
 from pathlib import Path
 
-args = sys.argv[1:]
-cut = args.index("--")
-opts, ctx = args[:cut], args[cut + 1:]
-repo, brief, out = Path(opts[0]), Path(opts[1]), Path(opts[2])
-feedback = Path(opts[opts.index("--feedback") + 1]) if "--feedback" in opts else None
-reuse = Path(opts[opts.index("--answer") + 1]) if "--answer" in opts else None
-model = opts[opts.index("--model") + 1] if "--model" in opts else "qwen3.6:27b-coding"
+sys.stdout.reconfigure(encoding="utf-8")
+
+cut = sys.argv.index("--") if "--" in sys.argv else len(sys.argv)
+cli = argparse.ArgumentParser(allow_abbrev=False)
+cli.add_argument("repo", type=Path)
+cli.add_argument("brief", type=Path)
+cli.add_argument("out", type=Path)
+cli.add_argument("--allow", action="append")
+cli.add_argument("--dry-run", action="store_true")
+cli.add_argument("--answer", type=Path)
+cli.add_argument("--profile", choices=["android", "common", "swift"], default="android")
+cli.add_argument("--feedback", type=Path)
+cli.add_argument("--model", default="qwen4:35b-a3b")
+cli.add_argument("--skip-empty", action="store_true")
+opts, ctx = cli.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
+repo, brief, out, feedback, reuse, model = opts.repo, opts.brief, opts.out, opts.feedback, opts.answer, opts.model
 out.mkdir(parents=True, exist_ok=True)
 
-SYSTEM = """You are a senior Kotlin and Android engineer making one small, careful change to an existing app.
+ROLE, LIBRARY = {
+    "android": ("Kotlin and Android engineer", "Kotlin/Android standard library"),
+    "common": ("Kotlin engineer writing platform-neutral common code", "Kotlin common standard library"),
+    "swift": ("Swift 6 engineer", "Swift standard library, Foundation or XCTest"),
+}[opts.profile]
+SYSTEM = """You are a senior @ROLE@ making one small, careful change to an existing app.
 Answer ONLY with change blocks, no other prose except an optional short NOTES block at the end.
 To replace a whole file:
 ===FILE path/from/repo/root===
@@ -34,11 +56,26 @@ To change part of a file (prefer this for big files):
 <replacement lines with correct indentation>
 ===END===
 One EDIT block per change; several per file are fine. Never invent code you were not shown: only use
-functions, classes and imports that appear in the context or the Kotlin/Android standard library.
+functions, classes and imports that appear in the context or the @LIBRARY@.
 Optional at the very end:
 ===NOTES===
 <anything the reviewer must know, such as cases you could not handle>
-===END==="""
+===END===""".replace("@ROLE@", ROLE).replace("@LIBRARY@", LIBRARY)
+(out / "system.txt").write_text(SYSTEM, encoding="utf-8")
+
+def digest(rel):
+    p = repo / rel
+    return hashlib.sha256(p.read_text(encoding="utf-8").encode()).hexdigest() if p.is_file() else None
+
+# The sources the answer was written against. A replay stops if any of them has changed since.
+base = {c: digest(c) for c in [*ctx, *(opts.allow or [])]}
+if reuse:
+    saved = reuse.with_name("base.json")
+    if saved.is_file():
+        stale = [c for c, was in json.loads(saved.read_text(encoding="utf-8")).items() if digest(c) != was]
+        if stale:
+            sys.exit("NOT APPLIED: changed since the answer was written: " + ", ".join(stale))
+(out / "base.json").write_text(json.dumps(base, indent=1), encoding="utf-8")
 
 parts = [brief.read_text(encoding="utf-8")]
 for c in ctx:
@@ -83,6 +120,17 @@ def current(path):
         files[path] = path.read_text(encoding="utf-8") if path.is_file() else ""
     return files[path]
 
+def refusal(rel):
+    """Why an answer may not write this path, or None."""
+    root, target = repo.resolve(), (repo / rel).resolve()
+    if not target.is_relative_to(root):
+        return "outside the repository"
+    if ".git" in (part.lower() for part in target.relative_to(root).parts):
+        return "inside .git"
+    if opts.allow is not None and target not in [(repo / a).resolve() for a in opts.allow]:
+        return "not allowed by this ticket"
+    return None
+
 def norm(s): return [l.strip() for l in s.split("\n")]
 
 problems = []
@@ -90,11 +138,13 @@ for kind, rel, text in blocks:
     rel = rel.strip()
     if kind == "NOTES":
         print("NOTES:", text.strip()); continue
+    if refusal(rel):
+        problems.append(f"{rel}: {refusal(rel)}"); continue
     path = repo / rel
     if kind == "FILE":
         files[path] = text.rstrip("\n") + "\n"; continue
     m = re.match(r"<<<OLD\n(.*?)\n>>>NEW\n?(.*)", text, re.S)
-    if not m and "--skip-empty" in opts and ">>>NEW" not in text:
+    if not m and opts.skip_empty and ">>>NEW" not in text:
         print(f"skipped an EDIT block with no >>>NEW part for {rel}: {text[:80]!r}"); continue
     if not m:
         problems.append(f"{rel}: EDIT block is not in <<<OLD / >>>NEW form"); continue
@@ -113,6 +163,12 @@ for kind, rel, text in blocks:
 if problems:
     (out / "apply-problems.txt").write_text("\n\n".join(problems), encoding="utf-8")
     sys.exit("NOT APPLIED:\n" + "\n\n".join(problems))
+if opts.dry_run:
+    for path, text in files.items():
+        name = path.relative_to(repo).as_posix()
+        before = path.read_text(encoding="utf-8") if path.is_file() else ""
+        print("".join(difflib.unified_diff(before.splitlines(True), text.splitlines(True), "a/" + name, "b/" + name)))
+    sys.exit(0)
 for path, text in files.items():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
