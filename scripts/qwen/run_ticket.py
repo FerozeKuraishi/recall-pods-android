@@ -140,6 +140,9 @@ for kind, rel, text in blocks:
         print("NOTES:", text.strip()); continue
     if refusal(rel):
         problems.append(f"{rel}: {refusal(rel)}"); continue
+    # A marker inside the text means a block was closed wrongly and swallowed the next one.
+    if re.search(r"^===(END|FILE|EDIT|NOTES)", text, re.M) or len(re.findall(r"^(?:<<<OLD|>>>NEW)", text, re.M)) > 2:
+        problems.append(f"{rel}: a block is not closed with ===END==="); continue
     path = repo / rel
     if kind == "FILE":
         files[path] = text.rstrip("\n") + "\n"; continue
