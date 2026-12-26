@@ -87,17 +87,19 @@ flowchart LR
 **Depends on** 01. **Owner** frontier. **Decision** ADR-001.
 
 - Pin a compatible Gradle, AGP, Kotlin, Compose, Xcode and SDK combination in a small integration branch. Keep any Android toolchain upgrade independently revertible.
-- Add an empty library with JVM and Apple targets, Android project dependency, SwiftUI shell, shared scheme, unit/UI test targets and an isolated wrapper.
-  Add a minimal framework call and a Mac test job or documented local equivalent. Preserve existing Linux CI.
+- Build the SwiftUI shell, shared scheme, unit/UI test targets and Swift protocol independently first. Record the native build cost.
+- In the KMP experiment, add a library with JVM and Apple targets, Android project dependency, isolated Swift wrapper and minimal framework call.
+  Add a Mac test job or documented local equivalent. Preserve existing Linux CI.
 - **Exit** — clean checkout builds Android without Xcode, runs JVM tests and links device and simulator frameworks on Mac. A native Swift control build runs without KMP. Record cost and compatibility failures.
-- **Fallback** — if compatibility work exhausts the feasibility allowance, take the native control and failure evidence directly to Gate 01. Skip the KMP move and test Swift against the Android baseline before continuing.
+- **Fallback** — if compatibility work exhausts the feasibility allowance, record the failure and continue with only the native baseline in 04. Bring both results to Gate 01.
 
 ### <a id="wu-04"></a>IOS-WU-04 · Prove one shared retention rule
 **Depends on** 02 and 03. **Criteria** 01.2, 02.1. **Decision** ADR-001.
 
-- Qwen takes [IOS-04A red](../briefs/IOS-04A/brief-test.md) then [green](../briefs/IOS-04A/brief.md). Frontier finishes the move, checks combined package boundaries and compares the Android inbox query with the same inputs.
-- Frontier defines the Swift protocol, its unavailable state and the generated facade. Add common tests, then use [IOS-04B red](../briefs/IOS-04B/brief-test.md) and [green](../briefs/IOS-04B/brief.md) for the Swift adapter. Run all vectors through JVM, Kotlin/Native and Swift, including the original Android consumer. Run the independent Swift exit drill separately.
-- **Exit** — [Gate 01](#gate-01). If KMP cannot link or clear the budget, stop expanding it. Restore the baseline Android implementation, implement the native Swift protocol and pass the same cases before 05. On this path replace subsequent common-code tickets with paired contract tests and Swift ports.
+- Establish the native Swift retention baseline against the Android examples before moving Kotlin. Keep the native implementation available for comparison and the exit test.
+- On the KMP path, Qwen takes [IOS-04A red](../briefs/IOS-04A/brief-test.md) then [green](../briefs/IOS-04A/brief.md). Frontier finishes the move, checks combined package boundaries and compares the Android inbox query with the same inputs.
+- Frontier defines the separate Swift adapter's unavailable state and the generated facade. Add common tests, then use [IOS-04B red](../briefs/IOS-04B/brief-test.md) and [green](../briefs/IOS-04B/brief.md) for the adapter. Run all vectors through JVM, Kotlin/Native and Swift, including the original Android consumer.
+- **Exit** — apply [ADR-001's comparison and exit test](./decisions/adr-001-shared-rules.okf.md#selection) at [Gate 01](#gate-01). If KMP cannot link, meet the budget or demonstrate maintenance savings, retain Android Kotlin and the tested Swift implementation. On this path replace subsequent common-code tickets with paired contract tests and Swift ports.
 
 ### <a id="wu-05"></a>IOS-WU-05 · Follow one feed and persist the library
 **Depends on** 04 and Gate 01. **Criteria** 01.1–2, 02.2, 10.1. **Decision** ADR-003.

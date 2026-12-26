@@ -7,10 +7,10 @@ okf_version: "0.2"
 **Proposal · 26 December 2026 · Android baseline `c8c1f57`.** No iOS target, shared module or device results exist yet.
 The [Android release](../product-spec.okf.md) keeps its current scope.
 
-Build an iPhone player in SwiftUI. Start with **one implementation of retention** in Kotlin Multiplatform (KMP),
-called by Android and Swift. Prove both clients produce the same downloads and deletions before moving more rules.
-Keep the player, file access, database driver, network transport, scheduling, keys and UI native.
-A documented contract and the same test cases should let a Swift implementation replace KMP if the integration costs too much.
+Build the iPhone player in **Swift and SwiftUI**. Kotlin Multiplatform (KMP) is optional.
+[ADR-001 compares six approaches](./decisions/adr-001-shared-rules.okf.md). It recommends testing KMP on episode retention
+against a native Swift baseline. Keep Swift rules if the shared implementation cannot demonstrate a maintenance benefit.
+Both paths share test cases and a portable data format. Playback, storage, networking, scheduling, keys and UI stay native.
 
 **What it takes.** Plan for an Apple silicon Mac, Xcode, a physical iPhone and Android regression coverage.
 Allow [7–14 engineering days for feasibility and 39–71 in total to a beta candidate](./build-plan.okf.md#capacity-and-dependencies).
@@ -38,7 +38,7 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 
 ## Proposed decisions
 
-- [001 · Shared Kotlin rules with a Swift exit](./decisions/adr-001-shared-rules.okf.md)
+- [001 · Native SwiftUI and optional Kotlin Multiplatform](./decisions/adr-001-shared-rules.okf.md)
 - [002 · Native media and conservative transfers](./decisions/adr-002-background-work.okf.md)
 - [003 · Portable library and local storage](./decisions/adr-003-local-library.okf.md)
 - [004 · Optional AI and explicit destinations](./decisions/adr-004-optional-ai.okf.md)

@@ -72,7 +72,8 @@ Simulator tests cover adapters and UI. A real phone must demonstrate audio, netw
 
 Set these before running the comparison. Record machine, OS, compiler, build type, library size and raw measurements.
 
-- Gate 01 requires exact results for all approved vectors on JVM, native and Swift, plus the independent Swift replacement.
+- Both paths require exact results for all approved vectors on Android and native Swift. To adopt KMP at Gate 01,
+  also require matching results through Kotlin/Native and the Swift adapter, plus the [maintenance comparison and exit test](./decisions/adr-001-shared-rules.okf.md#selection).
   Compare Android clean build, incremental build and release artifact size against the same baseline under the same conditions.
   Use median of five runs after priming dependencies. Investigate regressions over 15% in build time or 5% in size before proceeding.
 - Compare native Swift control and bridged builds on the same Mac. Record compile/link time, framework size and conversion time.
