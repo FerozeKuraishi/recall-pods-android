@@ -36,6 +36,7 @@ flowchart LR
     U1["01 Prototype"] --> U2["02 Redesign"] --> U3["03 R1–R5"] --> U4["04 Follow-ups"]
     U4 --> U5["05 L1, N1"] --> U6["06 N2, N3"] --> U7["07 L4, N4"] --> U8["08 L2, L3"] --> U9["09 G1, G2"] --> U10["10 G4"]
     U10 --> U15["15 One-way packages"]
+    U10 --> U16["16 R8 release"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
     U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
@@ -43,7 +44,7 @@ flowchart LR
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
     class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15 done
-    class U11,U12,U14,G1,G2 open
+    class U11,U12,U14,U16,G1,G2 open
 ```
 
 ## 2. Work units
@@ -145,6 +146,15 @@ flowchart LR
   * [x] `ArchitectureTest` failed with four wrong imports in `2a24b64` and passes in `359952b`
   * [x] No package loops remain, and the moved code is unchanged
   * [x] All 239 unit tests, lint and the debug build pass
+
+### <a id="wu-16"></a>`POD-WU-16`: Enable R8 shrinking and obfuscation for release builds
+* **Status:** `pending`
+* **Depends On:** [`POD-WU-10`](#wu-10)
+* **Evidence:** None yet
+  * [ ] Enable R8 code shrinking, resource shrinking and obfuscation in `app/build.gradle.kts`
+  * [ ] Add `app/proguard-rules.pro` keeping LiteRT-LM, ML Kit GenAI and `AppLogs.safeFrames` stack-frame metadata without `-repackageclasses`
+  * [ ] Verify signed `app-release.aab` embeds `proguard.map` and clears Play Console's DEX optimization warning requirement
+  * [ ] Smoke-test minified release build on device or emulator (playback, Ask, Summarize, Models, Storage)
 
 ## 3. Gates
 
