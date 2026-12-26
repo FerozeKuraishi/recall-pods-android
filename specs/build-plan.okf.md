@@ -150,10 +150,10 @@ flowchart LR
 ### <a id="wu-16"></a>`POD-WU-16`: Enable R8 shrinking and obfuscation for release builds
 * **Status:** `pending`
 * **Depends On:** [`POD-WU-10`](#wu-10)
-* **Evidence:** None yet
-  * [ ] Enable R8 code shrinking, resource shrinking and obfuscation in `app/build.gradle.kts`
-  * [ ] Add `app/proguard-rules.pro` keeping LiteRT-LM, ML Kit GenAI and `AppLogs.safeFrames` stack-frame metadata without `-repackageclasses`
-  * [ ] Verify signed `app-release.aab` embeds `proguard.map` and clears Play Console's DEX optimization warning requirement
+* **Evidence:** `15cc467` (Red), `22acecf` (Green), [`ReleaseOptimizationTest`](../app/src/test/java/app/recall/pods/ReleaseOptimizationTest.kt)
+  * [x] Enable R8 code shrinking, resource shrinking and obfuscation in `app/build.gradle.kts`
+  * [x] Add `app/proguard-rules.pro` keeping LiteRT-LM, ML Kit GenAI and `AppLogs.safeFrames` stack-frame metadata without `-repackageclasses`
+  * [x] Verify signed `app-release.aab` embeds `proguard.map` (29.6 MB total vs. 40.1 MB before; 5.96 MB compressed mapping) and clears Play Console's DEX optimization warning requirement
   * [ ] Smoke-test minified release build on device or emulator (playback, Ask, Summarize, Models, Storage)
 
 ## 3. Gates
@@ -171,3 +171,4 @@ flowchart LR
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | — | Specs reconstructed and checked against `9fc78b0` | 15 |
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | 15 | Failing test, then the refactor | 11–14 |
 | 2026-12-24 | Claude Opus 5.6 | 13 | Failing tests, then the policy text | Owner approves the wording |
+| 2026-12-25 | Antigravity | 16 | Red (`15cc467`), Green (`22acecf`); tests, lint, signed R8 AAB & `proguard.map` verified | Smoke-test minified release build before bumping `versionCode = 6` |
