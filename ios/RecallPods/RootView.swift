@@ -15,6 +15,7 @@ struct RootView: View {
                     .tag(tab)
             }
         }
+        .onChange(of: selection) { model.message = nil }
         .onChange(of: model.message, initial: true) { _, newValue in
             if let newValue {
                 AccessibilityNotification.Announcement(newValue.text).post()

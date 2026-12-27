@@ -106,7 +106,7 @@ flowchart LR
 - **Exit** — both apps give the same ordered IDs for every case, on Linux and on a Mac runner. Then review [Gate 01](#gate-01).
 
 ### <a id="wu-05"></a>IOS-WU-05 · Follow one feed and persist the library
-**Status** in progress. **Depends on** 03, 04 and Gate 01. **Criteria** 01.1–2, 02.2, 10.1. **Decisions** ADR-003 and ADR-008.
+**Status** the app part is done. The Android upgrade fixture is open. **Depends on** 03, 04 and Gate 01. **Criteria** 01.1–2, 02.2, 10.1. **Decisions** ADR-003 and ADR-008.
 
 - Frontier owns the SQLite schema, writer, migration harness, protection and safe event sink. Qwen drafts record mappings, RSS normalization, Latest, Shows, Add and detail views in separate tickets.
 - Tickets: [05A feed parser](../briefs/IOS-05A/), 05B store (frontier), 05C feed download (frontier), 05D follow model, 05E screens. A–D run in Docker. Only E needs a hosted Mac.
