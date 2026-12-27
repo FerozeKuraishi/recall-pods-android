@@ -29,7 +29,7 @@ Use [Android's column definitions](../data-schema.okf.md#2-tables) as the refere
 SQLite integers hold signed 64-bit IDs, epoch milliseconds and positions in milliseconds. Flags are 0 or 1.
 Duration from RSS is in seconds. Timestamps for transcript cues are fractional seconds. Store times in UTC.
 
-**What exists now.** Version 1 creates `shows`, `episodes` and `id_counters` ([ADR-008](./decisions/adr-008-library-package.okf.md)). Version 2 adds `transfers` and `settings` ([ADR-009](./decisions/adr-009-foreground-downloads.okf.md)). `chunks` arrives with search.
+**What exists now.** Version 1 creates `shows`, `episodes` and `id_counters` ([ADR-008](./decisions/adr-008-library-package.okf.md)). Version 2 adds `transfers` and `settings` ([ADR-009](./decisions/adr-009-foreground-downloads.okf.md)). Version 3 adds `chunks`, whose IDs are never reused ([ADR-012](./decisions/adr-012-search-on-the-phone.okf.md)).
 The store refuses to unfollow while any episode has audio. The app removes those files first, and keeps the show if one can't be deleted.
 Removing a download by hand sets `auto_download_blocked` first, then deletes the file, then clears `audio_key`. A crash in between leaves a missing file, which the next launch notices, and never fetches it again.
 

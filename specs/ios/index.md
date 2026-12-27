@@ -49,5 +49,6 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [009 · Downloads run while the app is open](./decisions/adr-009-foreground-downloads.okf.md)
 - [010 · One player that owns the loaded episode](./decisions/adr-010-one-player.okf.md)
 - [011 · Ask before cleaning up](./decisions/adr-011-ask-before-cleanup.okf.md)
+- [012 · Search saved text on the phone](./decisions/adr-012-search-on-the-phone.okf.md)
 
 Return to the [repository specs](../index.md).

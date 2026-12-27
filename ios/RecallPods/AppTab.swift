@@ -26,7 +26,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .latest: "No episodes here yet"
         case .shows: "Your shelves start here"
         case .add: "Follow a podcast"
-        case .ask: "Ask isn't ready yet"
+        case .ask: "Nothing to search yet"
         case .storage: "Nothing stored yet"
         }
     }
@@ -35,7 +35,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .latest: "Follow a show and its newest episodes will appear here."
         case .shows: "Shows you follow will appear here."
         case .add: "Paste the address of its RSS feed. Searching by name isn't ready yet."
-        case .ask: "You'll be able to search your episodes here in a later build."
+        case .ask: "Episodes can be searched once they are downloaded."
         case .storage: "Downloaded episodes will appear here."
         }
     }

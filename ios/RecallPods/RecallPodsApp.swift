@@ -13,8 +13,10 @@ struct RecallPodsApp: App {
                 RootView(model: library.model, queue: library.queue)
                     .environment(library.player)
                     .environment(library.cleanup)
+                    .environment(library.search)
                     .task { await library.model.load() }
                     .task { await library.watchNetwork() }
+                    .onChange(of: library.queue.wifiOnly) { library.wifiChoiceChanged() }
                     .onChange(of: scenePhase, initial: true) { _, phase in
                         // Inactive is only a moment, such as Control Center, so nothing stops for it.
                         switch phase {
@@ -47,7 +49,8 @@ struct RecallPodsApp: App {
             let files = try LibraryLocation.audio()
             let gate = NetworkGate()
             let runner = AudioDownloader(store: store, files: files, decision: { gate.decision }, now: milliseconds)
-            return .success(AppLibrary(store: store, files: files, reader: FeedDownloader(), gate: gate, runner: runner, network: NetworkMonitor.facts))
+            return .success(AppLibrary(store: store, files: files, reader: FeedDownloader(), gate: gate, runner: runner,
+                                       transcripts: TranscriptDownloader(gate: gate), network: NetworkMonitor.facts))
         } catch {
             return .failure(error as? LibraryError ?? .cannotOpen)
         }

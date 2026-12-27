@@ -70,7 +70,7 @@ final class AppShellUITests: XCTestCase {
         shot("Shows")
 
         open("Ask", in: app)
-        expect("Ask isn't ready yet", in: app)
+        expect("Nothing to search yet", in: app)
         shot("Ask")
 
         open("Storage", in: app)
@@ -235,8 +235,9 @@ final class AppShellUITests: XCTestCase {
 
         tapButton("Now playing: The estuary", in: app)
         expect("6:15", in: app) // the real length, not the feed's 65 minutes
+        let before = position(in: app)
         tapButton("Forward 30 seconds", in: app)
-        expectTime("0:[345][0-9]", in: app)
+        let reached = expectPosition(atLeast: before + 30, in: app)
         shot("Now Playing")
         tapButton("Stop playback", in: app)
         XCTAssertTrue(app.buttons["Now playing: The estuary"].waitForNonExistence(timeout: 5), "It is still loaded")
@@ -247,12 +248,26 @@ final class AppShellUITests: XCTestCase {
         app2.staticTexts["The estuary"].firstMatch.tap()
         tapButton("Play", in: app2)
         tapButton("Now playing: The estuary", in: app2)
-        expectTime("0:[345][0-9]", in: app2)
+        expectPosition(atLeast: reached, in: app2)
     }
 
-    private func expectTime(_ pattern: String, in app: XCUIApplication) {
-        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
-        XCTAssertTrue(time.waitForExistence(timeout: 10), "No time like \(pattern) appeared")
+    /// Seconds from the slider, which reads "1:10 of 6:15". The audio goes on while a slow Mac works, so tests can't expect an exact time.
+    private func position(in app: XCUIApplication) -> Int {
+        let slider = app.sliders["Position"].firstMatch
+        XCTAssertTrue(slider.waitForExistence(timeout: 10), "The position did not appear")
+        let time = (slider.value as? String ?? "").components(separatedBy: " of ")[0]
+        return time.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    @discardableResult
+    private func expectPosition(atLeast seconds: Int, in app: XCUIApplication) -> Int {
+        var now = position(in: app)
+        for _ in 0..<10 where now < seconds {
+            Thread.sleep(forTimeInterval: 0.5)
+            now = position(in: app)
+        }
+        XCTAssertGreaterThanOrEqual(now, seconds, "The player is at the wrong place")
+        return now
     }
 
     func testCleanupShowsWhatItRemovesAndAsksFirst() {
@@ -298,5 +313,37 @@ final class AppShellUITests: XCTestCase {
         let toggle = automatic.switches.firstMatch
         if toggle.exists { toggle.tap() } else { automatic.tap() }
         XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 5), "It was turned on without asking")
+    }
+
+    func testASearchFindsTheTranscriptAndPlaysFromThere() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        open("Ask", in: app)
+        let scope = "Looks through the transcripts and show notes of 3 episodes on this phone. Nothing is sent."
+        XCTAssertTrue(app.staticTexts[scope].waitForExistence(timeout: 20), "The three episodes did not become searchable")
+
+        let field = app.textFields["Words to find"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The search field did not appear")
+        field.tap()
+        field.typeText("kingfisher post\n")
+        expect("Best matches", in: app)
+        let source = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "River Journal · Transcript")).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "The result doesn't say that it is from the transcript")
+        shot("Search results")
+        tapButton("Play from 0:12", in: app)
+        tapButton("Now playing: The estuary", in: app)
+        expectPosition(atLeast: 12, in: app)
+        tapButton("Stop playback", in: app)
+        XCTAssertTrue(app.buttons["Now playing: The estuary"].waitForNonExistence(timeout: 5), "It is still loaded")
+
+        field.tap()
+        field.typeText(" zebra\n") // more words still find the same passage
+        expect("Best matches", in: app)
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "zebra\n")
+        expect("No match. Try other words: only exact words are found.", in: app)
+        shot("No match")
     }
 }
