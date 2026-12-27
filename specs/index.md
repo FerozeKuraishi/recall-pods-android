@@ -6,6 +6,10 @@ okf_version: "0.2"
 
 Start with the solution design for the diagrams, or the evidence map to check a claim against code and commits.
 
+## iOS planning
+- [iPhone specifications](./ios/index.md) — proposed shared rules, native integrations and a portability test
+- [Build plan](./ios/build-plan.okf.md) and [frontier model workflow](./ios/aidlc-workflow.okf.md) — work units, Qwen 4 briefs and release gates
+
 ## Lifecycle
 - [Workflow and state](./aidlc-workflow.okf.md) — how work moves from spec to release, and where it stands
 - [Evidence map](./evidence-map.okf.md) — requirement to code, test, commit and pull request; authorship; known gaps

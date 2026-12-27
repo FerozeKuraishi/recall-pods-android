@@ -1,0 +1,49 @@
+"""Checks the Xcode project's structure on any computer, without Xcode.
+
+Usage: python -m unittest discover -s scripts -p "test_ios*.py"
+"""
+import re, unittest
+from pathlib import Path
+
+IOS = Path(__file__).resolve().parents[1] / "ios"
+PROJECT = IOS / "RecallPods.xcodeproj"
+
+
+class IosProjectTest(unittest.TestCase):
+    def project(self): return (PROJECT / "project.pbxproj").read_text(encoding="utf-8")
+
+    def test_the_scheme_is_shared_and_runs_both_test_targets(self):
+        scheme = PROJECT / "xcshareddata/xcschemes/RecallPods.xcscheme"
+        self.assertTrue(scheme.is_file(), "no shared RecallPods scheme")
+        text = scheme.read_text(encoding="utf-8")
+        for target in ("RecallPods", "RecallPodsTests", "RecallPodsUITests"):
+            self.assertIn(f'BlueprintName = "{target}"', text)
+
+    def test_the_app_uses_the_local_rules_package(self):
+        self.assertRegex(self.project(), r"XCLocalSwiftPackageReference;\s+relativePath = RecallRules;")
+
+    def test_every_object_the_project_mentions_is_defined_once(self):
+        text = self.project()
+        defined = re.findall(r"^\t\t([0-9A-F]{24}) .*= \{", text, re.M)
+        self.assertEqual(len(defined), len(set(defined)))
+        self.assertEqual(set(defined), set(re.findall(r"\b[0-9A-F]{24}\b", text)))
+
+    def test_the_minimum_version_is_ios_17_and_no_signing_team_is_committed(self):
+        text = self.project()
+        self.assertEqual({"17.0"}, set(re.findall(r"IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+);", text)))
+        self.assertNotIn("DEVELOPMENT_TEAM", text)
+
+    def test_ci_still_checks_both_apps_and_the_specs(self):
+        ci = (IOS.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        jobs = set(re.findall(r"^  ([\w-]+):$", ci.split("\njobs:\n")[1], re.M))
+        self.assertLessEqual({"specs", "android", "ios-rules-linux", "ios-build-mac", "ios-simulator"}, jobs)
+
+    def test_the_rules_import_nothing(self):
+        sources = list((IOS / "RecallRules/Sources").rglob("*.swift"))
+        self.assertTrue(sources)
+        for source in sources:
+            self.assertNotRegex(source.read_text(encoding="utf-8"), r"(?m)^\s*(@\w+ )*import ", source.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

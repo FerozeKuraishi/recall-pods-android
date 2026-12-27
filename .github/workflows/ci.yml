@@ -23,6 +23,19 @@ jobs:
           node-version: 24
       - name: Validate OKF specs
         run: node scripts/validate_okf.mjs --root specs
+      - name: Test the local-model runner
+        run: python3 -m unittest discover -s scripts/qwen
+      - name: Check the Xcode project's structure
+        run: python3 -m unittest discover -s scripts -p "test_ios*.py"
+
+  ios-rules-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: swift:6.4.4-noble
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the iPhone rules
+        run: swift test --package-path ios/RecallRules
 
   android:
     runs-on: ubuntu-latest
@@ -42,3 +55,60 @@ jobs:
         with:
           name: reports
           path: app/build/reports/
+
+  ios-build-mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the iPhone rules
+        run: swift test --package-path ios/RecallRules
+      - name: Build for iPhone without signing
+        run: >-
+          xcodebuild build -project ios/RecallPods.xcodeproj -scheme RecallPods -configuration Release
+          -destination "generic/platform=iOS" -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO -quiet
+
+  ios-simulator:
+    runs-on: macos-15 # macos-26 machines were often unavailable (IOS-ADR-007)
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the iPhone Simulator
+        run: |
+          # The Simulator service can take a while to list its phones on a fresh machine.
+          for try in $(seq 1 20); do
+            id=$(xcrun simctl list devices available --json | jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-2"][]? | select(.name == "iPhone 17") | .udid' | head -1)
+            [ -n "$id" ] && break
+            echo "No iPhone 17 with iOS 26.2 yet (try $try)"
+            if [ "$try" = 8 ]; then sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true; fi
+            sleep 15
+          done
+          if [ -z "$id" ]; then xcrun simctl list; exit 1; fi
+          xcrun simctl bootstatus "$id" -b
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
+      - name: Unit and UI tests in Simulator
+        run: >-
+          xcodebuild test -project ios/RecallPods.xcodeproj -scheme RecallPods
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath build/simulator
+          -resultBundlePath build/RecallPods.xcresult -quiet
+      - name: Show test results
+        if: always()
+        run: |
+          xcrun xcresulttool get test-results summary --path build/RecallPods.xcresult --compact
+          echo
+          xcrun xcresulttool get test-results tests --path build/RecallPods.xcresult --compact
+      - name: Export screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path build/RecallPods.xcresult --output-path build/screenshots
+      - name: Keep results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-simulator
+          path: |
+            build/RecallPods.xcresult
+            build/screenshots

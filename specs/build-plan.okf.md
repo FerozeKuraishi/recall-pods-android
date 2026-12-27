@@ -37,14 +37,15 @@ flowchart LR
     U4 --> U5["05 L1, N1"] --> U6["06 N2, N3"] --> U7["07 L4, N4"] --> U8["08 L2, L3"] --> U9["09 G1, G2"] --> U10["10 G4"]
     U10 --> U15["15 One-way packages"]
     U10 --> U16["16 R8 release"]
+    U15 --> U17["17 iOS feasibility and reuse plan"] --> U18["18 iPhone rules"] --> U19["19 iPhone app shell"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
     U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15 done
-    class U11,U12,U14,U16,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19 done
+    class U11,U12,U14,U18,G1,G2 open
 ```
 
 ## 2. Work units
@@ -156,6 +157,30 @@ flowchart LR
   * [x] Verify signed `app-release.aab` embeds `proguard.map` and clears Play Console's DEX optimization warning requirement
   * [x] Smoke-test minified release build on device and emulator (verified on API 36 emulator and physical Pixel 11 Pro: 7/7 PASS including real Gemini Nano Summarize & Ask, Playback, Storage/Wi-Fi toggle/Privacy Policy/Email logs, 0 crashes; LiteRT-LM `.litertlm` model weight download/inference not run on device)
 
+### <a id="wu-17"></a>`POD-WU-17` — Plan an iOS companion and reusable rules
+* **Status:** `completed`
+* **Depends On:** [POD-WU-15](#wu-15)
+* **Scope** — Planning only. The [Android requirements](./product-spec.okf.md#4-requirements) and [package rules](./decisions/adr-009-one-way-packages.okf.md) remain the baseline. No change to Android release scope.
+  * [x] Map all eleven requirements to [iOS behavior, tests and deliberate differences](./ios/evidence-map.okf.md).
+  * [x] Document [reusable code and native services](./ios/solution-design.okf.md), parity checks and replacement options.
+  * [x] Sequence the [build](./ios/build-plan.okf.md), [frontier review](./ios/aidlc-workflow.okf.md), [Qwen 4 briefs](./briefs/README.md#proposed-ios-tickets), device checks and release decisions.
+  * [x] Validate both spec trees and record [checks and exclusions](./ios/evidence-map.okf.md). All iOS implementation work remains pending.
+
+### <a id="wu-18"></a>`POD-WU-18`: Start the iPhone rules
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-17`](#wu-17)
+* **Scope:** [`IOS-WU-02`](./ios/build-plan.okf.md#wu-02) and [`IOS-WU-04`](./ios/build-plan.okf.md#wu-04). The Android app's own code doesn't change.
+  * [x] The Qwen runner refuses files outside its ticket and can preview without writing (`ee4d987`, `bbabf4c`)
+  * [x] Android and Swift pass the same retention cases (`951d736`, `6987dc3`, `0037077`)
+  * [x] CI runs the runner tests and the Swift package tests ([first run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51984673121))
+
+### <a id="wu-19"></a>`POD-WU-19`: iPhone app shell
+* **Status:** `completed`
+* **Depends On:** [`POD-WU-18`](#wu-18)
+* **Scope:** [`IOS-WU-03`](./ios/build-plan.okf.md#wu-03). The Android app doesn't change.
+  * [x] The app opens in Simulator with five tabs and calls the shared rules
+  * [x] A hosted Mac builds it for a device without signing and runs its tests ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51991249110))
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |
@@ -172,4 +197,7 @@ flowchart LR
 | 2026-12-24 | `qwen4:35b-a3b`, Claude Opus 5.6 | 15 | Failing test, then the refactor | 11–14 |
 | 2026-12-24 | Claude Opus 5.6 | 13 | Failing tests, then the policy text | Owner approves the wording |
 | 2026-12-25 | Antigravity | 16 | Red (`15cc467`), Green (`22acecf`); tests, lint, signed R8 AAB & `proguard.map` verified | Smoke-test minified release build before bumping `versionCode = 6` |
+| 2026-12-26 | Codex | 17 | [iPhone planning bundle](./ios/index.md) after planning commit `21be38b` | Begin [iOS baseline](./ios/build-plan.okf.md#wu-01) when implementation starts |
+| 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 18 | Plan reordered, runner guarded, retention rules in Swift | The [app shell](./ios/build-plan.okf.md#wu-03) |
 | 2026-12-26 | Antigravity | 16 | Caught & fixed R8 `ComponentRegistrar.<init>()` stripping (`813326d`, `450b303`); Pixel 11 Pro 7/7 PASS (Gemini Nano Summarize/Ask, Playback, Storage/Wi-Fi/Policy/Logs, 0 crashes); bumped to `6 (0.1.4)` | Upload `6 (0.1.4)` `.aab` to Closed testing; LiteRT-LM `.litertlm` download/inference still untested on device |
+| 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |

@@ -1,0 +1,76 @@
+---
+type: evidence-map
+title: "Recall Pods for iOS — Parity and evidence"
+description: "Trace each Android requirement to a proposed iOS behavior, test and owner."
+resource: "./index.md"
+tags:
+  - ios
+  - evidence-map
+aidlc:
+  module_code: "IOS"
+  phase: "test"
+  status: "proposed"
+generated:
+  by: "agent/codex"
+  at: "2026-12-26T15:11:16Z"
+sources:
+  - resource: "../evidence-map.okf.md"
+    description: "Android history"
+  - resource: "../test-spec.okf.md"
+    description: "Android tests"
+  - resource: "./build-plan.okf.md"
+    description: "Proposed work"
+  - resource: "./test-spec.okf.md"
+    description: "Proposed evidence"
+---
+
+# Parity and evidence
+
+**Planning baseline** — Android 0.1.3, version code 5, commit `c8c1f57`. The Android release remains independent.
+The [Android evidence](../evidence-map.okf.md) describes its own historical revisions. No Android result counts as an iPhone pass.
+
+## Requirement map
+
+Each Android link leads to the original criteria. The matching [Android test catalog](../test-spec.okf.md#1-coverage-by-requirement)
+lists unit coverage and gaps. The iOS links describe intended results. **Every target case is pending.**
+
+| Android | iOS | Proposed parity or difference | Units | Evidence to collect |
+| --- | --- | --- | --- | --- |
+| [POD-01](../product-spec.okf.md#req-01) | [IOS-01](./product-spec.okf.md#req-01) | Match newest N, all and moved enclosures. Direct RSS first, replaceable directory later. Omit page and query rewriting at beta | 04–06, 08 | [TC-01](./test-spec.okf.md#tc-01) |
+| [POD-02](../product-spec.okf.md#req-02) | [IOS-02](./product-spec.okf.md#req-02) | Match protection and stale preview rules, add interrupted mutation recovery | 04–07 | [TC-02](./test-spec.okf.md#tc-02) |
+| [POD-03](../product-spec.okf.md#req-03) | [IOS-03](./product-spec.okf.md#req-03) | Match resume and controller authority with native Now Playing | 07 | [TC-03](./test-spec.okf.md#tc-03) |
+| [POD-04](../product-spec.okf.md#req-04) | [IOS-04](./product-spec.okf.md#req-04) | Match six windows and atomic save. Generation requires a configured backend | 08–09 | [TC-04](./test-spec.okf.md#tc-04) |
+| [POD-05](../product-spec.okf.md#req-05) | [IOS-05](./product-spec.okf.md#req-05) | Match citations, no-hit and unfollow. Expose local results with AI off | 08–09 | [TC-05](./test-spec.okf.md#tc-05) |
+| [POD-06](../product-spec.okf.md#req-06) | [IOS-06](./product-spec.okf.md#req-06) | Replace the Nano default with explicit opt-in. Preserve the active choice | 09, 12 | [TC-06](./test-spec.okf.md#tc-06) |
+| [POD-07](../product-spec.okf.md#req-07) | [IOS-07](./product-spec.okf.md#req-07) | No initial weight catalog. Require equivalent verification and safe startup if enabled | 09, 12 | [TC-07](./test-spec.okf.md#tc-07) |
+| [POD-08](../product-spec.okf.md#req-08) | [IOS-08](./product-spec.okf.md#req-08) | Wi-Fi and path-cost approximation. Pause transfers outside active use. OS controls refresh timing | 06, 12 | [TC-08](./test-spec.okf.md#tc-08) |
+| [POD-09](../product-spec.okf.md#req-09) | [IOS-09](./product-spec.okf.md#req-09) | Match origin and session isolation. HTTPS only, including local servers | 09 | [TC-09](./test-spec.okf.md#tc-09) |
+| [POD-10](../product-spec.okf.md#req-10) | [IOS-10](./product-spec.okf.md#req-10) | Event codes and exact preview. Use iOS sharing facilities | 05, 09 | [TC-10](./test-spec.okf.md#tc-10) |
+| [POD-11](../product-spec.okf.md#req-11) | [IOS-11](./product-spec.okf.md#req-11) | Match six fields. Draft first, optional HTTPS submission with stable retries | 09 | [TC-11](./test-spec.okf.md#tc-11) |
+| Additional proposal | [IOS-12](./product-spec.okf.md#req-12) | Portable library snapshot and iPhone accessibility | 10–11 | [TC-12](./test-spec.okf.md#tc-12) |
+| [POD-ADR-009](../decisions/adr-009-one-way-packages.okf.md) | [IOS-ADR-001](./decisions/adr-001-shared-rules.okf.md) and [005](./decisions/adr-005-build-workers.okf.md) | One source owner, tested framework exit and bounded model writes | 02–04 | [TC-13](./test-spec.okf.md#tc-13) |
+
+## Planning observations · 26 December 2026
+
+- [Gradle setup](../../settings.gradle.kts) has one Android target. The [existing CI](../../.github/workflows/ci.yml) runs OKF and Android checks on Linux. No Mac job is present.
+- Android debug checks on Windows with JDK 17 and SDK 37 succeeded. A separate offline `:app:testDebugUnitTest --rerun` executed 243 tests across 27 suites with zero failures, errors or skips. Debug lint reported 0 errors, 51 warnings and 7 hints. Gradle warned about deprecated features. Inspect before changing the toolchain.
+- [Android storage](../../app/src/main/java/app/recall/pods/data/Store.kt) also implements newest-N selection in SQL. [Sync](../../app/src/main/java/app/recall/pods/data/Sync.kt) checks permission before transcript indexing and uses `Net.getString`. Avoid assuming the audio byte-progress gate automatically covers transcripts. Test both paths explicitly.
+- [The runner](../../scripts/qwen/run_ticket.py) and [prior briefs](../briefs/README.md) differ on the default model. Both [Kotlin and Swift brief pairs](../briefs/README.md#proposed-ios-tickets) are drafts for future execution.
+- No iOS implementation, KMP build, Mac, simulator, physical-device, Qwen inference, external service, real weight, signing or distribution checks were performed in this documentation task.
+
+## <a id="record"></a>Handoff format
+
+Append one entry per ticket after independent verification. Include the actual commit and sanitized result for each check.
+Never include raw conversations, user data, signing material or screenshots of real libraries.
+
+| Ticket and state | AC, ADR and case | Base, plan, red and green commits | Worker and reviewer | Host and checks | Gaps and next action |
+| --- | --- | --- | --- | --- | --- |
+| IOS-02 runner done, sandbox open | ADR-005, TC-13 | Plan `72aa902`, red `ee4d987`, green `bbabf4c` | Claude Opus 5.6 wrote it. No second reviewer | Windows, Python 3.11: 9 tests pass | No write-restricted sandbox |
+| IOS-04C code done | AC-01.2, AC-02.1, ADR-006, ADR-007, cases R1–R12 | Plan `72aa902`, Android test `951d736`, red `6987dc3`, green `0037077` | `qwen4:35b-a3b` (`2590105c1e3f`) drafted both tests and the rule, two rounds each for the Android test and the rule. Claude Opus 5.6 reviewed, changed one word and wrote the cases and limit tests | Swift 6.4.4 on Linux and a hosted `macos-26` runner: 3 tests pass ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51984673121)). Windows: 244 Android tests, lint and debug build pass. Removing loaded-item protection makes both contract tests fail | Not run on an iPhone. The SQL inbox cutoff isn't compared yet. Next: IOS-WU-03 |
+| IOS-03A done | ADR-006, ADR-007 | Plan `230efa1`, project red `eb4714c`, project `ee8db95`, app red `ca24de8`, green `24d3636` | `qwen4:35b-a3b` (`2590105c1e3f`) drafted the tests in one round and the app in two. Claude Opus 5.6 wrote the project file and CI, reviewed the drafts and applied the last edit by hand because its end marker was misspelled | iPhone 17 Simulator, iOS 26.2, Xcode 26.3: 6 tests pass and five screenshots reviewed. Unsigned device build passes with Xcode 26.6 ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51991249110)) | No physical iPhone, iOS 17, dark mode, large text or VoiceOver check. No app icon. Next: IOS-WU-05 |
+| IOS-02 marker check | ADR-005 | Red `25d6a49`, green `d0c20d7` | Claude Opus 5.6 | 10 runner tests pass | A misspelled end marker had been written into a source file. Such answers are now refused |
+| IOS-01 pending | Baseline and parity | Android reference `c8c1f57` | Frontier to assign | See observations above | Reconfirm active branch, toolchains, devices and initial costs |
+
+For Qwen work record model tag, digest, profile, brief links, repair count, who edited the final patch and exact test commands.
+For Mac runs record Xcode, SDK, OS, device class, build type and result. For a gate record named build, reviewer, date and decision.
+Never infer approval from elapsed time, a simulator screenshot or the worker's own report.

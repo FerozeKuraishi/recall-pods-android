@@ -1,0 +1,95 @@
+{
+  "rule": "planRetention",
+  "version": 1,
+  "notes": "Written by hand from IOS-AC-01.2 and IOS-AC-02.1. Never generate expected values from an implementation. Times are UTC milliseconds. Missing flags are false. Missing times and downloadedBeforeDays are null.",
+  "cases": [
+    { "id": "R1-newest-three-no-backfill", "now": 8640000000, "keepLatest": 3, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [2],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true },
+        { "id": 2, "pubTs": 20, "downloaded": true },
+        { "id": 3, "pubTs": 30, "downloaded": true, "kept": true },
+        { "id": 4, "pubTs": 40 },
+        { "id": 5, "pubTs": 50, "autoDownloadBlocked": true },
+        { "id": 6, "pubTs": 60 },
+        { "id": 7, "pubTs": 60 }
+      ],
+      "expected": { "download": [7, 6], "delete": [1] } },
+    { "id": "R2-all-episodes", "now": 8640000000, "keepLatest": -1, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [2],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true },
+        { "id": 2, "pubTs": 20, "downloaded": true },
+        { "id": 3, "pubTs": 30, "downloaded": true, "kept": true },
+        { "id": 4, "pubTs": 40 },
+        { "id": 5, "pubTs": 50, "autoDownloadBlocked": true },
+        { "id": 6, "pubTs": 60 },
+        { "id": 7, "pubTs": 60 }
+      ],
+      "expected": { "download": [7, 6, 4], "delete": [] } },
+    { "id": "R3-zero-and-cleanup-off", "now": 8640000000, "keepLatest": 0, "autoDelete": false, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [2],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true },
+        { "id": 2, "pubTs": 20, "downloaded": true },
+        { "id": 3, "pubTs": 30, "downloaded": true, "kept": true },
+        { "id": 4, "pubTs": 40 }
+      ],
+      "expected": { "download": [], "delete": [] } },
+    { "id": "R4-grace-boundary-and-64-bit-ids", "now": 8640000000, "keepLatest": -1, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [4294967298],
+      "episodes": [
+        { "id": 4294967297, "pubTs": 1, "downloaded": true, "played": true, "playedAt": 8553600000 },
+        { "id": 4294967298, "pubTs": 2, "downloaded": true, "played": true, "playedAt": 8553600000 },
+        { "id": 4294967299, "pubTs": 3, "downloaded": true, "played": true },
+        { "id": 4294967300, "pubTs": 4, "downloaded": true, "played": true, "playedAt": 8553600001 }
+      ],
+      "expected": { "download": [], "delete": [4294967297] } },
+    { "id": "R5-zero-still-cleans-up", "now": 8640000000, "keepLatest": 0, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true },
+        { "id": 2, "pubTs": 20, "downloaded": true, "kept": true }
+      ],
+      "expected": { "download": [], "delete": [1] } },
+    { "id": "R6-other-negative-counts-mean-zero", "now": 8640000000, "keepLatest": -5, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true },
+        { "id": 2, "pubTs": 20 }
+      ],
+      "expected": { "download": [], "delete": [1] } },
+    { "id": "R7-download-age-boundary", "now": 8640000000, "keepLatest": -1, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "downloadedBeforeDays": 30, "protectedIds": [],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true, "downloadedAt": 6048000000 },
+        { "id": 2, "pubTs": 20, "downloaded": true, "downloadedAt": 6048000001 },
+        { "id": 3, "pubTs": 30, "downloaded": true }
+      ],
+      "expected": { "download": [], "delete": [1] } },
+    { "id": "R8-age-below-one-day-means-one-day", "now": 8640000000, "keepLatest": -1, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "downloadedBeforeDays": 0, "protectedIds": [],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true, "downloadedAt": 8553600000 },
+        { "id": 2, "pubTs": 20, "downloaded": true, "downloadedAt": 8553600001 }
+      ],
+      "expected": { "download": [], "delete": [1] } },
+    { "id": "R9-both-cleanup-switches-off", "now": 8640000000, "keepLatest": 1, "autoDelete": true, "graceMs": 86400000, "deletePlayed": false, "deleteOutsideLatest": false, "protectedIds": [],
+      "episodes": [
+        { "id": 1, "pubTs": 10, "downloaded": true, "played": true, "playedAt": 0 },
+        { "id": 2, "pubTs": 20 }
+      ],
+      "expected": { "download": [2], "delete": [] } },
+    { "id": "R10-deletes-keep-input-order", "now": 8640000000, "keepLatest": 0, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [],
+      "episodes": [
+        { "id": 2, "pubTs": 20, "downloaded": true },
+        { "id": 3, "pubTs": 30, "downloaded": true },
+        { "id": 1, "pubTs": 10, "downloaded": true }
+      ],
+      "expected": { "download": [], "delete": [2, 3, 1] } },
+    { "id": "R11-a-played-episode-uses-its-slot", "now": 8640000000, "keepLatest": 1, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [],
+      "episodes": [
+        { "id": 1, "pubTs": 10 },
+        { "id": 2, "pubTs": 20, "played": true, "playedAt": 0 }
+      ],
+      "expected": { "download": [], "delete": [] } },
+    { "id": "R12-count-larger-than-the-feed", "now": 8640000000, "keepLatest": 2147483647, "autoDelete": true, "graceMs": 86400000, "deletePlayed": true, "deleteOutsideLatest": true, "protectedIds": [],
+      "episodes": [
+        { "id": 1, "pubTs": 10 },
+        { "id": 2, "pubTs": 20 }
+      ],
+      "expected": { "download": [2, 1], "delete": [] } }
+  ]
+}
