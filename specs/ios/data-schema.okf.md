@@ -29,8 +29,9 @@ Use [Android's column definitions](../data-schema.okf.md#2-tables) as the refere
 SQLite integers hold signed 64-bit IDs, epoch milliseconds and positions in milliseconds. Flags are 0 or 1.
 Duration from RSS is in seconds. Timestamps for transcript cues are fractional seconds. Store times in UTC.
 
-**What exists now.** Version 1 creates `shows`, `episodes` and `id_counters` ([ADR-008](./decisions/adr-008-library-package.okf.md)). `chunks`, `transfers` and `settings` arrive with the features that use them.
-Unfollowing is refused while any episode has audio, until [IOS-WU-07](./build-plan.okf.md#wu-07) can delete the files first.
+**What exists now.** Version 1 creates `shows`, `episodes` and `id_counters` ([ADR-008](./decisions/adr-008-library-package.okf.md)). Version 2 adds `transfers` and `settings` ([ADR-009](./decisions/adr-009-foreground-downloads.okf.md)). `chunks` arrives with search.
+The store refuses to unfollow while any episode has audio. The app removes those files first, and keeps the show if one can't be deleted.
+Removing a download by hand sets `auto_download_blocked` first, then deletes the file, then clears `audio_key`. A crash in between leaves a missing file, which the next launch notices, and never fetches it again.
 
 ## Tables and differences
 
@@ -54,7 +55,7 @@ Refuse a newer unsupported schema without resetting it.
 
 1. The library writer reserves a transfer generation for an existing owner, then releases control for network IO.
    A unique private staging file belongs to that generation. Cancel on removal, unfollow or enclosure replacement.
-2. When bytes finish, recheck owner, identity, generation, policy and size. Mark promotion pending, rename on the same volume,
+2. When bytes finish, recheck owner, identity, generation and size. The network policy no longer matters, because no more bytes are needed. Mark promotion pending, rename on the same volume,
    then set the relative key, download time and clear the block in a transaction. A stale completion can discard only its own partial.
 3. For cleanup, match the approved snapshot including ID, file key, generation, byte length and modification time.
    Resolve inside the owned directory, refuse links and escapes, and recheck protection, settings and eligibility with the writer held.

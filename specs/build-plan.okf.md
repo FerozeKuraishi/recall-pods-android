@@ -189,6 +189,16 @@ flowchart LR
   * [x] The iPhone app follows a feed, refreshes it and still has it after a restart
   * [x] Screens pass in Simulator with a sample feed ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/52037752837))
 
+### <a id="wu-21"></a>`POD-WU-21`: Download episodes on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-20`](#wu-20)
+* **Scope:** [`IOS-WU-06`](./ios/build-plan.okf.md#wu-06). The Android app doesn't change.
+  * [x] One tested rule decides when a download may run
+  * [x] A download stops when the network no longer qualifies, and resumes without counting a failure
+  * [ ] Restarting the app leaves no lost or duplicate file
+  * [x] Screens pass in Simulator with a sample feed
+  * [x] A download can be removed, and a show with downloads can be unfollowed
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |

@@ -115,9 +115,13 @@ flowchart LR
 - **Exit** — offline relaunch preserves the library. A failed transaction cannot erase it. Add a synthetic Android upgrade fixture to compare identity rules with the [schema contract](./data-schema.okf.md). The [Android migration gap](../test-spec.okf.md#3-gaps) still needs coverage.
 
 ### <a id="wu-06"></a>IOS-WU-06 · Download and recover
-**Depends on** 05. **Criteria** 01.2, 08.1–3. **Decision** ADR-002.
+**Status** code done for audio. The checks on a real phone are open. **Depends on** 05. **Criteria** 01.2, 08.1–3. **Decisions** ADR-002 and [ADR-009](./decisions/adr-009-foreground-downloads.okf.md).
 
 - Qwen separates network facts and pure decisions, then drafts transfer states and waiting UI. Frontier integrates URLSession, path mapping, throttled progress, cancellation, expiry and partial-file reconciliation.
+- Tickets, each red before green: [06A network rule](../briefs/IOS-06A/) (Qwen), 06B schema version 2, transfer records and files (frontier), 06C gated and resumable file download (frontier), [06D download queue](../briefs/IOS-06D/) behind the screens (Qwen, with its store changes by frontier), all done in code. Then [06E](../briefs/IOS-06E/) path monitor, foreground handling and screens. A–D run in Docker. Only E needs a hosted Mac.
+- 06E in two parts. Frontier adds removing a download, live progress, the path monitor and pausing on leaving the app. Qwen drafts the status wording, the screens and their tests.
+- Every followed show now downloads by itself, so unfollowing must be able to clear its files. Removing a download by hand moves here from [07](#wu-07). Automatic cleanup and its approval stay there.
+- Transcripts use the same gate, but wait for [IOS-WU-08](#wu-08) to have somewhere to go.
 - Prove that a restricted transfer cannot automatically restart on cellular. Exercise audio and transcripts separately. Refresh remains available with background scheduling disabled.
 - **Exit** — pass TC-08 including real path changes, force-quit and no duplicate job. If unproven, retain manual in-app transfer only and keep the gate open.
 

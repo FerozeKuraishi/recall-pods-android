@@ -19,6 +19,9 @@ public final class LibraryModel {
     public private(set) var isBusy = false
     public var message: Message?
 
+    /// Runs after a follow, refresh, unfollow or new episode count was saved, so downloads can start or stop.
+    @ObservationIgnored public var onChange: (@MainActor () async -> Void)?
+
     private let store: LibraryStore
     private let reader: any FeedReading
     private let now: @Sendable () -> Int64
@@ -83,6 +86,7 @@ public final class LibraryModel {
             let loadOK = await reload()
             if !loadOK { return nil }
             message = Message(text: "Following \(feed.title).")
+            await onChange?()
             let updated = try? await store.shows()
             return updated?.first(where: { $0.feedUrl == address.text })
         } catch is CancellationError {
@@ -132,6 +136,7 @@ public final class LibraryModel {
         }
 
         let loadOK = await reload()
+        await onChange?()
 
         if wasCancelled { return }
         if !loadOK { return }
@@ -165,6 +170,7 @@ public final class LibraryModel {
             return
         }
         await load()
+        await onChange?()
     }
 
     /// Returns true when the show is gone.
@@ -179,6 +185,7 @@ public final class LibraryModel {
             return false
         }
         if await reload() { message = Message(text: "Unfollowed \(show.title).") }
+        await onChange?()
         return true
     }
 

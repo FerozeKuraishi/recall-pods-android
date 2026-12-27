@@ -5,9 +5,10 @@ final class AppShellUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func launch(_ mode: String) -> XCUIApplication {
+    private func launch(_ mode: String, network: String = "wifi") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["RECALL_SAMPLE_LIBRARY"] = mode
+        app.launchEnvironment["RECALL_SAMPLE_NETWORK"] = network
         app.launch()
         return app
     }
@@ -20,6 +21,12 @@ final class AppShellUITests: XCTestCase {
 
     private func expect(_ text: String, in app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5), "'\(text)' did not appear")
+    }
+
+    /// The line also shows the size, such as "Downloaded · 3 MB".
+    private func expectDownloaded(in app: XCUIApplication) {
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Downloaded")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "No episode was downloaded")
     }
 
     private func shot(_ name: String) {
@@ -37,6 +44,12 @@ final class AppShellUITests: XCTestCase {
         field.tap()
         field.typeText(link)
         app.buttons["Follow"].tap()
+    }
+
+    private func tapButton(_ label: String, in app: XCUIApplication) {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Button '\(label)' did not appear")
+        button.tap()
     }
 
     // MARK: - Tests
@@ -116,6 +129,9 @@ final class AppShellUITests: XCTestCase {
         follow("https://feeds.example/river", in: app)
         expect("Following River Journal.", in: app)
 
+        open("Latest", in: app)
+        expectDownloaded(in: app)
+
         open("Shows", in: app)
         app.staticTexts["River Journal"].firstMatch.tap()
         let unfollow = app.buttons["Unfollow"].firstMatch
@@ -126,5 +142,77 @@ final class AppShellUITests: XCTestCase {
         shot("Unfollow")
         confirm.tap()
         expect("Your shelves start here", in: app)
+    }
+
+    func testDownloadsAreListedAndCanBeRemoved() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+
+        open("Latest", in: app)
+        expectDownloaded(in: app)
+        shot("Latest downloaded")
+
+        open("Storage", in: app)
+        expect("On this phone", in: app)
+        expect("The estuary", in: app)
+        shot("Storage with downloads")
+
+        app.staticTexts["The estuary"].firstMatch.tap()
+        tapButton("Remove download", in: app)
+        XCTAssertTrue(app.buttons["Remove from this phone"].firstMatch.waitForExistence(timeout: 5), "Removing didn't ask first")
+        Thread.sleep(forTimeInterval: 1) // the question is still opening
+        shot("Remove download")
+        tapButton("Remove from this phone", in: app)
+        expect("Not downloaded", in: app)
+        XCTAssertTrue(app.buttons["Download"].waitForExistence(timeout: 5), "'Download' button did not appear")
+    }
+
+    func testWaitsForWifiUntilMobileDataIsAllowed() {
+        continueAfterFailure = false
+        let app = launch("fresh", network: "cellular")
+
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+
+        open("Latest", in: app)
+        expect("Waiting for Wi-Fi", in: app)
+        shot("Waiting for Wi-Fi")
+
+        open("Storage", in: app)
+        let wifiOnly = app.switches["Unmetered Wi-Fi only"].firstMatch
+        XCTAssertTrue(wifiOnly.waitForExistence(timeout: 5), "'Unmetered Wi-Fi only' switch did not appear")
+        let toggle = wifiOnly.switches.firstMatch
+        if toggle.exists {
+            toggle.tap()
+        } else {
+            wifiOnly.tap()
+        }
+        expect("On this phone", in: app)
+
+        open("Latest", in: app)
+        expectDownloaded(in: app)
+    }
+
+    func testAFailedDownloadIsExplained() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+
+        open("Shows", in: app)
+        app.staticTexts["River Journal"].firstMatch.tap()
+        app.swipeUp()
+        let episode = app.staticTexts["Bridges and mills"].firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 5), "'Bridges and mills' did not appear")
+        episode.tap()
+        expect("Not downloaded", in: app)
+        tapButton("Download", in: app)
+        expect("The audio is no longer at this address (HTTP 404).", in: app)
+        shot("Failed download")
+        XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 5), "'Try again' button did not appear")
     }
 }

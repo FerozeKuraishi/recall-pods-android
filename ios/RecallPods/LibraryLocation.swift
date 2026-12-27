@@ -5,10 +5,21 @@ import RecallLibrary
 /// phone has been unlocked once since it started.
 enum LibraryLocation {
     static func open(folderName: String = "Library") throws -> LibraryStore {
-        let folder = URL.applicationSupportDirectory.appending(path: folderName, directoryHint: .isDirectory)
+        let folder = self.folder(folderName)
         try protect(folder)
         return try LibraryStore(path: folder.appending(path: "library.db").path(percentEncoded: false))
     }
+
+    /// Downloaded episodes, next to the library and protected the same way.
+    static func audio(folderName: String = "Library") throws -> MediaFiles {
+        let audio = audioFolder(folderName)
+        try protect(audio)
+        return try MediaFiles(folder: audio)
+    }
+
+    static func audioFolder(_ folderName: String) -> URL { folder(folderName).appending(path: "Audio", directoryHint: .isDirectory) }
+
+    private static func folder(_ name: String) -> URL { .applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory) }
 
     /// New files in the folder, including SQLite's temporary ones, take on its protection.
     static func protect(_ folder: URL) throws {

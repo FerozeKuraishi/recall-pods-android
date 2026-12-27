@@ -11,12 +11,19 @@ public enum LibraryError: Error, Equatable {
     case invalidEpisodeCount
     case episodeLoaded
     case hasDownloads
+    case episodeNotFound
+    case alreadyDownloaded
+    /// The download was cancelled or replaced. Its late news must change nothing.
+    case staleTransfer
+    case incompleteFile
+    /// The audio file couldn't be deleted. The episode still points to it.
+    case cannotRemove
 }
 
 /// The saved library: followed shows and their episodes. One writer, one file.
 public actor LibraryStore {
-    static let schemaVersion: Int64 = 1
-    private let db: Database
+    static let schemaVersion: Int64 = 2
+    let db: Database
 
     public init(path: String) throws {
         let db: Database
@@ -30,6 +37,12 @@ public actor LibraryStore {
             try db.transaction {
                 for statement in Self.version1 { try db.run(statement) }
                 try db.run("PRAGMA user_version=1")
+            }
+        }
+        if version < 2 {
+            try db.transaction {
+                for statement in Self.version2 { try db.run(statement) }
+                try db.run("PRAGMA user_version=2")
             }
         }
         self.db = db
@@ -58,6 +71,16 @@ public actor LibraryStore {
         """,
         "CREATE INDEX idx_episodes_show ON episodes(show_id, pub_ts DESC, id DESC)",
         "CREATE TABLE id_counters(name TEXT PRIMARY KEY, last_id INTEGER NOT NULL)",
+    ]
+
+    private static let version2 = [
+        """
+        CREATE TABLE transfers(
+            kind TEXT NOT NULL, owner_id INTEGER NOT NULL, generation INTEGER NOT NULL UNIQUE, phase TEXT NOT NULL,
+            bytes INTEGER NOT NULL DEFAULT 0, validator TEXT, attempts INTEGER NOT NULL DEFAULT 0, wait_code TEXT,
+            PRIMARY KEY(kind, owner_id))
+        """,
+        "CREATE TABLE settings(name TEXT PRIMARY KEY, value TEXT NOT NULL)",
     ]
 
     // MARK: - Shows
@@ -113,6 +136,7 @@ public actor LibraryStore {
             guard try db.number("SELECT COUNT(*) FROM episodes WHERE show_id=? AND audio_key IS NOT NULL", [.int(showId)]) == 0 else {
                 throw LibraryError.hasDownloads
             }
+            try db.run("DELETE FROM transfers WHERE kind='audio' AND owner_id IN (SELECT id FROM episodes WHERE show_id=?)", [.int(showId)])
             try db.run("DELETE FROM shows WHERE id=?", [.int(showId)])
         }
     }
@@ -127,19 +151,24 @@ public actor LibraryStore {
     public func latest(now: Int64) throws -> [Episode] {
         var found: [Episode] = []
         for show in try shows() {
-            let states = try db.rows(
-                "SELECT id,pub_ts,audio_key IS NOT NULL,played,auto_download_blocked FROM episodes WHERE show_id=?", [.int(show.id)]
-            ) {
-                EpisodeState(id: $0.int(0), pubTs: $0.int(1), downloaded: $0.int(2) == 1, played: $0.int(3) == 1, playedAt: nil,
-                             kept: false, autoDownloadBlocked: $0.int(4) == 1)
-            }
-            // Nothing is deleted here, so the cleanup inputs don't matter.
-            let plan = Retention.plan(episodes: states, keepLatest: show.keepLatest, autoDelete: false, graceMs: 0, now: now)
-            for id in states.filter(\.downloaded).map(\.id) + plan.download {
+            let (states, wanted) = try wanted(by: show, now: now)
+            for id in states.filter(\.downloaded).map(\.id) + wanted {
                 found += try db.rows("SELECT \(Self.episodeColumns) FROM episodes WHERE id=?", [.int(id)], Self.episode)
             }
         }
         return found.sorted { ($0.pubTs, $0.id) > ($1.pubTs, $1.id) }
+    }
+
+    /// The show's episodes, and the IDs that the retention rule would download.
+    func wanted(by show: Show, now: Int64) throws -> (states: [EpisodeState], download: [Int64]) {
+        let states = try db.rows(
+            "SELECT id,pub_ts,audio_key IS NOT NULL,played,auto_download_blocked FROM episodes WHERE show_id=?", [.int(show.id)]
+        ) {
+            EpisodeState(id: $0.int(0), pubTs: $0.int(1), downloaded: $0.int(2) == 1, played: $0.int(3) == 1, playedAt: nil,
+                         kept: false, autoDownloadBlocked: $0.int(4) == 1)
+        }
+        // Nothing is deleted here, so the cleanup inputs don't matter.
+        return (states, Retention.plan(episodes: states, keepLatest: show.keepLatest, autoDelete: false, graceMs: 0, now: now).download)
     }
 
     private static let episodeColumns =
@@ -159,6 +188,10 @@ public actor LibraryStore {
         for e in episodes {
             let known = try db.number("SELECT COUNT(*) FROM episodes WHERE show_id=? AND guid=?", [.int(showId), .text(e.guid)]) > 0
             if known {
+                // A download of the old address must not end up as the new address's audio.
+                try db.run(
+                    "DELETE FROM transfers WHERE kind='audio' AND owner_id IN (SELECT id FROM episodes WHERE show_id=? AND guid=? AND audio_url<>?)",
+                    [.int(showId), .text(e.guid), .text(e.audioUrl)])
                 try db.run(
                     "UPDATE episodes SET audio_url=?, transcript_url=? WHERE show_id=? AND guid=?",
                     [.text(e.audioUrl), .optional(e.transcriptUrl), .int(showId), .text(e.guid)])
@@ -179,9 +212,9 @@ public actor LibraryStore {
     // MARK: - Checks
 
     /// An ID above every one handed out before, so files, positions and summaries can't move to another episode.
-    private func newId(_ table: String) throws -> Int64 {
+    func newId(_ table: String, column: String = "id") throws -> Int64 {
         let last = max(try db.number("SELECT IFNULL(MAX(last_id),0) FROM id_counters WHERE name=?", [.text(table)]),
-                       try db.number("SELECT IFNULL(MAX(id),0) FROM \(table)"), 0)
+                       try db.number("SELECT IFNULL(MAX(\(column)),0) FROM \(table)"), 0)
         guard last < Int64.max else { throw LibraryError.database(Database.full) }
         try db.run("INSERT OR REPLACE INTO id_counters(name,last_id) VALUES(?,?)", [.text(table), .int(last + 1)])
         return last + 1

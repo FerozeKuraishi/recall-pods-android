@@ -41,8 +41,8 @@ public struct FeedAddress: Hashable, Sendable {
         self.url = url
     }
 
-    static func allowsRedirect(to url: URL?, hop: Int) -> Bool {
-        guard let url, hop <= 5 else { return false }
+    static func allowsRedirect(to url: URL?, hop: Int, limit: Int = 5) -> Bool {
+        guard let url, hop <= limit else { return false }
         return url.scheme?.lowercased() == "https" && url.user == nil && url.password == nil
     }
 }

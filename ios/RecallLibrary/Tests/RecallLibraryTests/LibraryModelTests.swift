@@ -253,4 +253,24 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertTrue(gone)
         XCTAssertEqual(model.message, .init(text: "Unfollowed River Journal."))
     }
+
+    func testEverySavedChangeIsAnnounced() async throws {
+        let (model, _, reader) = try makeModel()
+        await reader.set("https://feeds.example/river", .success(feed("River Journal", 5)))
+        var changes = 0
+        model.onChange = { changes += 1 }
+
+        await model.load()
+        _ = await model.follow("not a link")
+        XCTAssertEqual(changes, 0)
+        _ = await model.follow("https://feeds.example/river")
+        XCTAssertEqual(changes, 1)
+        await model.refreshAll()
+        XCTAssertEqual(changes, 2)
+        let show = try XCTUnwrap(model.shows.first)
+        await model.setKeepLatest(show, count: 1)
+        XCTAssertEqual(changes, 3)
+        _ = await model.unfollow(show)
+        XCTAssertEqual(changes, 4)
+    }
 }

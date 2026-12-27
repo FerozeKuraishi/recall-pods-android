@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ShowDetailView: View {
     let model: LibraryModel
+    let queue: DownloadQueue
     let showId: Int64
 
     @State private var episodes: [Episode] = []
@@ -48,7 +49,7 @@ struct ShowDetailView: View {
                 Section(episodeSectionTitle) {
                     ForEach(episodes) { episode in
                         NavigationLink(value: episode) {
-                            EpisodeRow(episode: episode, showTitle: show.title)
+                            EpisodeRow(episode: episode, showTitle: show.title, queue: queue)
                         }
                     }
                 }
@@ -65,12 +66,20 @@ struct ShowDetailView: View {
             ) {
                 Button("Unfollow \(show.title)", role: .destructive) {
                     Task {
+                        let left = await queue.clear(showId: show.id)
+                        if left > 0 {
+                            model.message = LibraryModel.Message(
+                                text: "\(left) download\(left == 1 ? "" : "s") couldn't be removed, so the show is still here. Try again.",
+                                isError: true
+                            )
+                            return
+                        }
                         let gone = await model.unfollow(show)
                         if gone { dismiss() }
                     }
                 }
             } message: {
-                Text("This removes the show and its episodes from this phone.")
+                Text("This removes the show, its episodes and its downloads from this phone.")
             }
             .task(id: model.isBusy) {
                 episodes = await model.episodes(of: show)
