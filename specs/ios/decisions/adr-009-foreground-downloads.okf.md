@@ -37,6 +37,8 @@ sources:
 5. **Waiting isn't failing.** A wait saves the reason and leaves the attempt count alone.
 6. **Leaving the app pauses downloads.** There is no background URLSession, as ADR-002 explains.
 7. **Schema version 2** adds `transfers` and `settings`. Version 1 libraries are upgraded in one transaction.
+8. **One download at a time,** newest wanted episode first. A failure doesn't block the others. Failed downloads are tried again when the app opens, up to three times, or whenever the listener asks.
+9. **Cancelling is remembered** as a transfer in phase `cancelled`, so the episode stays in Latest but isn't fetched again until the listener asks.
 
 ## Consequences
 
