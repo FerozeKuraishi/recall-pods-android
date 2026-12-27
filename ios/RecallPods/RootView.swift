@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     let model: LibraryModel
+    let queue: DownloadQueue
     @State private var selection: AppTab = .latest
 
     var body: some View {
@@ -28,13 +29,15 @@ struct RootView: View {
         NavigationStack {
             switch tab {
             case .latest:
-                LatestView(model: model, onFind: { selection = .add })
+                LatestView(model: model, queue: queue, onFind: { selection = .add })
             case .shows:
-                ShowsView(model: model, onFind: { selection = .add })
+                ShowsView(model: model, queue: queue, onFind: { selection = .add })
             case .add:
                 AddView(model: model)
-            case .ask, .storage:
+            case .ask:
                 EmptyTab(tab: tab).navigationTitle(tab.title)
+            case .storage:
+                StorageView(model: model, queue: queue)
             }
         }
     }

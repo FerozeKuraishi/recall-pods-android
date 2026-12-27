@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LatestView: View {
     let model: LibraryModel
+    let queue: DownloadQueue
     let onFind: () -> Void
 
     var body: some View {
@@ -12,14 +13,14 @@ struct LatestView: View {
             } else {
                 List(model.latest) { episode in
                     NavigationLink(value: episode) {
-                        EpisodeRow(episode: episode, showTitle: showTitle(for: episode))
+                        EpisodeRow(episode: episode, showTitle: showTitle(for: episode), queue: queue)
                     }
                 }
                 .refreshable { await model.refreshAll() }
             }
         }
         .navigationDestination(for: Episode.self) { episode in
-            EpisodeDetailView(episode: episode, showTitle: showTitle(for: episode))
+            EpisodeDetailView(episode: episode, showTitle: showTitle(for: episode), model: model, queue: queue)
         }
         .navigationTitle(AppTab.latest.title)
         .safeAreaInset(edge: .bottom) {

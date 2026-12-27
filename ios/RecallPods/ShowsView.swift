@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ShowsView: View {
     let model: LibraryModel
+    let queue: DownloadQueue
     let onFind: () -> Void
 
     var body: some View {
@@ -27,10 +28,10 @@ struct ShowsView: View {
             }
         }
         .navigationDestination(for: Show.self) { show in
-            ShowDetailView(model: model, showId: show.id)
+            ShowDetailView(model: model, queue: queue, showId: show.id)
         }
         .navigationDestination(for: Episode.self) { episode in
-            EpisodeDetailView(episode: episode, showTitle: showTitle(for: episode))
+            EpisodeDetailView(episode: episode, showTitle: showTitle(for: episode), model: model, queue: queue)
         }
         .navigationTitle(AppTab.shows.title)
         .safeAreaInset(edge: .bottom) {
