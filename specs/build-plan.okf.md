@@ -181,6 +181,14 @@ flowchart LR
   * [x] The app opens in Simulator with five tabs and calls the shared rules
   * [x] A hosted Mac builds it for a device without signing and runs its tests ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51991249110))
 
+### <a id="wu-20"></a>`POD-WU-20`: Follow a feed on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-19`](#wu-19)
+* **Scope:** [`IOS-WU-05`](./ios/build-plan.okf.md#wu-05). On Android, only a test is added.
+  * [ ] Android and Swift read the same sample feeds the same way
+  * [ ] The iPhone app follows a feed, refreshes it and still has it after a restart
+  * [ ] Screens pass in Simulator with a sample feed
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |

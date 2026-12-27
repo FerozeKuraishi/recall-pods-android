@@ -45,5 +45,6 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [005 · Frontier review and replaceable Qwen workers](./decisions/adr-005-build-workers.okf.md)
 - [006 · Swift rules first, Kotlin sharing later](./decisions/adr-006-swift-rules-first.okf.md) (accepted)
 - [007 · Rules build anywhere, Apple builds run in CI](./decisions/adr-007-build-without-a-mac.okf.md) (accepted)
+- [008 · A library package that tests without a Mac](./decisions/adr-008-library-package.okf.md) (accepted)
 
 Return to the [repository specs](../index.md).
