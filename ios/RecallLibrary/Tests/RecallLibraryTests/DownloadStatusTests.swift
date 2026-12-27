@@ -10,6 +10,7 @@ final class DownloadStatusTests: XCTestCase {
     func testEveryPhaseHasAStatus() {
         XCTAssertEqual(DownloadStatus(transfer: nil, isSaved: false, problem: nil), .notDownloaded)
         XCTAssertEqual(DownloadStatus(transfer: nil, isSaved: true, problem: nil), .saved)
+        XCTAssertEqual(DownloadStatus(transfer: transfer(.queued), isSaved: true, problem: nil), .saved)
         XCTAssertEqual(DownloadStatus(transfer: transfer(.queued), isSaved: false, problem: nil), .queued)
         XCTAssertEqual(DownloadStatus(transfer: transfer(.downloading), isSaved: false, problem: nil), .downloading)
         XCTAssertEqual(DownloadStatus(transfer: transfer(.promoting), isSaved: false, problem: nil), .saving)
@@ -32,20 +33,6 @@ final class DownloadStatusTests: XCTestCase {
         XCTAssertEqual(DownloadStatus(transfer: transfer(.promoting), isSaved: false, problem: nil).text, "Saving")
         XCTAssertEqual(DownloadStatus(transfer: transfer(.cancelled), isSaved: false, problem: nil).text, "Download cancelled")
         XCTAssertEqual(DownloadStatus(transfer: nil, isSaved: true, problem: nil).text, "Downloaded")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: nil).text, "The download failed.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .badAddress).text, "The link isn't secure, so it wasn't opened.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .redirectRefused).text, "The link isn't secure, so it wasn't opened.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(401)).text, "The server refused access (HTTP 401).")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(403)).text, "The server refused access (HTTP 403).")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(404)).text, "The audio is no longer at this address (HTTP 404).")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(410)).text, "The audio is no longer at this address (HTTP 404).")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(503)).text, "The server answered with an error (HTTP 503).")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .unreachable).text, "Could not reach the server.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .notAudio).text, "The server didn't send audio.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .tooLarge).text, "The file is too large.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .incomplete).text, "The download was cut short.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .badReply).text, "The download was cut short.")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .cannotSave).text, "The file couldn't be saved. Check that the phone has free space.")
     }
 
     func testEveryStatusOffersOneAction() {
@@ -69,7 +56,7 @@ final class DownloadStatusTests: XCTestCase {
         XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(401)).text, "The server refused access (HTTP 401).")
         XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(403)).text, "The server refused access (HTTP 403).")
         XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(404)).text, "The audio is no longer at this address (HTTP 404).")
-        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(410)).text, "The audio is no longer at this address (HTTP 404).")
+        XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(410)).text, "The audio is no longer at this address (HTTP 410).")
         XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .status(503)).text, "The server answered with an error (HTTP 503).")
         XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .unreachable).text, "Could not reach the server.")
         XCTAssertEqual(DownloadStatus(transfer: transfer(.failed), isSaved: false, problem: .notAudio).text, "The server didn't send audio.")
