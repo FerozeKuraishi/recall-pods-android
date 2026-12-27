@@ -1,17 +1,6 @@
 import RecallLibrary
 import SwiftUI
 
-private struct CleanupEnvironmentKey: EnvironmentKey {
-    static let defaultValue: Cleanup = Cleanup(store: LibraryStore(), files: MediaFiles(), now: { 0 }, onFinish: {})
-}
-
-extension EnvironmentValues {
-    var cleanup: Cleanup {
-        get { self[CleanupEnvironmentKey.self] }
-        set { self[CleanupEnvironmentKey.self] = newValue }
-    }
-}
-
 struct StorageView: View {
     let model: LibraryModel
     let queue: DownloadQueue
@@ -29,6 +18,8 @@ struct StorageView: View {
             } footer: {
                 Text("Waits on mobile data, hotspots, Ethernet and Low Data Mode. Checking for new episodes can still use any connection. Downloads run only while Recall Pods is open.")
             }
+
+            CleanupSection(model: model)
 
             if !queue.unfinished.isEmpty {
                 Section("Not finished yet") {
@@ -62,8 +53,6 @@ struct StorageView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-
-            CleanupSection(model: model)
         }
         .navigationTitle(AppTab.storage.title)
         .task { await cleanup.refresh() }

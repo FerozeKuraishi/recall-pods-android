@@ -4,7 +4,13 @@ import SwiftUI
 struct CleanupSection: View {
     let model: LibraryModel
     @Environment(Cleanup.self) private var cleanup
-    @State private var showReview = false
+    @State private var review: Review?
+
+    /// The files as they were when the listener opened the review. Later candidates must not join it unseen.
+    private struct Review: Identifiable {
+        let id = UUID()
+        let files: [CleanupCandidate]
+    }
 
     var body: some View {
         Section {
@@ -13,7 +19,7 @@ struct CleanupSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 Button {
-                    showReview = true
+                    review = Review(files: cleanup.candidates)
                 } label: {
                     VStack(alignment: .leading) {
                         Text("Review \(cleanup.candidates.count) download\(cleanup.candidates.count == 1 ? "" : "s")")
@@ -23,14 +29,12 @@ struct CleanupSection: View {
                     }
                 }
                 .disabled(cleanup.isBusy)
-                .sheet(isPresented: $showReview) {
-                    CleanupReview(model: model, files: cleanup.candidates)
-                }
             }
 
             NavigationLink("Cleanup rules") {
                 CleanupRules()
             }
+            .sheet(item: $review) { CleanupReview(model: model, files: $0.files) } // here, because this row never disappears
         } header: {
             Text("Clean up")
         } footer: {
@@ -55,25 +59,31 @@ struct CleanupReview: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(files) { file in
-                    Button {
-                        toggle(file.id)
-                    } label: {
-                        HStack {
-                            Image(systemName: unchecked.contains(file.id) ? "circle" : "checkmark.circle.fill")
-                            VStack(alignment: .leading) {
-                                Text(file.title)
-                                    .font(.headline)
-                                Text("\(file.showTitle) · \(file.reason) · \(file.bytes.formatted(.byteCount(style: .file)))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                Section {
+                    ForEach(files) { file in
+                        Button {
+                            toggle(file.id)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: unchecked.contains(file.id) ? "circle" : "checkmark.circle.fill")
+                                    .foregroundStyle(.tint)
+                                VStack(alignment: .leading) {
+                                    Text(file.title)
+                                        .font(.headline)
+                                    Text("\(file.showTitle) · \(file.reason) · \(file.bytes.formatted(.byteCount(style: .file)))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
                             }
+                            .contentShape(Rectangle()) // the whole row reacts
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(unchecked.contains(file.id) ? [] : .isSelected)
                     }
-                    .accessibilityAddTraits(unchecked.contains(file.id) ? [] : .isSelected)
+                } footer: {
+                    Text("Protected episodes and the one in the player stay. Removed episodes keep their notes and your place, and don't download again unless you ask.")
                 }
-            } footer: {
-                Text("Protected episodes and the one in the player stay. Removed episodes keep their notes and your place, and don't download again unless you ask.")
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

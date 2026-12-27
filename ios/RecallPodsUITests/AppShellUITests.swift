@@ -262,7 +262,7 @@ final class AppShellUITests: XCTestCase {
         expect("Following River Journal.", in: app)
         open("Storage", in: app)
         expect("Nothing to clean up.", in: app)
-        expect("3 episodes · 9 MB", in: app)
+        XCTAssertTrue(app.staticTexts["3 episodes · 9 MB"].waitForExistence(timeout: 15), "The three downloads did not finish")
 
         // Keeping only the newest episode makes the other two candidates. Protect one of them.
         open("Latest", in: app)
@@ -271,7 +271,7 @@ final class AppShellUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Stop protecting"].waitForExistence(timeout: 5), "It wasn't protected")
         open("Shows", in: app)
         app.staticTexts["River Journal"].firstMatch.tap()
-        let picker = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Newest 3")).firstMatch
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "In Latest")).firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "The episode count did not appear")
         picker.tap()
         tapButton("Newest episode", in: app)

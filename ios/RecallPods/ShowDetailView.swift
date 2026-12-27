@@ -2,17 +2,6 @@ import RecallLibrary
 import RecallRules
 import SwiftUI
 
-private struct CleanupEnvironmentKey: EnvironmentKey {
-    static let defaultValue: Cleanup = Cleanup(store: LibraryStore(), files: MediaFiles(), now: { 0 }, onFinish: {})
-}
-
-extension EnvironmentValues {
-    var cleanup: Cleanup {
-        get { self[CleanupEnvironmentKey.self] }
-        set { self[CleanupEnvironmentKey.self] = newValue }
-    }
-}
-
 struct ShowDetailView: View {
     let model: LibraryModel
     let queue: DownloadQueue
