@@ -11,6 +11,11 @@ public enum LibraryError: Error, Equatable {
     case invalidEpisodeCount
     case episodeLoaded
     case hasDownloads
+    case episodeNotFound
+    case alreadyDownloaded
+    /// The download was cancelled or replaced. Its late news must change nothing.
+    case staleTransfer
+    case incompleteFile
 }
 
 /// The saved library: followed shows and their episodes. One writer, one file.
