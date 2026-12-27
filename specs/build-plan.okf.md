@@ -222,9 +222,9 @@ flowchart LR
 * **Status:** `in-progress`
 * **Depends On:** [`POD-WU-23`](#wu-23)
 * **Scope:** Ticket 08E of [`IOS-WU-08`](./ios/build-plan.okf.md#wu-08). The Android app doesn't change.
-  * [ ] Words go to Apple only after a tap, and a feed link never does
-  * [ ] No match, a link and a failed search are explained differently
-  * [ ] The Add screen passes in Simulator with a made-up directory
+  * [x] Words go to Apple only after a tap, and a feed link never does
+  * [x] No match, a link and a failed search are explained differently
+  * [x] The Add screen passes in Simulator with a made-up directory
 
 ## 3. Gates
 
