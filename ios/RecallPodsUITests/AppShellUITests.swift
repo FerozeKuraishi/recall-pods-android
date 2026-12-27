@@ -280,7 +280,9 @@ final class AppShellUITests: XCTestCase {
         expect("Nothing is removed until you approve it.", in: app)
         expect("3 episodes · 9 MB", in: app) // changing the count removed nothing
         shot("Storage with cleanup")
-        tapButton("Review 1 download", in: app)
+        let review = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Review 1 download")).firstMatch // the label also reads the size
+        XCTAssertTrue(review.waitForExistence(timeout: 5), "The review button did not appear")
+        review.tap()
         XCTAssertTrue(app.buttons["Remove 1"].waitForExistence(timeout: 5), "The review did not open")
         Thread.sleep(forTimeInterval: 1) // the sheet is still opening
         shot("Review cleanup")
