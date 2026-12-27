@@ -7,26 +7,18 @@ struct AskView: View {
     let onFind: () -> Void
 
     @Environment(Search.self) private var search
-    @Environment(Player.self) private var player
     @State private var words = ""
     @FocusState private var isFocused: Bool
 
     var body: some View {
         Group {
             if search.searchableEpisodes == 0 {
-                ContentUnavailableView {
-                    Label(AppTab.ask.emptyTitle, systemImage: AppTab.ask.symbol)
-                } description: {
-                    Text(AppTab.ask.emptyMessage)
-                } actions: {
-                    Button("Find a podcast") { onFind() }
-                        .buttonStyle(.borderedProminent)
-                }
+                EmptyTab(tab: .ask, onFind: onFind)
             } else {
                 list
             }
         }
-        .navigationTitle(AppTab.ask.title)
+        .navigationTitle("Search your episodes")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             MessageBar(model: model)
@@ -36,10 +28,7 @@ struct AskView: View {
 
     private var list: some View {
         List {
-            Section(
-                header: Text("Search your episodes"),
-                footer: Text(footerText)
-            ) {
+            Section {
                 TextField("Words to find", text: $words, prompt: Text("A topic or a few words"))
                     .accessibilityLabel("Words to find")
                     .submitLabel(.search)
@@ -48,6 +37,8 @@ struct AskView: View {
 
                 Button("Search") { performSearch() }
                     .disabled(words.trimmingCharacters(in: .whitespaces).isEmpty || search.state == .searching)
+            } footer: {
+                Text("Looks through the transcripts and show notes of \(search.searchableEpisodes) episode\(search.searchableEpisodes == 1 ? "" : "s") on this phone. Nothing is sent.")
             }
 
             switch search.state {
@@ -74,14 +65,6 @@ struct AskView: View {
         }
     }
 
-    private var footerText: String {
-        let count = search.searchableEpisodes
-        if count == 1 {
-            return "1 episode"
-        }
-        return "Looks through the transcripts and show notes of \(count) episodes on this phone. Nothing is sent."
-    }
-
     private func performSearch() {
         isFocused = false
         let trimmed = words.trimmingCharacters(in: .whitespaces)
@@ -89,6 +72,7 @@ struct AskView: View {
     }
 }
 
+/// A passage, and a second row that plays it, so that one tap never does both.
 struct SearchResultRow: View {
     let hit: SearchHit
     let model: LibraryModel
@@ -97,37 +81,39 @@ struct SearchResultRow: View {
     @Environment(Search.self) private var search
     @Environment(Player.self) private var player
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            NavigationLink {
-                EpisodeDetailView(episode: hit.episode, showTitle: hit.showTitle, model: model, queue: queue)
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(hit.episode.title)
-                        .font(.headline)
-                    Text("\(hit.showTitle) · \(hit.source.label)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(hit.excerpt)
-                        .font(.subheadline)
-                }
-            }
+    private var playFromMs: Int64? { queue.status(of: hit.episode.id) == .saved ? hit.startMs : nil }
 
-            if let startMs = hit.startMs, queue.status(of: hit.episode.id) == .saved {
-                Button {
-                    Task {
-                        if let episode = await search.current(hit) {
-                            player.play(episode, showTitle: hit.showTitle)
-                            player.seek(to: startMs)
-                        } else {
-                            model.message = LibraryModel.Message(text: "That text is no longer in your library.", isError: true)
-                        }
-                    }
-                } label: {
-                    Label("Play from \(clock(startMs))", systemImage: "play.fill")
-                }
-                .buttonStyle(.borderless)
+    var body: some View {
+        NavigationLink {
+            EpisodeDetailView(episode: hit.episode, showTitle: hit.showTitle, model: model, queue: queue)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hit.episode.title)
+                    .font(.headline)
+                Text("\(hit.showTitle) · \(hit.source.label)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(hit.excerpt)
+                    .font(.subheadline)
             }
+        }
+        .listRowSeparator(playFromMs == nil ? .automatic : .hidden, edges: .bottom)
+
+        if let playFromMs {
+            Button {
+                Task { await play(from: playFromMs) }
+            } label: {
+                Label("Play from \(clock(playFromMs))", systemImage: "play.fill")
+            }
+        }
+    }
+
+    private func play(from ms: Int64) async {
+        if let episode = await search.current(hit) {
+            player.play(episode, showTitle: hit.showTitle)
+            player.seek(to: ms)
+        } else {
+            model.message = LibraryModel.Message(text: "That text is no longer in your library.", isError: true)
         }
     }
 }

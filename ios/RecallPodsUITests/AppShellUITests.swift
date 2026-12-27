@@ -321,6 +321,7 @@ final class AppShellUITests: XCTestCase {
         tapButton("Now playing: The estuary", in: app)
         expectTime("0:(1[2-9]|[2-5][0-9])", in: app)
         tapButton("Stop playback", in: app)
+        XCTAssertTrue(app.buttons["Now playing: The estuary"].waitForNonExistence(timeout: 5), "It is still loaded")
 
         field.tap()
         field.typeText(" zebra\n") // more words still find the same passage
