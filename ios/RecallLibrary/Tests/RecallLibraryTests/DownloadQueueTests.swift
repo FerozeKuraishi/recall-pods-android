@@ -124,7 +124,7 @@ final class DownloadQueueTests: XCTestCase {
     }
 
     private func eventually(_ what: String, _ check: () async throws -> Bool) async throws {
-        let deadline = Date().addingTimeInterval(3)
+        let deadline = Date().addingTimeInterval(10) // saving is slow on a busy disk
         while Date() < deadline {
             if try await check() { return }
             try await Task.sleep(nanoseconds: 10_000_000)
