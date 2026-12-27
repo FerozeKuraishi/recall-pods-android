@@ -18,6 +18,21 @@ final class NetworkRuleTests: XCTestCase {
         )
     }
 
+    /// Usable networks that aren't plain Wi-Fi.
+    private var otherNetworks: [(String, NetworkFacts)] {
+        [
+            ("cellular", facts(cellular: true)),
+            ("wired", facts(wired: true)),
+            ("other", facts(other: true)),
+            ("no transport", facts()),
+            ("wifi+cellular", facts(wifi: true, cellular: true)),
+            ("wifi+wired", facts(wifi: true, wired: true)),
+            ("wifi+other", facts(wifi: true, other: true)),
+            ("wifi+expensive", facts(wifi: true, expensive: true)),
+            ("wifi+constrained", facts(wifi: true, constrained: true)),
+        ]
+    }
+
     func testPlainWifiIsAllowedUnderBothSettings() {
         let f = facts(wifi: true)
         XCTAssertEqual(NetworkRule.decide(f, wifiOnly: true), .allowed)
@@ -33,40 +48,14 @@ final class NetworkRuleTests: XCTestCase {
     }
 
     func testWifiOnlyWaitsOnEverythingElse() {
-        let cases: [(String, NetworkFacts)] = [
-            ("cellular", facts(cellular: true)),
-            ("wired", facts(wired: true)),
-            ("other", facts(other: true)),
-            ("no transport", facts()),
-            ("wifi+cellular", facts(wifi: true, cellular: true)),
-            ("wifi+wired", facts(wifi: true, wired: true)),
-            ("wifi+other", facts(wifi: true, other: true)),
-            ("wifi+expensive", facts(wifi: true, expensive: true)),
-            ("wifi+constrained", facts(wifi: true, constrained: true)),
-        ]
-        for (name, f) in cases {
-            XCTAssertEqual(
-                NetworkRule.decide(f, wifiOnly: true), .waitForWifi, message: name
-            )
+        for (name, f) in otherNetworks {
+            XCTAssertEqual(NetworkRule.decide(f, wifiOnly: true), .waitForWifi, name)
         }
     }
 
     func testAnyNetworkAllowsEveryUsableNetwork() {
-        let cases: [(String, NetworkFacts)] = [
-            ("cellular", facts(cellular: true)),
-            ("wired", facts(wired: true)),
-            ("other", facts(other: true)),
-            ("no transport", facts()),
-            ("wifi+cellular", facts(wifi: true, cellular: true)),
-            ("wifi+wired", facts(wifi: true, wired: true)),
-            ("wifi+other", facts(wifi: true, other: true)),
-            ("wifi+expensive", facts(wifi: true, expensive: true)),
-            ("wifi+constrained", facts(wifi: true, constrained: true)),
-        ]
-        for (name, f) in cases {
-            XCTAssertEqual(
-                NetworkRule.decide(f, wifiOnly: false), .allowed, message: name
-            )
+        for (name, f) in otherNetworks {
+            XCTAssertEqual(NetworkRule.decide(f, wifiOnly: false), .allowed, name)
         }
     }
 }
