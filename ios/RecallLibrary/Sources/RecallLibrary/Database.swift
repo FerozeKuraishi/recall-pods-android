@@ -14,6 +14,7 @@ final class Database {
     struct Row {
         fileprivate let statement: OpaquePointer
         func int(_ column: Int32) -> Int64 { sqlite3_column_int64(statement, column) }
+        func optionalInt(_ column: Int32) -> Int64? { sqlite3_column_type(statement, column) == SQLITE_NULL ? nil : int(column) }
         func text(_ column: Int32) -> String { optionalText(column) ?? "" }
         func optionalText(_ column: Int32) -> String? {
             guard let start = sqlite3_column_text(statement, column) else { return nil }

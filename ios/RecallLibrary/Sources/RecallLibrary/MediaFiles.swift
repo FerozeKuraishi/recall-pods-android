@@ -37,6 +37,13 @@ public struct MediaFiles: Sendable {
         return (found[.size] as? NSNumber)?.int64Value
     }
 
+    /// Size and modification time, to notice when a file is no longer the one that was shown.
+    func facts(_ file: URL) -> (bytes: Int64, modifiedAt: Int64)? {
+        guard let bytes = size(file), let found = try? FileManager.default.attributesOfItem(atPath: file.path),
+              let date = found[.modificationDate] as? Date else { return nil }
+        return (bytes, Int64((date.timeIntervalSince1970 * 1000).rounded()))
+    }
+
     /// The first bytes, which tell what kind of audio it is. Empty when it can't be read.
     func start(of file: URL) -> [UInt8] {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return [] }
