@@ -19,7 +19,7 @@ final class AudioDownloaderTests: XCTestCase {
     private struct Setup {
         let store: LibraryStore, files: MediaFiles, episode: Int64, transfer: Transfer
 
-        /// `allowedChecks` is how many network checks pass before Wi-Fi is lost. The clock moves a second at each look.
+        /// `allowedChecks` is how many network checks pass before Wi-Fi is lost: one before the request, then one per half. The clock moves a second at each look.
         func run(allowedChecks: Int = .max, then: NetworkDecision = .waitForWifi, maxBytes: Int64 = 1_000_000) async throws -> DownloadOutcome {
             let checks = Counter(), clock = Counter()
             let downloader = AudioDownloader(
@@ -79,7 +79,7 @@ final class AudioDownloaderTests: XCTestCase {
 
     func testLosingWifiStopsTheBytesAndTheRestResumesLater() async throws {
         let it = try await setup("good")
-        let outcome = try await it.run(allowedChecks: 4)
+        let outcome = try await it.run(allowedChecks: 2)
         XCTAssertEqual(outcome, .waiting(.wifi))
         let kept = it.partialBytes(), all = Int64(AudioServer.body.count)
         XCTAssertGreaterThan(kept, 0)
@@ -120,7 +120,7 @@ final class AudioDownloaderTests: XCTestCase {
 
     func testAWeakValidatorIsNotUsedToResume() async throws {
         let it = try await setup("weak")
-        _ = try await it.run(allowedChecks: 4)
+        _ = try await it.run(allowedChecks: 2)
         let saved = try await it.store.transfers().first
         XCTAssertEqual(saved?.phase, .waiting)
         XCTAssertNil(saved?.validator)
@@ -193,9 +193,13 @@ private final class AudioServer: URLProtocol {
         func answer(_ status: Int, _ body: Data, _ headers: [String: String]) {
             guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else { return }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            for start in stride(from: 0, to: body.count, by: 1000) {
-                client?.urlProtocol(self, didLoad: body.subdata(in: start..<min(start + 1000, body.count)))
+            // Two halves with a pause. Apple's URLSession joins pieces that arrive close together into one.
+            let half = body.count / 2
+            if half > 0 {
+                client?.urlProtocol(self, didLoad: Data(body.prefix(half)))
+                Thread.sleep(forTimeInterval: 0.3)
             }
+            if !body.isEmpty { client?.urlProtocol(self, didLoad: Data(body.dropFirst(half))) }
             client?.urlProtocolDidFinishLoading(self)
         }
         let body = Self.body, audio = ["Content-Type": "audio/mpeg"]
