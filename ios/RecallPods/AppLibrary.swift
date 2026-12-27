@@ -13,6 +13,8 @@ final class AppLibrary {
     private let indexer: TextIndexer
     private let lockScreen: LockScreen
     private let network: @MainActor () -> AsyncStream<NetworkFacts>
+    /// Leaving takes a moment. When the listener is back before it is done, the rest of it must not happen.
+    private var isInFront = false
     private var backgroundTime = UIBackgroundTaskIdentifier.invalid
 
     init(store: LibraryStore, files: MediaFiles, reader: any FeedReading, gate: NetworkGate = NetworkGate(),
@@ -58,7 +60,9 @@ final class AppLibrary {
     func wifiChoiceChanged() { indexer.update() }
 
     func cameToFront() async {
+        isInFront = true
         await queue.activate()
+        guard isInFront else { return } // already left again
         indexer.appOpened()
         await cleanup.appOpened()
         await model.load() // the first activation can finish or undo an interrupted download
@@ -66,13 +70,14 @@ final class AppLibrary {
 
     /// Asks for a few more seconds, so the bytes received and the listener's place are recorded before iOS suspends the app.
     func leftFront() {
+        isInFront = false
         endBackgroundTime()
         backgroundTime = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTime() }
         let mine = backgroundTime
-        let text = Task { await indexer.stop() }
+        let text = Task { if !isInFront { await indexer.stop() } }
         Task {
             await player.checkpoint()
-            await queue.deactivate()
+            if !isInFront { await queue.deactivate() }
             await text.value
             if mine == backgroundTime { endBackgroundTime() }
         }

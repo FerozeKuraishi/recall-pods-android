@@ -115,7 +115,7 @@ public final class DownloadQueue {
 
     /// Marked as downloading, but nothing is working on it.
     static func isInterrupted(_ transfer: Transfer, running: Int64?) -> Bool {
-        transfer.phase == .downloading && running == nil
+        transfer.phase == .downloading && running != transfer.episodeId
     }
 
     private func requeue(failed: Bool) async {
