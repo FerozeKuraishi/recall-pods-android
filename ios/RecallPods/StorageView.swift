@@ -1,9 +1,21 @@
 import RecallLibrary
 import SwiftUI
 
+private struct CleanupEnvironmentKey: EnvironmentKey {
+    static let defaultValue: Cleanup = Cleanup(store: LibraryStore(), files: MediaFiles(), now: { 0 }, onFinish: {})
+}
+
+extension EnvironmentValues {
+    var cleanup: Cleanup {
+        get { self[CleanupEnvironmentKey.self] }
+        set { self[CleanupEnvironmentKey.self] = newValue }
+    }
+}
+
 struct StorageView: View {
     let model: LibraryModel
     let queue: DownloadQueue
+    @Environment(Cleanup.self) private var cleanup
 
     var body: some View {
         List {
@@ -50,8 +62,11 @@ struct StorageView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            CleanupSection(model: model)
         }
         .navigationTitle(AppTab.storage.title)
+        .task { await cleanup.refresh() }
         .navigationDestination(for: Episode.self) { episode in
             EpisodeDetailView(episode: episode, showTitle: showTitle(for: episode), model: model, queue: queue)
         }

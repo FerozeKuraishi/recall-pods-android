@@ -1,6 +1,17 @@
 import RecallLibrary
 import SwiftUI
 
+private struct CleanupEnvironmentKey: EnvironmentKey {
+    static let defaultValue: Cleanup = Cleanup(store: LibraryStore(), files: MediaFiles(), now: { 0 }, onFinish: {})
+}
+
+extension EnvironmentValues {
+    var cleanup: Cleanup {
+        get { self[CleanupEnvironmentKey.self] }
+        set { self[CleanupEnvironmentKey.self] = newValue }
+    }
+}
+
 struct EpisodeRow: View {
     let episode: Episode
     let showTitle: String
@@ -32,6 +43,7 @@ struct EpisodeDetailView: View {
     let showTitle: String
     let model: LibraryModel
     let queue: DownloadQueue
+    @Environment(Cleanup.self) private var cleanup
 
     var body: some View {
         ScrollView {
@@ -50,6 +62,22 @@ struct EpisodeDetailView: View {
                 }
                 PlayControl(episode: episode, showTitle: showTitle, isSaved: queue.status(of: episode.id) == .saved)
                 DownloadControl(model: model, queue: queue, episodeId: episode.id)
+
+                let isProtected = cleanup.protected.contains(episode.id)
+                Button {
+                    Task { await cleanup.setProtected(episode.id, !isProtected) }
+                } label: {
+                    VStack(alignment: .leading) {
+                        Label(isProtected ? "Stop protecting" : "Protect from cleanup",
+                              systemImage: isProtected ? "pin.slash" : "pin")
+                        if isProtected {
+                            Text("Cleanup skips this episode. You can still remove it yourself.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
                 if episode.description.isEmpty {
                     Text("No show notes.")
                         .foregroundStyle(.secondary)

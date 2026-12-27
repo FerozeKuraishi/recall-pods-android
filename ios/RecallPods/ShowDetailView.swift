@@ -2,6 +2,17 @@ import RecallLibrary
 import RecallRules
 import SwiftUI
 
+private struct CleanupEnvironmentKey: EnvironmentKey {
+    static let defaultValue: Cleanup = Cleanup(store: LibraryStore(), files: MediaFiles(), now: { 0 }, onFinish: {})
+}
+
+extension EnvironmentValues {
+    var cleanup: Cleanup {
+        get { self[CleanupEnvironmentKey.self] }
+        set { self[CleanupEnvironmentKey.self] = newValue }
+    }
+}
+
 struct ShowDetailView: View {
     let model: LibraryModel
     let queue: DownloadQueue
@@ -10,6 +21,7 @@ struct ShowDetailView: View {
     @State private var episodes: [Episode] = []
     @State private var isConfirming = false
     @Environment(Player.self) private var player
+    @Environment(Cleanup.self) private var cleanup
     @Environment(\.dismiss) private var dismiss
 
     private var show: Show? {
@@ -40,6 +52,13 @@ struct ShowDetailView: View {
                         Text("Newest \(show.keepLatest)").tag(show.keepLatest)
                     }
                 }
+
+                Toggle("Include in cleanup", isOn: Binding(
+                    get: { show.autoDelete },
+                    set: { newValue in
+                        Task { await cleanup.setIncluded(show.id, newValue) }
+                    }
+                ))
 
                 Section {
                     Button("Unfollow", role: .destructive) {
