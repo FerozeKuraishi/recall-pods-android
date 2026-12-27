@@ -21,7 +21,7 @@ enum SampleLibrary {
         let facts = NetworkFacts(usable: true, wifi: isWifi, cellular: !isWifi, wired: false, otherTransport: false, expensive: !isWifi, constrained: false)
         return AppLibrary(store: store, files: files, reader: SampleReader(), gate: gate,
                           runner: SampleRunner(store: store, files: files, gate: gate, folder: LibraryLocation.audioFolder(name)),
-                          network: { AsyncStream { $0.yield(facts) } })
+                          transcripts: SampleTranscripts(), network: { AsyncStream { $0.yield(facts) } })
     }
 }
 
@@ -60,6 +60,21 @@ struct SampleRunner: AudioRunning {
     }
 }
 
+/// The newest episode has a transcript that starts after some music.
+struct SampleTranscripts: TranscriptReading {
+    func read(_ address: FeedAddress) async throws -> String {
+        """
+        WEBVTT
+
+        00:12.000 --> 00:18.000
+        <v Ada>We are at the estuary, where the river meets the sea.
+
+        00:19.000 --> 00:25.000
+        A kingfisher is sitting on the old ferry post, waiting for the tide to turn.
+        """
+    }
+}
+
 /// Answers without the network. Any address except the sample one is unreachable.
 struct SampleReader: FeedReading {
     func read(_ address: FeedAddress) async throws -> ParsedFeed {
@@ -69,7 +84,8 @@ struct SampleReader: FeedReading {
             ParsedEpisode(
                 guid: "river-\(index + 1)", title: title, pubTs: 1_788_256_800_000 + Int64(index) * 604_800_000,
                 audioUrl: "https://feeds.example/\(index + 1).mp3", durationS: 1500 + index * 600,
-                description: "Show notes for \u{201C}\(title)\u{201D}.\nRecorded on the river bank.")
+                description: "Show notes for \u{201C}\(title)\u{201D}.\nRecorded on the river bank.",
+                transcriptUrl: index == titles.count - 1 ? "https://feeds.example/5.vtt" : nil)
         })
     }
 }

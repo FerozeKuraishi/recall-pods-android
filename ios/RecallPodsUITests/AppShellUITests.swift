@@ -70,7 +70,7 @@ final class AppShellUITests: XCTestCase {
         shot("Shows")
 
         open("Ask", in: app)
-        expect("Ask isn't ready yet", in: app)
+        expect("Nothing to search yet", in: app)
         shot("Ask")
 
         open("Storage", in: app)
@@ -298,5 +298,36 @@ final class AppShellUITests: XCTestCase {
         let toggle = automatic.switches.firstMatch
         if toggle.exists { toggle.tap() } else { automatic.tap() }
         XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 5), "It was turned on without asking")
+    }
+
+    func testASearchFindsTheTranscriptAndPlaysFromThere() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        open("Ask", in: app)
+        let scope = "Looks through the transcripts and show notes of 3 episodes on this phone. Nothing is sent."
+        XCTAssertTrue(app.staticTexts[scope].waitForExistence(timeout: 20), "The three episodes did not become searchable")
+
+        let field = app.textFields["Words to find"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The search field did not appear")
+        field.tap()
+        field.typeText("kingfisher post\n")
+        expect("Best matches", in: app)
+        let source = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "River Journal · Transcript")).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "The result doesn't say that it is from the transcript")
+        shot("Search results")
+        tapButton("Play from 0:12", in: app)
+        tapButton("Now playing: The estuary", in: app)
+        expectTime("0:(1[2-9]|[2-5][0-9])", in: app)
+        tapButton("Stop playback", in: app)
+
+        field.tap()
+        field.typeText(" zebra\n") // more words still find the same passage
+        expect("Best matches", in: app)
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "zebra\n")
+        expect("No match. Try other words: only exact words are found.", in: app)
+        shot("No match")
     }
 }

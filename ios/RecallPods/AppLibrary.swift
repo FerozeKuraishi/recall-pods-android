@@ -2,23 +2,34 @@ import RecallLibrary
 import RecallRules
 import UIKit
 
-/// The open library with its downloads, player and cleanup, and how the app coming and going starts and pauses them (IOS-ADR-009).
+/// The open library with its downloads, player, cleanup and search, and how the app coming and going starts and pauses them (IOS-ADR-009).
 @MainActor
 final class AppLibrary {
     let model: LibraryModel
     let queue: DownloadQueue
     let player: Player
     let cleanup: Cleanup
+    let search: Search
+    private let indexer: TextIndexer
     private let lockScreen: LockScreen
     private let network: @MainActor () -> AsyncStream<NetworkFacts>
     private var backgroundTime = UIBackgroundTaskIdentifier.invalid
 
     init(store: LibraryStore, files: MediaFiles, reader: any FeedReading, gate: NetworkGate = NetworkGate(),
-         runner: any AudioRunning, network: @escaping @MainActor () -> AsyncStream<NetworkFacts>) {
+         runner: any AudioRunning, transcripts: any TranscriptReading, network: @escaping @MainActor () -> AsyncStream<NetworkFacts>) {
         let model = LibraryModel(store: store, reader: reader, now: RecallPodsApp.milliseconds)
+        let search = Search(store: store)
+        let indexer = TextIndexer(store: store, reader: transcripts, gate: gate, onChange: { await search.refresh() })
         let queue = DownloadQueue(store: store, files: files, gate: gate, runner: runner, now: RecallPodsApp.milliseconds,
-                                  onFinish: { await model.load() })
-        model.onChange = { [weak queue] in await queue?.libraryChanged() }
+                                  onFinish: {
+                                      await model.load()
+                                      indexer.update()
+                                  })
+        model.onChange = { [weak queue] in
+            await queue?.libraryChanged()
+            indexer.update()
+            await search.refresh()
+        }
         // Sample libraries play real files too, so there is only one engine.
         let player = Player(store: store, files: files, engine: SystemAudioEngine(), now: RecallPodsApp.milliseconds,
                             onPlayed: { await model.load() })
@@ -30,16 +41,25 @@ final class AppLibrary {
         self.player = player
         lockScreen = LockScreen(player: player)
         self.queue = queue
+        self.search = search
+        self.indexer = indexer
         self.network = network
     }
 
     /// Runs as long as the app's window exists.
     func watchNetwork() async {
-        for await facts in network() { await queue.networkChanged(facts) }
+        for await facts in network() {
+            await queue.networkChanged(facts)
+            indexer.update()
+        }
     }
+
+    /// Transcripts follow the same choice as audio.
+    func wifiChoiceChanged() { indexer.update() }
 
     func cameToFront() async {
         await queue.activate()
+        indexer.appOpened()
         await cleanup.appOpened()
         await model.load() // the first activation can finish or undo an interrupted download
     }
@@ -49,9 +69,11 @@ final class AppLibrary {
         endBackgroundTime()
         backgroundTime = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTime() }
         let mine = backgroundTime
+        let text = Task { await indexer.stop() }
         Task {
             await player.checkpoint()
             await queue.deactivate()
+            await text.value
             if mine == backgroundTime { endBackgroundTime() }
         }
     }
