@@ -21,7 +21,7 @@ enum SampleLibrary {
         let facts = NetworkFacts(usable: true, wifi: isWifi, cellular: !isWifi, wired: false, otherTransport: false, expensive: !isWifi, constrained: false)
         return AppLibrary(store: store, files: files, reader: SampleReader(), gate: gate,
                           runner: SampleRunner(store: store, files: files, gate: gate, folder: LibraryLocation.audioFolder(name)),
-                          transcripts: SampleTranscripts(), network: { AsyncStream { $0.yield(facts) } })
+                          transcripts: SampleTranscripts(), directory: SampleDirectory(), network: { AsyncStream { $0.yield(facts) } })
     }
 }
 
@@ -72,6 +72,15 @@ struct SampleTranscripts: TranscriptReading {
         00:19.000 --> 00:25.000
         A kingfisher is sitting on the old ferry post, waiting for the tide to turn.
         """
+    }
+}
+
+/// Knows two made-up shows, whatever the word "river" is used for. The second one's feed is always unreachable.
+struct SampleDirectory: PodcastDirectory {
+    func find(_ request: DirectoryRequest) async throws -> [FoundPodcast] {
+        guard case .name(let name) = request, name.localizedCaseInsensitiveContains("river") else { return [] }
+        return [FoundPodcast(title: "River Journal", author: "Example Radio", feedUrl: SampleLibrary.address),
+                FoundPodcast(title: "Rivers at Night", author: "Lake Audio", feedUrl: "https://feeds.example/night")]
     }
 }
 
