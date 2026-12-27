@@ -77,10 +77,23 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
+      - name: Start the iPhone Simulator
+        run: |
+          # The Simulator service can take a while to list its phones on a fresh machine.
+          for try in $(seq 1 20); do
+            id=$(xcrun simctl list devices available --json | jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-2"][]? | select(.name == "iPhone 17") | .udid' | head -1)
+            [ -n "$id" ] && break
+            echo "No iPhone 17 with iOS 26.2 yet (try $try)"
+            if [ "$try" = 8 ]; then sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true; fi
+            sleep 15
+          done
+          if [ -z "$id" ]; then xcrun simctl list; exit 1; fi
+          xcrun simctl bootstatus "$id" -b
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
       - name: Unit and UI tests in Simulator
         run: >-
           xcodebuild test -project ios/RecallPods.xcodeproj -scheme RecallPods
-          -destination "platform=iOS Simulator,name=iPhone 17,OS=26.2" -derivedDataPath build/simulator
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath build/simulator
           -resultBundlePath build/RecallPods.xcresult -quiet
       - name: Show test results
         if: always()
