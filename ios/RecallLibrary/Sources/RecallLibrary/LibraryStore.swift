@@ -24,6 +24,8 @@ public enum LibraryError: Error, Equatable {
 public actor LibraryStore {
     static let schemaVersion: Int64 = 2
     let db: Database
+    /// In the player, also while paused. Its audio and its show can't be removed (IOS-ADR-010).
+    var loadedEpisode: Int64?
 
     public init(path: String) throws {
         let db: Database
@@ -127,7 +129,7 @@ public actor LibraryStore {
     }
 
     /// Removes a show and its episodes. Audio must be deleted first, so a file is never left without an owner.
-    public func unfollow(showId: Int64, loadedEpisode: Int64? = nil) throws {
+    public func unfollow(showId: Int64) throws {
         try db.transaction {
             try checkShow(showId)
             if let loadedEpisode, try db.number("SELECT COUNT(*) FROM episodes WHERE id=? AND show_id=?", [.int(loadedEpisode), .int(showId)]) > 0 {

@@ -2,11 +2,13 @@ import RecallLibrary
 import RecallRules
 import UIKit
 
-/// The open library with its downloads, and how the app coming and going starts and pauses them (IOS-ADR-009).
+/// The open library with its downloads and player, and how the app coming and going starts and pauses them (IOS-ADR-009).
 @MainActor
 final class AppLibrary {
     let model: LibraryModel
     let queue: DownloadQueue
+    let player: Player
+    private let lockScreen: LockScreen
     private let network: @MainActor () -> AsyncStream<NetworkFacts>
     private var backgroundTime = UIBackgroundTaskIdentifier.invalid
 
@@ -16,7 +18,12 @@ final class AppLibrary {
         let queue = DownloadQueue(store: store, files: files, gate: gate, runner: runner, now: RecallPodsApp.milliseconds,
                                   onFinish: { await model.load() })
         model.onChange = { [weak queue] in await queue?.libraryChanged() }
+        // Sample libraries play real files too, so there is only one engine.
+        let player = Player(store: store, files: files, engine: SystemAudioEngine(), now: RecallPodsApp.milliseconds,
+                            onPlayed: { await model.load() })
         self.model = model
+        self.player = player
+        lockScreen = LockScreen(player: player)
         self.queue = queue
         self.network = network
     }
@@ -31,12 +38,13 @@ final class AppLibrary {
         await model.load() // the first activation can finish or undo an interrupted download
     }
 
-    /// Asks for a few more seconds, so the bytes received so far are recorded before iOS suspends the app.
+    /// Asks for a few more seconds, so the bytes received and the listener's place are recorded before iOS suspends the app.
     func leftFront() {
         endBackgroundTime()
         backgroundTime = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTime() }
         let mine = backgroundTime
         Task {
+            await player.checkpoint()
             await queue.deactivate()
             if mine == backgroundTime { endBackgroundTime() }
         }

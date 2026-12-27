@@ -36,6 +36,7 @@ struct RootView: View {
                 AddView(model: model)
             case .ask:
                 EmptyTab(tab: tab).navigationTitle(tab.title)
+                    .safeAreaInset(edge: .bottom) { MessageBar(model: model) }
             case .storage:
                 StorageView(model: model, queue: queue)
             }

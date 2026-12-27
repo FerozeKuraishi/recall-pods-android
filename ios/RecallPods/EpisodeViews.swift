@@ -48,9 +48,8 @@ struct EpisodeDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                PlayControl(episode: episode, showTitle: showTitle, isSaved: queue.status(of: episode.id) == .saved)
                 DownloadControl(model: model, queue: queue, episodeId: episode.id)
-                Text("Playing isn't ready yet.")
-                    .foregroundStyle(.secondary)
                 if episode.description.isEmpty {
                     Text("No show notes.")
                         .foregroundStyle(.secondary)

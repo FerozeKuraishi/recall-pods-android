@@ -75,6 +75,11 @@ jobs:
         run: >-
           xcodebuild build -project ios/RecallPods.xcodeproj -scheme RecallPods -configuration Release
           -destination "generic/platform=iOS" -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Check that playback may go on while the phone is locked
+        run: |
+          info=build/device/Build/Products/Release-iphoneos/RecallPods.app/Info.plist
+          test "$(plutil -extract UIBackgroundModes json -o - "$info")" = '["audio"]'
+          plutil -extract CFBundleDisplayName raw "$info" # the generated part is still there
       - name: Check that sample data stays out of release builds
         run: |
           app=build/device/Build/Products/Release-iphoneos/RecallPods.app/RecallPods

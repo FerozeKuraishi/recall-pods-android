@@ -47,5 +47,6 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [007 · Rules build anywhere, Apple builds run in CI](./decisions/adr-007-build-without-a-mac.okf.md) (accepted)
 - [008 · A library package that tests without a Mac](./decisions/adr-008-library-package.okf.md) (accepted)
 - [009 · Downloads run while the app is open](./decisions/adr-009-foreground-downloads.okf.md)
+- [010 · One player that owns the loaded episode](./decisions/adr-010-one-player.okf.md)
 
 Return to the [repository specs](../index.md).
