@@ -1,3 +1,4 @@
+import Foundation
 import RecallLibrary
 import SwiftUI
 
@@ -89,6 +90,8 @@ struct MiniPlayer: View {
                 } label: {
                     Label(player.isPlaying ? "Pause" : "Play",
                           systemImage: player.isPlaying ? "pause.fill" : "play.fill")
+                        .labelStyle(.iconOnly)
+                        .font(.title2)
                 }
                 .buttonStyle(.borderless)
             }
@@ -138,7 +141,8 @@ struct NowPlayingView: View {
                                 Label(player.isPlaying ? "Pause" : "Play",
                                       systemImage: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                                     .labelStyle(.iconOnly)
-                                    .font(.largeTitle)
+                                    .font(.system(.largeTitle).weight(.bold))
+                                    .imageScale(.large)
                             }
 
                             Button {
@@ -148,6 +152,7 @@ struct NowPlayingView: View {
                                     .labelStyle(.iconOnly)
                             }
                         }
+                        .font(.title)
                         .frame(maxWidth: .infinity)
 
                         if player.isLoading {
@@ -184,25 +189,20 @@ struct NowPlayingView: View {
     @ViewBuilder
     private var scrubber: some View {
         if let duration = player.durationMs, duration > 0 {
-            let durationDouble = Double(duration)
-            let positionDouble = Double(player.positionMs)
-            let sliderValue = draft ?? positionDouble
+            let length = Double(duration)
+            let shown = min(draft ?? Double(player.positionMs), length)
 
-            Slider(value: Binding(
-                get: { sliderValue },
-                set: { draft = $0 }
-            ), in: 0...durationDouble)
-            .accessibilityLabel("Position")
-            .accessibilityValue("\(clock(Int64(sliderValue))) of \(clock(duration))")
-            .onChange(of: draft) { _, newValue in
-                if newValue != nil {
-                    player.seek(to: Int64(newValue!))
-                    draft = nil
-                }
+            Slider(value: Binding(get: { shown }, set: { draft = $0 }), in: 0...length) {
+                Text("Position")
+            } onEditingChanged: { isDragging in
+                guard !isDragging, let chosen = draft else { return }
+                player.seek(to: Int64(chosen))
+                draft = nil
             }
+            .accessibilityValue("\(clock(Int64(shown))) of \(clock(duration))")
 
             HStack {
-                Text(clock(Int64(sliderValue)))
+                Text(clock(Int64(shown)))
                 Spacer()
                 Text(clock(duration))
             }

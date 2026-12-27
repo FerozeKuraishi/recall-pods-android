@@ -47,6 +47,7 @@ struct DownloadControl: View {
     let queue: DownloadQueue
     let episodeId: Int64
 
+    @Environment(Player.self) private var player
     @State private var isConfirming = false
 
     var body: some View {
@@ -70,7 +71,7 @@ struct DownloadControl: View {
         }
         .confirmationDialog("Remove this download?", isPresented: $isConfirming, titleVisibility: .visible) {
             Button("Remove from this phone", role: .destructive) {
-                if let current = player.current, current.id == episodeId {
+                if player.current?.id == episodeId {
                     model.message = LibraryModel.Message(text: "Stop playback of this episode first.", isError: true)
                     return
                 }

@@ -9,6 +9,7 @@ struct ShowDetailView: View {
 
     @State private var episodes: [Episode] = []
     @State private var isConfirming = false
+    @Environment(Player.self) private var player
     @Environment(\.dismiss) private var dismiss
 
     private var show: Show? {
@@ -65,7 +66,7 @@ struct ShowDetailView: View {
                 titleVisibility: .visible
             ) {
                 Button("Unfollow \(show.title)", role: .destructive) {
-                    if let current = player.current, current.episode.showId == show.id {
+                    if player.current?.episode.showId == show.id {
                         model.message = LibraryModel.Message(
                             text: "Stop playback of this show first.",
                             isError: true

@@ -25,7 +25,7 @@ enum SampleLibrary {
     }
 }
 
-/// Pretends to download: a second of waiting, then a file of zeros. The second episode's audio is always gone.
+/// Pretends to download: a second of waiting, then six minutes of silence. The second episode's audio is always gone.
 struct SampleRunner: AudioRunning {
     let store: LibraryStore
     let files: MediaFiles
@@ -43,11 +43,20 @@ struct SampleRunner: AudioRunning {
             try await store.recordProgress(id, bytes: 0, validator: nil)
             try await Task.sleep(for: .seconds(1))
             if transfer.episodeId == 2 { try await store.fail(id); return .failed(.status(404)) }
-            let audio = Data(count: 3_000_000)
+            let audio = Self.silence(seconds: 375)
             try audio.write(to: folder.appending(path: "\(id).part")) // the name MediaFiles expects
             try await store.promote(id, bytes: Int64(audio.count), files: files, now: RecallPodsApp.milliseconds())
             return .finished
         } catch { return .stopped }
+    }
+
+    /// A WAV file: 8000 samples a second, one byte each, 128 is silence.
+    static func silence(seconds: Int) -> Data {
+        func bytes(_ value: Int, _ count: Int) -> [UInt8] { (0..<count).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) } }
+        let size = seconds * 8000
+        let header = Array("RIFF".utf8) + bytes(36 + size, 4) + Array("WAVEfmt ".utf8) + bytes(16, 4) + bytes(1, 2) + bytes(1, 2)
+            + bytes(8000, 4) + bytes(8000, 4) + bytes(1, 2) + bytes(8, 2) + Array("data".utf8) + bytes(size, 4)
+        return Data(header) + Data(repeating: 128, count: size)
     }
 }
 
