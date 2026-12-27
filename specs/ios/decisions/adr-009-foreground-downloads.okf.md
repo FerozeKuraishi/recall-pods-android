@@ -32,8 +32,8 @@ sources:
 
 1. **One pure rule decides.** `NetworkRule.decide` in `RecallRules` turns network facts and the Wi-Fi only setting into allowed, wait for Wi-Fi or wait for a connection. Missing facts mean wait.
 2. **The rule is repeated.** `TransferGate` says when a check is due: always at first, then once a second. A clock that moves backwards makes it due at once. Android would skip checks until the clock caught up.
-3. **Bytes go to a partial file,** one per transfer generation, never into memory. The file is renamed only when it is complete and its owner, generation and network permission have been checked again.
-4. **Resuming needs proof.** Send `Range` with `If-Range` only when the server gave a strong validator. Append only to a `206` that starts at the right byte. Anything else starts again from zero.
+3. **Bytes go to a partial file,** one per transfer generation, never whole in memory. The file is renamed only when it is complete and its owner and generation have been checked again. Renaming uses no network, so a finished file doesn't wait for Wi-Fi.
+4. **Resuming needs proof.** Send `Range` with `If-Range` only when the server gave a strong validator. Append only to a `206` that starts at the right byte. A full `200` reply starts again from zero. Any other partial reply is refused.
 5. **Waiting isn't failing.** A wait saves the reason and leaves the attempt count alone.
 6. **Leaving the app pauses downloads.** There is no background URLSession, as ADR-002 explains.
 7. **Schema version 2** adds `transfers` and `settings`. Version 1 libraries are upgraded in one transaction.

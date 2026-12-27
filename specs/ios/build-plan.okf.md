@@ -118,7 +118,7 @@ flowchart LR
 **Status** in progress. **Depends on** 05. **Criteria** 01.2, 08.1–3. **Decisions** ADR-002 and [ADR-009](./decisions/adr-009-foreground-downloads.okf.md).
 
 - Qwen separates network facts and pure decisions, then drafts transfer states and waiting UI. Frontier integrates URLSession, path mapping, throttled progress, cancellation, expiry and partial-file reconciliation.
-- Tickets, each red before green: [06A network rule](../briefs/IOS-06A/) (Qwen), 06B schema version 2, transfer records and files (frontier), 06C gated and resumable file download (frontier), 06D download queue behind the screens (Qwen), 06E path monitor, foreground handling and screens. A–D run in Docker. Only E needs a hosted Mac.
+- Tickets, each red before green: [06A network rule](../briefs/IOS-06A/) (Qwen), 06B schema version 2, transfer records and files (frontier), 06C gated and resumable file download (frontier), all done in code. Then 06D download queue behind the screens (Qwen), 06E path monitor, foreground handling and screens. A–D run in Docker. Only E needs a hosted Mac.
 - Transcripts use the same gate, but wait for [IOS-WU-08](#wu-08) to have somewhere to go.
 - Prove that a restricted transfer cannot automatically restart on cellular. Exercise audio and transcripts separately. Refresh remains available with background scheduling disabled.
 - **Exit** — pass TC-08 including real path changes, force-quit and no duplicate job. If unproven, retain manual in-app transfer only and keep the gate open.
