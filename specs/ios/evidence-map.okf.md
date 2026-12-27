@@ -37,7 +37,7 @@ lists unit coverage and gaps. The iOS links describe intended results. **Every t
 | Android | iOS | Proposed parity or difference | Units | Evidence to collect |
 | --- | --- | --- | --- | --- |
 | [POD-01](../product-spec.okf.md#req-01) | [IOS-01](./product-spec.okf.md#req-01) | Match newest N, all and moved enclosures. Direct RSS first, replaceable directory later. Omit page and query rewriting at beta | 04–06, 08 | [TC-01](./test-spec.okf.md#tc-01) |
-| [POD-02](../product-spec.okf.md#req-02) | [IOS-02](./product-spec.okf.md#req-02) | Match protection and stale preview rules, add interrupted mutation recovery | 04–07 | [TC-02](./test-spec.okf.md#tc-02) |
+| [POD-02](../product-spec.okf.md#req-02) | [IOS-02](./product-spec.okf.md#req-02) | Match protection and stale preview rules, add interrupted mutation recovery. Automatic cleanup starts off | 04–07 | [TC-02](./test-spec.okf.md#tc-02) |
 | [POD-03](../product-spec.okf.md#req-03) | [IOS-03](./product-spec.okf.md#req-03) | Match resume and controller authority with native Now Playing | 07 | [TC-03](./test-spec.okf.md#tc-03) |
 | [POD-04](../product-spec.okf.md#req-04) | [IOS-04](./product-spec.okf.md#req-04) | Match six windows and atomic save. Generation requires a configured backend | 08–09 | [TC-04](./test-spec.okf.md#tc-04) |
 | [POD-05](../product-spec.okf.md#req-05) | [IOS-05](./product-spec.okf.md#req-05) | Match citations, no-hit and unfollow. Expose local results with AI off | 08–09 | [TC-05](./test-spec.okf.md#tc-05) |

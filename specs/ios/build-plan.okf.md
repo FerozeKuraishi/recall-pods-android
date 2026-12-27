@@ -126,10 +126,10 @@ flowchart LR
 - **Exit** — pass TC-08 including real path changes, force-quit and no duplicate job. If unproven, retain manual in-app transfer only and keep the gate open.
 
 ### <a id="wu-07"></a>IOS-WU-07 · Play, resume and reclaim storage
-**Status** in progress. **Depends on** 06. **Criteria** 02.1–2, 03.1–2. **Decisions** ADR-002, ADR-003 and [ADR-010](./decisions/adr-010-one-player.okf.md).
+**Status** in progress. **Depends on** 06. **Criteria** 02.1–2, 03.1–2. **Decisions** ADR-002, ADR-003, [ADR-010](./decisions/adr-010-one-player.okf.md) and [ADR-011](./decisions/adr-011-ask-before-cleanup.okf.md).
 
 - Qwen extracts resume math and drafts UI states, position tests and cleanup preview. Frontier owns audio session lifecycle, command handlers, loaded-item protection, generation checks and destructive paths.
-- Tickets: [07A playback rules](../briefs/IOS-07A/) (Qwen), 07B loaded-episode protection and the player (frontier), 07C AVPlayer, audio session and lock screen (frontier), [07D player screens](../briefs/IOS-07D/) (Qwen), 07E storage rules and cleanup with approval. A and B run in Docker. C and D need a hosted Mac.
+- Tickets: [07A playback rules](../briefs/IOS-07A/) (Qwen), 07B loaded-episode protection and the player (frontier), 07C AVPlayer, audio session and lock screen (frontier), [07D player screens](../briefs/IOS-07D/) (Qwen), [07E](../briefs/IOS-07E/) storage rules and cleanup with approval (frontier removes files, Qwen drafts the screens). A and B run in Docker. C and D need a hosted Mac.
 - Deliver the mini-player, Now Playing, explicit streaming, storage rules, manual approval and unfollow. Exercise actual duration, interruptions, locked playback and storage exhaustion.
 - **Exit** — [Gate 02](#gate-02) on a real iPhone with Wi-Fi disabled after download. Android still passes full checks.
 

@@ -76,7 +76,7 @@ Use exact feed address as show identity, scoped GUID as episode identity and dec
   "format": "recall-pods-library",
   "version": 1,
   "settings": {
-    "wifiOnly": true, "cleanupEnabled": true, "playedAfterDays": 1,
+    "wifiOnly": true, "cleanupEnabled": false, "playedAfterDays": 1,
     "deletePlayed": true, "deleteOutsideLatest": true,
     "downloadedBeforeDays": null, "deleteUnfinished": false
   },
