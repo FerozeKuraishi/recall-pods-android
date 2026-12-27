@@ -31,7 +31,13 @@ public enum NetworkDecision: Equatable, Sendable {
 public enum NetworkRule {
     /// Decides whether files may download now. Unknown facts mean wait (IOS-ADR-009).
     public static func decide(_ facts: NetworkFacts?, wifiOnly: Bool) -> NetworkDecision {
-        .waitForConnection
+        guard let facts, facts.usable else { return .waitForConnection }
+        if !wifiOnly { return .allowed }
+        if facts.wifi && !facts.cellular && !facts.wired && !facts.otherTransport
+            && !facts.expensive && !facts.constrained {
+            return .allowed
+        }
+        return .waitForWifi
     }
 }
 
@@ -44,6 +50,15 @@ public struct TransferGate: Sendable {
 
     /// True when a check is due, and remembers that it was. Times are milliseconds.
     public mutating func isDue(now: Int64) -> Bool {
-        false
+        guard let last = lastCheck else {
+            lastCheck = now
+            return true
+        }
+        let (diff, overflow) = now.subtractingReportingOverflow(last)
+        if overflow || diff >= everyMs {
+            lastCheck = now
+            return true
+        }
+        return false
     }
 }
