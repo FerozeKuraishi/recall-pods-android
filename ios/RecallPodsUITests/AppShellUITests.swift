@@ -235,8 +235,9 @@ final class AppShellUITests: XCTestCase {
 
         tapButton("Now playing: The estuary", in: app)
         expect("6:15", in: app) // the real length, not the feed's 65 minutes
+        let before = position(in: app)
         tapButton("Forward 30 seconds", in: app)
-        expectTime("0:[345][0-9]", in: app)
+        let reached = expectPosition(atLeast: before + 30, in: app)
         shot("Now Playing")
         tapButton("Stop playback", in: app)
         XCTAssertTrue(app.buttons["Now playing: The estuary"].waitForNonExistence(timeout: 5), "It is still loaded")
@@ -247,12 +248,26 @@ final class AppShellUITests: XCTestCase {
         app2.staticTexts["The estuary"].firstMatch.tap()
         tapButton("Play", in: app2)
         tapButton("Now playing: The estuary", in: app2)
-        expectTime("0:[345][0-9]", in: app2)
+        expectPosition(atLeast: reached, in: app2)
     }
 
-    private func expectTime(_ pattern: String, in app: XCUIApplication) {
-        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
-        XCTAssertTrue(time.waitForExistence(timeout: 10), "No time like \(pattern) appeared")
+    /// Seconds from the slider, which reads "1:10 of 6:15". The audio goes on while a slow Mac works, so tests can't expect an exact time.
+    private func position(in app: XCUIApplication) -> Int {
+        let slider = app.sliders["Position"].firstMatch
+        XCTAssertTrue(slider.waitForExistence(timeout: 10), "The position did not appear")
+        let time = (slider.value as? String ?? "").components(separatedBy: " of ")[0]
+        return time.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    @discardableResult
+    private func expectPosition(atLeast seconds: Int, in app: XCUIApplication) -> Int {
+        var now = position(in: app)
+        for _ in 0..<10 where now < seconds {
+            Thread.sleep(forTimeInterval: 0.5)
+            now = position(in: app)
+        }
+        XCTAssertGreaterThanOrEqual(now, seconds, "The player is at the wrong place")
+        return now
     }
 
     func testCleanupShowsWhatItRemovesAndAsksFirst() {
@@ -319,7 +334,7 @@ final class AppShellUITests: XCTestCase {
         shot("Search results")
         tapButton("Play from 0:12", in: app)
         tapButton("Now playing: The estuary", in: app)
-        expectTime("0:(1[2-9]|[2-5][0-9])", in: app)
+        expectPosition(atLeast: 12, in: app)
         tapButton("Stop playback", in: app)
         XCTAssertTrue(app.buttons["Now playing: The estuary"].waitForNonExistence(timeout: 5), "It is still loaded")
 
