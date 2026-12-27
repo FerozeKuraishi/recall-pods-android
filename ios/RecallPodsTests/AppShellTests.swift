@@ -1,5 +1,6 @@
 import XCTest
 import RecallRules
+import RecallLibrary
 @testable import RecallPods
 
 final class AppShellTests: XCTestCase {
@@ -40,5 +41,11 @@ final class AppShellTests: XCTestCase {
         let plan = LibraryRules.plan(for: episodes, loadedEpisode: nil, now: 8_640_000_000)
         XCTAssertEqual(plan.download, [])
         XCTAssertEqual(plan.delete, [1])
+    }
+
+    func testAddTabExplainsFeedLinks() {
+        let tab = AppTab.add
+        XCTAssertEqual(tab.emptyTitle, "Follow a podcast")
+        XCTAssertEqual(tab.emptyMessage, "Paste the address of its RSS feed. Searching by name isn't ready yet.")
     }
 }
