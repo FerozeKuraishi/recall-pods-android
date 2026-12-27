@@ -35,6 +35,7 @@ extension LibraryStore {
     public func removeDownload(_ episodeId: Int64, files: MediaFiles) throws {
         guard let key = try db.rows("SELECT audio_key FROM episodes WHERE id=? AND audio_key IS NOT NULL", [.int(episodeId)], { $0.text(0) }).first
         else { return }
+        guard episodeId != loadedEpisode else { throw LibraryError.episodeLoaded }
         // Blocked first: if the app stops halfway, the next launch finds the file missing and must not fetch it again.
         try db.run("UPDATE episodes SET auto_download_blocked=1 WHERE id=?", [.int(episodeId)])
         if MediaFiles.isAudioKey(key) {

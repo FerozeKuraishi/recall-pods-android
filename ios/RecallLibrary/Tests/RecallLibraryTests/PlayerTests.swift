@@ -126,6 +126,18 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(s.engine.calls.suffix(2), ["seek 12000", "play"])
     }
 
+    func testAFailureHalfwayKeepsTheLastKnownPlace() async throws {
+        let s = try await setup()
+        await start(s, 0)
+        s.engine.positionMs = 20_000
+        s.engine.send(.time)
+        s.engine.positionMs = 0
+        s.engine.send(.failed)
+        let kept = try await position(s, 0)
+        XCTAssertEqual(kept, 20_000)
+        XCTAssertNil(s.engine.loaded)
+    }
+
     // MARK: - Saving
 
     func testThePositionIsSavedEveryFiveSecondsAndOnPause() async throws {

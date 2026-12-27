@@ -37,6 +37,13 @@ public struct MediaFiles: Sendable {
         return (found[.size] as? NSNumber)?.int64Value
     }
 
+    /// The first bytes, which tell what kind of audio it is. Empty when it can't be read.
+    func start(of file: URL) -> [UInt8] {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return [] }
+        defer { try? handle.close() }
+        return [UInt8]((try? handle.read(upToCount: 12)) ?? Data())
+    }
+
     func names() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path) }
 
     func remove(_ name: String) throws { try FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }

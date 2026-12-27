@@ -123,7 +123,10 @@ final class LibraryStoreTests: XCTestCase {
         let id = try await store.follow(feedUrl: address, feed: feed(), now: 1)
         let saved = try await store.episodes(showId: id)
         let loaded = try XCTUnwrap(saved.first).id
-        await assertThrows(LibraryError.episodeLoaded) { try await store.unfollow(showId: id, loadedEpisode: loaded) }
+        let files = try MediaFiles(folder: URL(fileURLWithPath: path + "-audio"))
+        _ = try await store.openForPlayback(loaded, files: files)
+        await assertThrows(LibraryError.episodeLoaded) { try await store.unfollow(showId: id) }
+        await store.closePlayback(loaded)
         try await store.execute("UPDATE episodes SET audio_key='x' WHERE id=\(loaded)")
         await assertThrows(LibraryError.hasDownloads) { try await store.unfollow(showId: id) }
         let shows = try await store.shows()
