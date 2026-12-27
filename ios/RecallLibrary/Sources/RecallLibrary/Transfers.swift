@@ -49,6 +49,13 @@ extension LibraryStore {
         }
     }
 
+    /// Read from the episode at the start of each try, because a feed can move its audio.
+    func audioAddress(_ generation: Int64) throws -> String {
+        guard let address = try db.rows("SELECT e.audio_url FROM transfers t JOIN episodes e ON e.id=t.owner_id WHERE t.kind='audio' AND t.generation=?",
+                                        [.int(generation)], { $0.text(0) }).first else { throw LibraryError.staleTransfer }
+        return address
+    }
+
     public func recordProgress(_ generation: Int64, bytes: Int64, validator: String?) throws {
         try change(generation, "phase='downloading', wait_code=NULL, bytes=?, validator=?", [.int(bytes), .optional(validator)])
     }
