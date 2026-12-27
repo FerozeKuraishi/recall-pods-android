@@ -9,95 +9,84 @@ enum Transcripts {
         var text: String
     }
 
+    // [0-9], because \d also matches digits that Int can't read.
     private static let timeLine = try! NSRegularExpression(
-        pattern: "(\\d{1,2}:)?(\\d{1,2}):(\\d{2})[.,](\\d{1,3})\\s*-->\\s*(\\d{1,2}:)?(\\d{1,2}):(\\d{2})[.,](\\d{1,3})")
-    private static let blockSep = try! NSRegularExpression(pattern: "\n\n+")
-    private static let htmlTag = try! NSRegularExpression(pattern: "<[^>]+>")
+        pattern: "(?:([0-9]{1,2}):)?([0-9]{1,2}):([0-9]{2})[.,]([0-9]{1,3})\\s*-->\\s*(?:[0-9]{1,2}:)?[0-9]{1,2}:[0-9]{2}[.,][0-9]{1,3}")
+    private static let tag = try! NSRegularExpression(pattern: "<[^>]+>")
 
     static func parse(_ raw: String) -> [Segment] {
-        let text = raw.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        let ns = text as NSString
-        let fullRange = NSRange(location: 0, length: ns.length)
-        if timeLine.firstMatch(in: text, range: fullRange) == nil {
-            return text.isEmpty ? [] : [Segment(startS: 0, text: text)]
+        let text = trim(raw.replacingOccurrences(of: "\r\n", with: "\n"))
+        guard !text.isEmpty else { return [] }
+        guard startTime(in: text) != nil else { return [Segment(startS: 0, text: text)] }
+        // More than one empty line only gives empty blocks, which have no time line.
+        return text.components(separatedBy: "\n\n").compactMap { block in
+            let lines = block.components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() {
+                guard let startS = startTime(in: line) else { continue }
+                let body = trim(lines[(index + 1)...].map(withoutTags).joined(separator: " "))
+                return body.isEmpty ? nil : Segment(startS: startS, text: body)
+            }
+            return nil
         }
-        var out: [Segment] = []
-        let blockRanges = blockSep.matches(in: text, range: fullRange).map { $0.range }
-        var prev = 0
-        for br in blockRanges {
-            let block = ns.substring(with: NSRange(location: prev, length: br.location - prev))
-            prev = br.location + br.length
-            if let seg = parseBlock(block) { out.append(seg) }
-        }
-        let block = ns.substring(from: prev)
-        if let seg = parseBlock(block) { out.append(seg) }
-        return out
-    }
-
-    private static func parseBlock(_ block: String) -> Segment? {
-        let lines = block.components(separatedBy: "\n")
-        guard let idx = lines.firstIndex(where: { timeLine.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil }) else { return nil }
-        guard let m = timeLine.firstMatch(in: lines[idx], range: NSRange(lines[idx].startIndex..., in: lines[idx])) else { return nil }
-        func g(_ i: Int) -> String? {
-            let r = m.range(at: i)
-            return r.location != NSNotFound ? (lines[idx] as NSString).substring(with: r) : nil
-        }
-        let startS = seconds(g(1), g(2)!, g(3)!, g(4) ?? "")
-        let endS = seconds(g(5), g(6)!, g(7)!, g(8) ?? "")
-        _ = endS
-        let body = lines[(idx + 1)...]
-            .map { htmlTag.stringByReplacingMatches(in: $0, range: NSRange($0.startIndex..., in: $0), withTemplate: "").trimmingCharacters(in: .whitespaces) }
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespaces)
-        guard !body.isEmpty else { return nil }
-        return Segment(startS: startS, text: body)
-    }
-
-    private static func seconds(_ h: String?, _ m: String, _ s: String, _ ms: String) -> Double {
-        let hours = h.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ":")).isEmpty ? 0 : Int($0)! } ?? 0
-        let padded = ms.padding(toLength: 3, withPad: "0", startingAt: 0)
-        return Double(hours) * 3600.0 + Double(Int(m)!) * 60 + Double(Int(s)!) + Double(Int(padded)!) / 1000.0
     }
 
     /// Joins segments into pieces of about `target` UTF-16 units. Each piece remembers where it starts.
     static func chunk(_ segments: [Segment], target: Int = 1200) -> [Segment] {
-        var out: [Segment] = []
-        var cur = ""
-        var curLen = 0
-        var start = 0.0
-        for s in segments {
-            if cur.isEmpty { start = s.startS }
-            let sLen = s.text.utf16.count
-            if !cur.isEmpty && curLen + sLen > target {
-                out.append(Segment(startS: start, text: cur.trimmingCharacters(in: .whitespaces)))
-                cur = ""
-                curLen = 0
-                start = s.startS
-            }
-            if sLen > target {
-                let units = Array(s.text.utf16)
-                var i = 0
-                while i < units.count {
-                    var end = min(i + target, units.count)
-                    if end < units.count && isHighSurrogate(units[end - 1]) && isLowSurrogate(units[end]) {
-                        end -= 1
-                    }
-                    let piece = String(utf16CodeUnits: Array(units[i..<end]), count: end - i)
-                    out.append(Segment(startS: s.startS, text: piece.trimmingCharacters(in: .whitespaces)))
-                    i = end
-                }
+        var pieces: [Segment] = []
+        var joined = "", length = 0, startS = 0.0
+        func finish() {
+            let text = trim(joined)
+            if !text.isEmpty { pieces.append(Segment(startS: startS, text: text)) }
+            joined = ""
+            length = 0
+        }
+        for segment in segments {
+            let size = segment.text.utf16.count
+            if length > 0, length + size > target { finish() }
+            if size > target {
+                pieces += split(segment.text, target: target).map { Segment(startS: segment.startS, text: trim($0)) }
                 continue
             }
-            cur += s.text
-            cur += " "
-            curLen += sLen + 1
+            if length == 0 { startS = segment.startS }
+            joined += segment.text + " "
+            length += size + 1
         }
-        if !cur.trimmingCharacters(in: .whitespaces).isEmpty {
-            out.append(Segment(startS: start, text: cur.trimmingCharacters(in: .whitespaces)))
-        }
-        return out
+        finish()
+        return pieces
     }
 
-    private static func isHighSurrogate(_ u: UInt16) -> Bool { u >= 0xD800 && u <= 0xDBFF }
-    private static func isLowSurrogate(_ u: UInt16) -> Bool { u >= 0xDC00 && u <= 0xDFFF }
+    /// Cuts every `target` units, or one earlier where that would halve a character such as an emoji.
+    private static func split(_ text: String, target: Int) -> [String] {
+        var parts: [String] = []
+        var part = String.UnicodeScalarView(), length = 0
+        for scalar in text.unicodeScalars {
+            let size = scalar.value > 0xFFFF ? 2 : 1
+            if length > 0, length + size > target {
+                parts.append(String(part))
+                part = String.UnicodeScalarView()
+                length = 0
+            }
+            part.append(scalar)
+            length += size
+        }
+        parts.append(String(part))
+        return parts
+    }
+
+    private static func startTime(in text: String) -> Double? {
+        guard text.contains("-->"), // much quicker than the pattern for lines without a time
+              let match = timeLine.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count)) else { return nil }
+        func number(_ group: Int, digits: Int = 0) -> Double {
+            guard let range = Range(match.range(at: group), in: text) else { return 0 }
+            return Double(text[range].padding(toLength: max(digits, text[range].count), withPad: "0", startingAt: 0)) ?? 0
+        }
+        return number(1) * 3600 + number(2) * 60 + number(3) + number(4, digits: 3) / 1000
+    }
+
+    private static func withoutTags(_ line: String) -> String {
+        guard line.contains("<") else { return trim(line) }
+        return trim(tag.stringByReplacingMatches(in: line, range: NSRange(location: 0, length: line.utf16.count), withTemplate: ""))
+    }
+
+    private static func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
