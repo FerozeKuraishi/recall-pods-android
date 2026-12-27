@@ -113,6 +113,11 @@ public final class DownloadQueue {
         await worker?.value
     }
 
+    /// Marked as downloading, but nothing is working on it.
+    static func isInterrupted(_ transfer: Transfer, running: Int64?) -> Bool {
+        transfer.phase == .downloading && running == nil
+    }
+
     private func requeue(failed: Bool) async {
         let all = (try? await store.transfers()) ?? []
         for t in all {
@@ -120,7 +125,7 @@ public final class DownloadQueue {
             case .waiting:
                 _ = try? await store.queueDownload(t.episodeId)
             case .downloading:
-                if current == nil {
+                if Self.isInterrupted(t, running: current) {
                     // A download that was just stopped. Queueing again needs it to be waiting first.
                     _ = try? await store.wait(t.generation, for: .appClosed)
                     _ = try? await store.queueDownload(t.episodeId)

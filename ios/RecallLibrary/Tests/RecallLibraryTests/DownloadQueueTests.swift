@@ -425,6 +425,17 @@ final class DownloadQueueTests: XCTestCase {
         try await eventually("3 episodes downloaded") { s.finished.count == 3 && s.queue.transfers.isEmpty }
     }
 
+    /// Coming back at the wrong moment starts the next episode before the interrupted one is queued again.
+    func testAnInterruptedDownloadIsFoundWhileAnotherOneRuns() {
+        func transfer(_ episode: Int64, _ phase: Transfer.Phase) -> Transfer {
+            Transfer(episodeId: episode, generation: episode, phase: phase, bytes: 1, validator: nil, attempts: 0, wait: nil)
+        }
+        XCTAssertTrue(DownloadQueue.isInterrupted(transfer(5, .downloading), running: nil))
+        XCTAssertTrue(DownloadQueue.isInterrupted(transfer(5, .downloading), running: 4))
+        XCTAssertFalse(DownloadQueue.isInterrupted(transfer(4, .downloading), running: 4))
+        XCTAssertFalse(DownloadQueue.isInterrupted(transfer(3, .queued), running: 4))
+    }
+
     func testNothingStartsUntilRecoveryWorks() async throws {
         let s = try await setup()
         try FileManager.default.removeItem(at: s.files.folder)
