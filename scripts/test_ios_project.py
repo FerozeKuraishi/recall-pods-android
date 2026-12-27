@@ -2,7 +2,7 @@
 
 Usage: python -m unittest discover -s scripts -p "test_ios*.py"
 """
-import re, unittest
+import plistlib, re, unittest
 from pathlib import Path
 
 IOS = Path(__file__).resolve().parents[1] / "ios"
@@ -33,6 +33,11 @@ class IosProjectTest(unittest.TestCase):
         text = self.project()
         self.assertEqual({"17.0"}, set(re.findall(r"IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+);", text)))
         self.assertNotIn("DEVELOPMENT_TEAM", text)
+
+    def test_playback_may_go_on_while_the_phone_is_locked(self):
+        self.assertEqual(self.project().count('INFOPLIST_FILE = "RecallPods-Info.plist";'), 2)
+        info = plistlib.loads((IOS / "RecallPods-Info.plist").read_bytes())
+        self.assertEqual(info, {"UIBackgroundModes": ["audio"]})
 
     def test_ci_still_checks_both_apps_and_the_specs(self):
         ci = (IOS.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")

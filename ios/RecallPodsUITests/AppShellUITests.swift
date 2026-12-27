@@ -215,4 +215,43 @@ final class AppShellUITests: XCTestCase {
         shot("Failed download")
         XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 5), "'Try again' button did not appear")
     }
+
+    func testAnEpisodePlaysAndRemembersItsPlace() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        open("Latest", in: app)
+        expectDownloaded(in: app)
+        app.staticTexts["The estuary"].firstMatch.tap()
+        tapButton("Play", in: app)
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 5), "'Pause' did not appear")
+        shot("Playing")
+
+        // The file is in use.
+        tapButton("Remove download", in: app)
+        tapButton("Remove from this phone", in: app)
+        expect("Stop playback of this episode first.", in: app)
+
+        tapButton("Now playing: The estuary", in: app)
+        expect("6:15", in: app) // the real length, not the feed's 65 minutes
+        tapButton("Forward 30 seconds", in: app)
+        expectTime("0:[345][0-9]", in: app)
+        shot("Now Playing")
+        tapButton("Stop playback", in: app)
+        XCTAssertTrue(app.buttons["Now playing: The estuary"].waitForNonExistence(timeout: 5), "It is still loaded")
+
+        app.terminate()
+        let app2 = launch("keep")
+        open("Latest", in: app2)
+        app2.staticTexts["The estuary"].firstMatch.tap()
+        tapButton("Play", in: app2)
+        tapButton("Now playing: The estuary", in: app2)
+        expectTime("0:[345][0-9]", in: app2)
+    }
+
+    private func expectTime(_ pattern: String, in app: XCUIApplication) {
+        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 10), "No time like \(pattern) appeared")
+    }
 }
