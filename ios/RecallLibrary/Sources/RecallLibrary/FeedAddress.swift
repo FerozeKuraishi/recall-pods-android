@@ -14,6 +14,8 @@ public enum FeedError: Error, Equatable {
 public struct FeedAddress: Hashable, Sendable {
     public let url: URL
     public var text: String { url.absoluteString }
+    /// Names a show whose feed has no title.
+    var host: String { url.host ?? text }
 
     /// Accepts what people paste: `https://`, `http://`, `feed://` or a bare address. Always ends up as https.
     public init(_ pasted: String) throws {

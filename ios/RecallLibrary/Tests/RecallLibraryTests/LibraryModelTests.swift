@@ -230,6 +230,14 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertFalse(cancelled.isBusy)
     }
 
+    func testAFeedWithoutATitleIsNamedAfterItsSite() async throws {
+        let (model, _, reader) = try makeModel()
+        await reader.set("https://feeds.example/river", .success(feed("", 1)))
+        await model.follow("https://feeds.example/river")
+        XCTAssertEqual(model.shows.map(\.title), ["feeds.example"])
+        XCTAssertEqual(model.message?.text, "Following feeds.example.")
+    }
+
     func testAnOldErrorDoesNotHideWhatHappenedNext() async throws {
         let (model, _, reader) = try makeModel()
         await reader.set("https://feeds.example/river", .success(feed("River Journal", 5)))
