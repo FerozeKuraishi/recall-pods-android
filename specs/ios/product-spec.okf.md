@@ -48,7 +48,7 @@ distinguish loading, offline, waiting, denied access and retryable failures, and
 - **IOS-AC-01.3** At beta, offer explicit directory search and lookup behind a replaceable provider. No result and service failure have different states. Pasting a feed works with the directory disabled. Defer page-title and AI query rewriting.
 
 ### <a id="req-02"></a>IOS-REQ-02 · Storage
-- **IOS-AC-02.1** Automatic cleanup honors both switches, played grace, newest cutoff and optional download age. Kept or loaded items survive, including paused audio. Removing audio retains text, history and summary and prevents automatic fetching again.
+- **IOS-AC-02.1** Automatic cleanup is off until the listener turns it on ([ADR-011](./decisions/adr-011-ask-before-cleanup.okf.md)). It honors both switches, played grace, newest cutoff and optional download age. Kept or loaded items survive, including paused audio. Removing audio retains text, history and summary and prevents automatic fetching again.
 - **IOS-AC-02.2** On approval, delete only selected, unchanged and still eligible files. Failed deletes retain references and show a retry. Unfollow refuses a loaded show and clears dependent results on success.
 
 ### <a id="req-03"></a>IOS-REQ-03 · Playback

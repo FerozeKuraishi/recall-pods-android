@@ -32,6 +32,7 @@ struct EpisodeDetailView: View {
     let showTitle: String
     let model: LibraryModel
     let queue: DownloadQueue
+    @Environment(Cleanup.self) private var cleanup
 
     var body: some View {
         ScrollView {
@@ -50,6 +51,19 @@ struct EpisodeDetailView: View {
                 }
                 PlayControl(episode: episode, showTitle: showTitle, isSaved: queue.status(of: episode.id) == .saved)
                 DownloadControl(model: model, queue: queue, episodeId: episode.id)
+
+                let isProtected = cleanup.protected.contains(episode.id)
+                Button {
+                    Task { await cleanup.setProtected(episode.id, !isProtected) }
+                } label: {
+                    Label(isProtected ? "Stop protecting" : "Protect from cleanup", systemImage: isProtected ? "pin.slash" : "pin")
+                }
+                .buttonStyle(.bordered)
+                if isProtected {
+                    Text("Cleanup skips this episode. You can still remove it yourself.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if episode.description.isEmpty {
                     Text("No show notes.")
                         .foregroundStyle(.secondary)

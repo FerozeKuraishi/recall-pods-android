@@ -4,6 +4,7 @@ import SwiftUI
 struct StorageView: View {
     let model: LibraryModel
     let queue: DownloadQueue
+    @Environment(Cleanup.self) private var cleanup
 
     var body: some View {
         List {
@@ -17,6 +18,8 @@ struct StorageView: View {
             } footer: {
                 Text("Waits on mobile data, hotspots, Ethernet and Low Data Mode. Checking for new episodes can still use any connection. Downloads run only while Recall Pods is open.")
             }
+
+            CleanupSection(model: model)
 
             if !queue.unfinished.isEmpty {
                 Section("Not finished yet") {
@@ -52,6 +55,7 @@ struct StorageView: View {
             }
         }
         .navigationTitle(AppTab.storage.title)
+        .task { await cleanup.refresh() }
         .navigationDestination(for: Episode.self) { episode in
             EpisodeDetailView(episode: episode, showTitle: showTitle(for: episode), model: model, queue: queue)
         }

@@ -12,6 +12,7 @@ struct RecallPodsApp: App {
             case .success(let library):
                 RootView(model: library.model, queue: library.queue)
                     .environment(library.player)
+                    .environment(library.cleanup)
                     .task { await library.model.load() }
                     .task { await library.watchNetwork() }
                     .onChange(of: scenePhase, initial: true) { _, phase in

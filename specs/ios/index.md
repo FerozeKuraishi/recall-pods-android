@@ -48,5 +48,6 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [008 · A library package that tests without a Mac](./decisions/adr-008-library-package.okf.md) (accepted)
 - [009 · Downloads run while the app is open](./decisions/adr-009-foreground-downloads.okf.md)
 - [010 · One player that owns the loaded episode](./decisions/adr-010-one-player.okf.md)
+- [011 · Ask before cleaning up](./decisions/adr-011-ask-before-cleanup.okf.md)
 
 Return to the [repository specs](../index.md).

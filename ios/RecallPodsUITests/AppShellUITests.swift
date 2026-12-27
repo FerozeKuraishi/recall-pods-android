@@ -254,4 +254,49 @@ final class AppShellUITests: XCTestCase {
         let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
         XCTAssertTrue(time.waitForExistence(timeout: 10), "No time like \(pattern) appeared")
     }
+
+    func testCleanupShowsWhatItRemovesAndAsksFirst() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        open("Storage", in: app)
+        expect("Nothing to clean up.", in: app)
+        XCTAssertTrue(app.staticTexts["3 episodes · 9 MB"].waitForExistence(timeout: 15), "The three downloads did not finish")
+
+        // Keeping only the newest episode makes the other two candidates. Protect one of them.
+        open("Latest", in: app)
+        app.staticTexts["Ferries"].firstMatch.tap()
+        tapButton("Protect from cleanup", in: app)
+        XCTAssertTrue(app.buttons["Stop protecting"].waitForExistence(timeout: 5), "It wasn't protected")
+        open("Shows", in: app)
+        app.staticTexts["River Journal"].firstMatch.tap()
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "In Latest")).firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "The episode count did not appear")
+        picker.tap()
+        tapButton("Newest episode", in: app)
+
+        open("Storage", in: app)
+        expect("Nothing is removed until you approve it.", in: app)
+        expect("3 episodes · 9 MB", in: app) // changing the count removed nothing
+        shot("Storage with cleanup")
+        let review = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Review 1 download")).firstMatch // the label also reads the size
+        XCTAssertTrue(review.waitForExistence(timeout: 5), "The review button did not appear")
+        review.tap()
+        XCTAssertTrue(app.buttons["Remove 1"].waitForExistence(timeout: 5), "The review did not open")
+        Thread.sleep(forTimeInterval: 1) // the sheet is still opening
+        shot("Review cleanup")
+        tapButton("Remove 1", in: app)
+        expect("Removed 1 download.", in: app)
+        expect("2 episodes · 6 MB", in: app)
+
+        tapButton("Cleanup rules", in: app)
+        expect("Off: you review what is removed.", in: app)
+        shot("Cleanup rules")
+        let automatic = app.switches["Clean up automatically"].firstMatch
+        XCTAssertTrue(automatic.waitForExistence(timeout: 5), "The automatic switch did not appear")
+        let toggle = automatic.switches.firstMatch
+        if toggle.exists { toggle.tap() } else { automatic.tap() }
+        XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 5), "It was turned on without asking")
+    }
 }

@@ -2,12 +2,13 @@ import RecallLibrary
 import RecallRules
 import UIKit
 
-/// The open library with its downloads and player, and how the app coming and going starts and pauses them (IOS-ADR-009).
+/// The open library with its downloads, player and cleanup, and how the app coming and going starts and pauses them (IOS-ADR-009).
 @MainActor
 final class AppLibrary {
     let model: LibraryModel
     let queue: DownloadQueue
     let player: Player
+    let cleanup: Cleanup
     private let lockScreen: LockScreen
     private let network: @MainActor () -> AsyncStream<NetworkFacts>
     private var backgroundTime = UIBackgroundTaskIdentifier.invalid
@@ -21,6 +22,10 @@ final class AppLibrary {
         // Sample libraries play real files too, so there is only one engine.
         let player = Player(store: store, files: files, engine: SystemAudioEngine(), now: RecallPodsApp.milliseconds,
                             onPlayed: { await model.load() })
+        cleanup = Cleanup(store: store, files: files, now: RecallPodsApp.milliseconds, onFinish: { [weak queue] in
+            await queue?.libraryChanged()
+            await model.load()
+        })
         self.model = model
         self.player = player
         lockScreen = LockScreen(player: player)
@@ -35,6 +40,7 @@ final class AppLibrary {
 
     func cameToFront() async {
         await queue.activate()
+        await cleanup.appOpened()
         await model.load() // the first activation can finish or undo an interrupted download
     }
 
