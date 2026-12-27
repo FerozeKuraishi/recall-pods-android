@@ -9,7 +9,9 @@ public enum DownloadStatus: Equatable, Sendable {
     public enum Action: Equatable, Sendable { case download, cancel, tryAgain, remove }
 
     public init(transfer: Transfer?, isSaved: Bool, problem: DownloadProblem?) {
-        if let transfer {
+        if isSaved {
+            self = .saved
+        } else if let transfer {
             switch transfer.phase {
             case .queued:
                 self = .queued
@@ -31,8 +33,6 @@ public enum DownloadStatus: Equatable, Sendable {
                     self = .paused
                 }
             }
-        } else if isSaved {
-            self = .saved
         } else {
             self = .notDownloaded
         }
@@ -67,7 +67,7 @@ public enum DownloadStatus: Equatable, Sendable {
             case .status(let code) where code == 401 || code == 403:
                 "The server refused access (HTTP \(code))."
             case .status(let code) where code == 404 || code == 410:
-                "The audio is no longer at this address (HTTP 404)."
+                "The audio is no longer at this address (HTTP \(code))."
             case .status(let code):
                 "The server answered with an error (HTTP \(code))."
             case .unreachable:

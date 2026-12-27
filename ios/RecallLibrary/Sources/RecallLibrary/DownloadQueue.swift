@@ -14,6 +14,8 @@ extension AudioDownloader: AudioRunning {}
 public final class DownloadQueue {
     /// Failed downloads are tried again when the app opens, until they have failed this often.
     static let maxAttempts = 3
+    /// How often the screens see the bytes of a running download. The downloader saves them about as often.
+    static let progressEvery: Duration = .seconds(1)
 
     /// Every download that isn't finished, in the order they were asked for.
     public private(set) var transfers: [Transfer] = []
@@ -39,7 +41,7 @@ public final class DownloadQueue {
     @ObservationIgnored private var current: Int64?
     @ObservationIgnored private var lookAgain = false
 
-    /// `onFinish` runs after each finished download, so the screens can read the library again.
+    /// `onFinish` runs after each finished or removed download, so the screens can read the library again.
     public init(store: LibraryStore, files: MediaFiles, gate: NetworkGate, runner: any AudioRunning,
                 now: @escaping @Sendable () -> Int64, onFinish: @escaping @MainActor () async -> Void) {
         self.store = store
@@ -53,7 +55,16 @@ public final class DownloadQueue {
     // MARK: - Private helpers
 
     private func refresh() async {
-        transfers = (try? await store.transfers()) ?? transfers
+        guard let all = try? await store.transfers(), let items = try? await store.downloadItems(files) else { return }
+        transfers = all
+        unfinished = items.filter { $0.transfer != nil && $0.transfer?.phase != .cancelled }
+        saved = items.filter { $0.transfer == nil }
+    }
+
+    private func showProgress() -> Task<Void, Never> {
+        Task {
+            while (try? await Task.sleep(for: Self.progressEvery)) != nil { await refresh() }
+        }
     }
 
     private func startWorker() {
@@ -76,7 +87,10 @@ public final class DownloadQueue {
             }
             current = next.episodeId
             problems[next.episodeId] = nil
+            let progress = showProgress()
             let outcome = await runner.run(next)
+            progress.cancel()
+            await progress.value
             current = nil
             switch outcome {
             case .failed(let p):
@@ -225,22 +239,37 @@ public final class DownloadQueue {
 
     /// Deletes an episode's audio. False when the file is still there.
     public func remove(_ episodeId: Int64) async -> Bool {
-        false
+        let removed = (try? await store.removeDownload(episodeId, files: files)) != nil
+        await refresh()
+        await onFinish()
+        return removed
     }
 
     /// Cancels a show's downloads and deletes its audio. Returns how many files are still there.
     public func clear(showId: Int64) async -> Int {
-        0
+        let ids = Set(((try? await store.episodes(showId: showId)) ?? []).map(\.id))
+        for id in ids { _ = try? await store.cancelDownload(id) }
+        if let current, ids.contains(current) { await stopWorker() }
+        // Read again: the last download may have finished just before it was cancelled.
+        var left = 0
+        for episode in (try? await store.episodes(showId: showId)) ?? [] where episode.downloaded {
+            if (try? await store.removeDownload(episode.id, files: files)) == nil { left += 1 }
+        }
+        await refresh()
+        await onFinish()
+        startWorker()
+        return left
     }
 
     // MARK: - For the screens
 
     public func status(of episodeId: Int64) -> DownloadStatus {
-        .notDownloaded
+        DownloadStatus(transfer: transfers.first { $0.episodeId == episodeId },
+                       isSaved: saved.contains { $0.id == episodeId }, problem: problems[episodeId])
     }
 
     /// Bytes received or saved so far.
     public func bytes(of episodeId: Int64) -> Int64 {
-        0
+        (saved + unfinished).first { $0.id == episodeId }?.bytes ?? 0
     }
 }

@@ -86,6 +86,7 @@ public final class LibraryModel {
             let loadOK = await reload()
             if !loadOK { return nil }
             message = Message(text: "Following \(feed.title).")
+            await onChange?()
             let updated = try? await store.shows()
             return updated?.first(where: { $0.feedUrl == address.text })
         } catch is CancellationError {
@@ -135,6 +136,7 @@ public final class LibraryModel {
         }
 
         let loadOK = await reload()
+        await onChange?()
 
         if wasCancelled { return }
         if !loadOK { return }
@@ -168,6 +170,7 @@ public final class LibraryModel {
             return
         }
         await load()
+        await onChange?()
     }
 
     /// Returns true when the show is gone.
@@ -182,6 +185,7 @@ public final class LibraryModel {
             return false
         }
         if await reload() { message = Message(text: "Unfollowed \(show.title).") }
+        await onChange?()
         return true
     }
 
