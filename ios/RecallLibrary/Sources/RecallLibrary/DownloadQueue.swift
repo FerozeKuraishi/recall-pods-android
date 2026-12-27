@@ -30,6 +30,7 @@ public final class DownloadQueue {
 
     @ObservationIgnored private var isActive = false
     @ObservationIgnored private var isRecovered = false
+    @ObservationIgnored private var isRecovering = false
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var current: Int64?
     @ObservationIgnored private var lookAgain = false
@@ -78,12 +79,12 @@ public final class DownloadQueue {
                 problems[next.episodeId] = p
             case .finished:
                 await onFinish()
-            case .stopped:
-                if Task.isCancelled { break }
-            default:
+            case .waiting, .stopped:
                 break
             }
             await refresh()
+            // Still queued means the result couldn't be saved. Trying again at once would never end.
+            if !lookAgain, transfers.contains(where: { $0.generation == next.generation && $0.phase == .queued }) { break }
         }
         current = nil
         worker = nil
@@ -102,7 +103,9 @@ public final class DownloadQueue {
                 _ = try? await store.queueDownload(t.episodeId)
             case .downloading:
                 if current == nil {
+                    // A download that was just stopped. Queueing again needs it to be waiting first.
                     _ = try? await store.wait(t.generation, for: .appClosed)
+                    _ = try? await store.queueDownload(t.episodeId)
                 }
             case .failed:
                 if failed && t.attempts < Self.maxAttempts {
@@ -127,9 +130,14 @@ public final class DownloadQueue {
     public func activate() async {
         isActive = true
         if !isRecovered {
-            wifiOnly = (try? await store.wifiOnly()) ?? wifiOnly
-            gate.set(wifiOnly: wifiOnly)
-            _ = try? await store.reconcile(files, now: now())
+            guard !isRecovering else { return } // the first call goes on to start the downloads
+            isRecovering = true
+            defer { isRecovering = false }
+            do {
+                wifiOnly = try await store.wifiOnly()
+                gate.set(wifiOnly: wifiOnly)
+                try await store.reconcile(files, now: now())
+            } catch { return } // tried again the next time the app opens
             isRecovered = true
         }
         await requeue(failed: true)
@@ -142,16 +150,16 @@ public final class DownloadQueue {
     public func deactivate() async {
         isActive = false
         await stopWorker()
-        guard !isActive else { return }
-        let all = (try? await store.transfers()) ?? []
-        for t in all where t.phase == .queued || t.phase == .downloading {
-            _ = try? await store.wait(t.generation, for: .appClosed)
+        if !isActive {
+            let all = (try? await store.transfers()) ?? []
+            for t in all where t.phase == .queued || t.phase == .downloading {
+                _ = try? await store.wait(t.generation, for: .appClosed)
+            }
         }
+        // The listener may have come back meanwhile.
+        if isActive { await requeue(failed: false) }
         await refresh()
-        if isActive {
-            await requeue(failed: false)
-            startWorker()
-        }
+        startWorker()
     }
 
     public func networkChanged(_ facts: NetworkFacts?) async {

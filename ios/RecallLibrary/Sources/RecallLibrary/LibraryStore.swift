@@ -149,19 +149,24 @@ public actor LibraryStore {
     public func latest(now: Int64) throws -> [Episode] {
         var found: [Episode] = []
         for show in try shows() {
-            let states = try db.rows(
-                "SELECT id,pub_ts,audio_key IS NOT NULL,played,auto_download_blocked FROM episodes WHERE show_id=?", [.int(show.id)]
-            ) {
-                EpisodeState(id: $0.int(0), pubTs: $0.int(1), downloaded: $0.int(2) == 1, played: $0.int(3) == 1, playedAt: nil,
-                             kept: false, autoDownloadBlocked: $0.int(4) == 1)
-            }
-            // Nothing is deleted here, so the cleanup inputs don't matter.
-            let plan = Retention.plan(episodes: states, keepLatest: show.keepLatest, autoDelete: false, graceMs: 0, now: now)
-            for id in states.filter(\.downloaded).map(\.id) + plan.download {
+            let (states, wanted) = try wanted(by: show, now: now)
+            for id in states.filter(\.downloaded).map(\.id) + wanted {
                 found += try db.rows("SELECT \(Self.episodeColumns) FROM episodes WHERE id=?", [.int(id)], Self.episode)
             }
         }
         return found.sorted { ($0.pubTs, $0.id) > ($1.pubTs, $1.id) }
+    }
+
+    /// The show's episodes, and the IDs that the retention rule would download.
+    func wanted(by show: Show, now: Int64) throws -> (states: [EpisodeState], download: [Int64]) {
+        let states = try db.rows(
+            "SELECT id,pub_ts,audio_key IS NOT NULL,played,auto_download_blocked FROM episodes WHERE show_id=?", [.int(show.id)]
+        ) {
+            EpisodeState(id: $0.int(0), pubTs: $0.int(1), downloaded: $0.int(2) == 1, played: $0.int(3) == 1, playedAt: nil,
+                         kept: false, autoDownloadBlocked: $0.int(4) == 1)
+        }
+        // Nothing is deleted here, so the cleanup inputs don't matter.
+        return (states, Retention.plan(episodes: states, keepLatest: show.keepLatest, autoDelete: false, graceMs: 0, now: now).download)
     }
 
     private static let episodeColumns =

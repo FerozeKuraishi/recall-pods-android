@@ -1,3 +1,5 @@
+import RecallRules
+
 /// One saved audio download. `generation` is never reused, so a late reply can't touch a newer download.
 public struct Transfer: Equatable, Sendable {
     public enum Phase: String, Sendable {
@@ -31,7 +33,7 @@ extension LibraryStore {
         }
     }
 
-    /// Asks for an episode's audio. Asking again returns the same download, or restarts one that waits or failed.
+    /// Asks for an episode's audio. Asking again returns the same download, or restarts one that waits, failed or was cancelled.
     @discardableResult
     public func queueDownload(_ episodeId: Int64) throws -> Transfer {
         try db.transaction {
@@ -39,7 +41,7 @@ extension LibraryStore {
             else { throw LibraryError.episodeNotFound }
             guard !hasAudio else { throw LibraryError.alreadyDownloaded }
             if let known = try transfers().first(where: { $0.episodeId == episodeId }) {
-                if known.phase == .waiting || known.phase == .failed {
+                if [.waiting, .failed, .cancelled].contains(known.phase) {
                     try change(known.generation, "phase='queued', wait_code=NULL")
                 }
             } else {
@@ -70,13 +72,27 @@ extension LibraryStore {
         try change(generation, "phase='failed', wait_code=NULL, attempts=attempts+1")
     }
 
+    /// Remembers that the listener doesn't want it. A new number makes late news about the old try stale.
     /// The partial file is removed by whoever is writing it, or at the next launch.
     public func cancelDownload(_ episodeId: Int64) throws {
-        try db.run("DELETE FROM transfers WHERE kind='audio' AND owner_id=?", [.int(episodeId)])
+        try db.transaction {
+            guard let known = try transfers().first(where: { $0.episodeId == episodeId }) else { return }
+            let generation = try newId("transfers", column: "generation")
+            try db.run("DELETE FROM transfers WHERE generation=?", [.int(known.generation)])
+            try db.run("INSERT INTO transfers(kind,owner_id,generation,phase) VALUES('audio',?,?,'cancelled')", [.int(episodeId), .int(generation)])
+        }
     }
 
     /// Episodes the retention rule wants that have no download yet, newest first.
-    public func wantedDownloads(now: Int64) throws -> [Int64] { [] }
+    public func wantedDownloads(now: Int64) throws -> [Int64] {
+        let asked = Set(try transfers().map(\.episodeId))
+        var found: [EpisodeState] = []
+        for show in try shows() {
+            let (states, download) = try wanted(by: show, now: now)
+            found += states.filter { download.contains($0.id) && !asked.contains($0.id) }
+        }
+        return found.sorted { ($0.pubTs, $0.id) > ($1.pubTs, $1.id) }.map(\.id)
+    }
 
     /// On unless the listener turned it off.
     public func wifiOnly() throws -> Bool {
