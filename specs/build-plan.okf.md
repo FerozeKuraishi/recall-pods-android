@@ -199,6 +199,16 @@ flowchart LR
   * [x] Screens pass in Simulator with a sample feed
   * [x] A download can be removed, and a show with downloads can be unfollowed
 
+### <a id="wu-22"></a>`POD-WU-22`: Play episodes on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-21`](#wu-21)
+* **Scope:** [`IOS-WU-07`](./ios/build-plan.okf.md#wu-07). The Android app doesn't change.
+  * [ ] An episode plays from the phone and starts again where it stopped
+  * [ ] The loaded episode can't be removed, also while paused
+  * [ ] Player screens pass in Simulator with a sample file
+  * [ ] Lock screen, interruptions and headphones checked on a real iPhone
+  * [ ] Cleanup follows the storage rules and asks before deleting
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |
