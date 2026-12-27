@@ -207,7 +207,7 @@ flowchart LR
   * [x] The loaded episode can't be removed, also while paused
   * [x] Player screens pass in Simulator with a sample file
   * [ ] Lock screen, interruptions and headphones checked on a real iPhone
-  * [ ] Cleanup follows the storage rules and asks before deleting
+  * [x] Cleanup follows the storage rules and asks before deleting
 
 ## 3. Gates
 
