@@ -20,7 +20,7 @@ final class PodcastDirectoryTests: XCTestCase {
             ("https://podcasts.apple.com/us/podcast/river-journal/id123456789?i=1000", .id("123456789")),
             ("podcasts.apple.com/podcast/id42", .id("42")), ("http://itunes.apple.com/podcast/id42", .id("42")),
             ("https://podcasts.apple.com/us/browse", .link), ("https://podcasts.apple.com/podcast/id42x", .link),
-            ("https://feeds.example/private?key=secret", .link), ("feeds.example/private/secret", .link), ("FEED:feeds.example", .link),
+            ("https://feeds.example/private?key=secret", .link), ("feeds.example/private/secret", .link), ("feeds.example?key=secret", .link), ("Who?", .name("Who?")), ("FEED:feeds.example", .link),
             ("feed://feeds.example/a b", .link), ("https://apple.example/podcast/id42", .link), ("me:secret@feeds.example", .link),
         ] {
             XCTAssertEqual(DirectoryRequest(text), expected, String(text.prefix(60)))
