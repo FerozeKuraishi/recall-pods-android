@@ -23,6 +23,12 @@ final class AppShellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5), "'\(text)' did not appear")
     }
 
+    /// The line also shows the size, such as "Downloaded · 3 MB".
+    private func expectDownloaded(in app: XCUIApplication) {
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Downloaded")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "No episode was downloaded")
+    }
+
     private func shot(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
@@ -124,7 +130,7 @@ final class AppShellUITests: XCTestCase {
         expect("Following River Journal.", in: app)
 
         open("Latest", in: app)
-        expect("Downloaded", in: app)
+        expectDownloaded(in: app)
 
         open("Shows", in: app)
         app.staticTexts["River Journal"].firstMatch.tap()
@@ -146,7 +152,7 @@ final class AppShellUITests: XCTestCase {
         expect("Following River Journal.", in: app)
 
         open("Latest", in: app)
-        expect("Downloaded", in: app)
+        expectDownloaded(in: app)
         shot("Latest downloaded")
 
         open("Storage", in: app)
@@ -159,7 +165,7 @@ final class AppShellUITests: XCTestCase {
         shot("Remove download")
         tapButton("Remove from this phone", in: app)
         expect("Not downloaded", in: app)
-        XCTAssertTrue(app.buttons["Download"].exists, "'Download' button did not appear")
+        XCTAssertTrue(app.buttons["Download"].waitForExistence(timeout: 5), "'Download' button did not appear")
     }
 
     func testWaitsForWifiUntilMobileDataIsAllowed() {
@@ -185,7 +191,7 @@ final class AppShellUITests: XCTestCase {
         expect("On this phone", in: app)
 
         open("Latest", in: app)
-        expect("Downloaded", in: app)
+        expectDownloaded(in: app)
     }
 
     func testAFailedDownloadIsExplained() {
@@ -205,6 +211,6 @@ final class AppShellUITests: XCTestCase {
         tapButton("Download", in: app)
         expect("The audio is no longer at this address (HTTP 404).", in: app)
         shot("Failed download")
-        XCTAssertTrue(app.buttons["Try again"].exists, "'Try again' button did not appear")
+        XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 5), "'Try again' button did not appear")
     }
 }
