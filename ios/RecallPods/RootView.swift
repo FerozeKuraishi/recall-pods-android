@@ -35,8 +35,7 @@ struct RootView: View {
             case .add:
                 AddView(model: model)
             case .ask:
-                EmptyTab(tab: tab).navigationTitle(tab.title)
-                    .safeAreaInset(edge: .bottom) { MessageBar(model: model) }
+                AskView(model: model, queue: queue, onFind: { selection = .add })
             case .storage:
                 StorageView(model: model, queue: queue)
             }
