@@ -19,8 +19,9 @@ class IosProjectTest(unittest.TestCase):
         for target in ("RecallPods", "RecallPodsTests", "RecallPodsUITests"):
             self.assertIn(f'BlueprintName = "{target}"', text)
 
-    def test_the_app_uses_the_local_rules_package(self):
-        self.assertRegex(self.project(), r"XCLocalSwiftPackageReference;\s+relativePath = RecallRules;")
+    def test_the_app_uses_the_local_packages(self):
+        for package in ("RecallRules", "RecallLibrary"):
+            self.assertRegex(self.project(), rf"XCLocalSwiftPackageReference;\s+relativePath = {package};")
 
     def test_every_object_the_project_mentions_is_defined_once(self):
         text = self.project()
@@ -37,6 +38,14 @@ class IosProjectTest(unittest.TestCase):
         ci = (IOS.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         jobs = set(re.findall(r"^  ([\w-]+):$", ci.split("\njobs:\n")[1], re.M))
         self.assertLessEqual({"specs", "android", "ios-rules-linux", "ios-build-mac", "ios-simulator"}, jobs)
+
+    def test_the_library_has_no_screens_and_sample_data_is_debug_only(self):
+        sources = list((IOS / "RecallLibrary/Sources/RecallLibrary").rglob("*.swift"))
+        self.assertTrue(sources)
+        for source in sources:
+            self.assertNotRegex(source.read_text(encoding="utf-8"), r"(?m)^\s*import (SwiftUI|UIKit)", source.name)
+        sample = (IOS / "RecallPods/SampleLibrary.swift").read_text(encoding="utf-8").strip()
+        self.assertTrue(sample.startswith("#if DEBUG\n") and sample.endswith("\n#endif") and sample.count("#if") == 1)
 
     def test_the_rules_import_nothing(self):
         sources = list((IOS / "RecallRules/Sources").rglob("*.swift"))

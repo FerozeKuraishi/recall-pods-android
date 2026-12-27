@@ -1,6 +1,8 @@
+import RecallLibrary
 import SwiftUI
 
 struct RootView: View {
+    let model: LibraryModel
     @State private var selection: AppTab = .latest
 
     var body: some View {
@@ -28,8 +30,4 @@ struct RootView: View {
             }
         }
     }
-}
-
-#Preview {
-    RootView()
 }
