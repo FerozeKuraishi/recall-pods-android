@@ -28,6 +28,12 @@ public final class DownloadQueue {
     @ObservationIgnored private let now: @Sendable () -> Int64
     @ObservationIgnored private let onFinish: @MainActor () async -> Void
 
+    @ObservationIgnored private var isActive = false
+    @ObservationIgnored private var isRecovered = false
+    @ObservationIgnored private var worker: Task<Void, Never>?
+    @ObservationIgnored private var current: Int64?
+    @ObservationIgnored private var lookAgain = false
+
     /// `onFinish` runs after each finished download, so the screens can read the library again.
     public init(store: LibraryStore, files: MediaFiles, gate: NetworkGate, runner: any AudioRunning,
                 now: @escaping @Sendable () -> Int64, onFinish: @escaping @MainActor () async -> Void) {
@@ -39,22 +45,169 @@ public final class DownloadQueue {
         self.onFinish = onFinish
     }
 
+    // MARK: - Private helpers
+
+    private func refresh() async {
+        transfers = (try? await store.transfers()) ?? transfers
+    }
+
+    private func startWorker() {
+        guard isActive && isRecovered else { return }
+        if worker != nil {
+            lookAgain = true
+            return
+        }
+        worker = Task { await work() }
+    }
+
+    private func work() async {
+        while true {
+            lookAgain = false
+            guard isActive, !Task.isCancelled else { break }
+            let all = (try? await store.transfers()) ?? []
+            guard let next = all.first(where: { $0.phase == .queued }) else {
+                if lookAgain { continue }
+                break
+            }
+            current = next.episodeId
+            problems[next.episodeId] = nil
+            let outcome = await runner.run(next)
+            current = nil
+            switch outcome {
+            case .failed(let p):
+                problems[next.episodeId] = p
+            case .finished:
+                await onFinish()
+            case .stopped:
+                if Task.isCancelled { break }
+            default:
+                break
+            }
+            await refresh()
+        }
+        current = nil
+        worker = nil
+    }
+
+    private func stopWorker() async {
+        worker?.cancel()
+        await worker?.value
+    }
+
+    private func requeue(failed: Bool) async {
+        let all = (try? await store.transfers()) ?? []
+        for t in all {
+            switch t.phase {
+            case .waiting:
+                _ = try? await store.queueDownload(t.episodeId)
+            case .downloading:
+                if current == nil {
+                    _ = try? await store.wait(t.generation, for: .appClosed)
+                }
+            case .failed:
+                if failed && t.attempts < Self.maxAttempts {
+                    _ = try? await store.queueDownload(t.episodeId)
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    private func queueWanted() async {
+        let ids = (try? await store.wantedDownloads(now: now())) ?? []
+        for id in ids {
+            _ = try? await store.queueDownload(id)
+        }
+    }
+
+    // MARK: - Public
+
     /// The app came to the front. The first call also recovers interrupted downloads.
-    public func activate() async {}
+    public func activate() async {
+        isActive = true
+        if !isRecovered {
+            wifiOnly = (try? await store.wifiOnly()) ?? wifiOnly
+            gate.set(wifiOnly: wifiOnly)
+            _ = try? await store.reconcile(files, now: now())
+            isRecovered = true
+        }
+        await requeue(failed: true)
+        await queueWanted()
+        await refresh()
+        startWorker()
+    }
 
     /// The app is leaving the front. Returns once nothing is downloading.
-    public func deactivate() async {}
+    public func deactivate() async {
+        isActive = false
+        await stopWorker()
+        guard !isActive else { return }
+        let all = (try? await store.transfers()) ?? []
+        for t in all where t.phase == .queued || t.phase == .downloading {
+            _ = try? await store.wait(t.generation, for: .appClosed)
+        }
+        await refresh()
+        if isActive {
+            await requeue(failed: false)
+            startWorker()
+        }
+    }
 
-    public func networkChanged(_ facts: NetworkFacts?) async {}
+    public func networkChanged(_ facts: NetworkFacts?) async {
+        let before = gate.decision
+        gate.set(facts: facts)
+        guard gate.decision != before else { return }
+        await restart()
+    }
 
-    public func setWifiOnly(_ on: Bool) async {}
+    public func setWifiOnly(_ on: Bool) async {
+        guard (try? await store.setWifiOnly(on)) != nil else { return }
+        wifiOnly = on
+        let before = gate.decision
+        gate.set(wifiOnly: on)
+        guard gate.decision != before else { return }
+        await restart()
+    }
+
+    private func restart() async {
+        guard isActive && isRecovered else { return }
+        await stopWorker()
+        await requeue(failed: false)
+        await refresh()
+        startWorker()
+    }
 
     /// Call after following, unfollowing, refreshing or changing how many episodes a show keeps.
-    public func libraryChanged() async {}
+    public func libraryChanged() async {
+        guard isActive && isRecovered else { return }
+        if let id = current {
+            let all = (try? await store.transfers()) ?? []
+            if !all.contains(where: { $0.episodeId == id }) {
+                await stopWorker()
+            }
+        }
+        await queueWanted()
+        await refresh()
+        startWorker()
+    }
 
     /// The listener asked for this episode.
-    public func download(_ episodeId: Int64) async {}
+    public func download(_ episodeId: Int64) async {
+        _ = try? await store.queueDownload(episodeId)
+        await refresh()
+        startWorker()
+    }
 
     /// The listener cancelled this episode. It isn't downloaded again unless they ask.
-    public func cancel(_ episodeId: Int64) async {}
+    public func cancel(_ episodeId: Int64) async {
+        let wasCurrent = current == episodeId
+        _ = try? await store.cancelDownload(episodeId)
+        if wasCurrent {
+            await stopWorker()
+        }
+        problems[episodeId] = nil
+        await refresh()
+        startWorker()
+    }
 }
