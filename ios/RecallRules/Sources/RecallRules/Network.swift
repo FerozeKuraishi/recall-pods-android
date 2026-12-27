@@ -55,7 +55,7 @@ public struct TransferGate: Sendable {
             return true
         }
         let (diff, overflow) = now.subtractingReportingOverflow(last)
-        if overflow || diff >= everyMs {
+        if overflow || diff < 0 || diff >= everyMs { // below zero: the clock moved backwards
             lastCheck = now
             return true
         }
