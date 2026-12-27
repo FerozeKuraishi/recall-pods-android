@@ -6,9 +6,13 @@ struct DownloadLine: View {
     var bytes: Int64 = 0
 
     var body: some View {
-        Label(text, systemImage: symbol)
-            .font(.caption)
-            .foregroundStyle(isFailed ? Color.red : Color.secondary)
+        // Not a Label: inside a List it gets a wide icon column.
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(text)
+        }
+        .font(.caption)
+        .foregroundStyle(isFailed ? Color.red : Color.secondary)
     }
 
     private var isFailed: Bool {

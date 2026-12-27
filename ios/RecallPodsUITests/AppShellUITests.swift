@@ -162,6 +162,8 @@ final class AppShellUITests: XCTestCase {
 
         app.staticTexts["The estuary"].firstMatch.tap()
         tapButton("Remove download", in: app)
+        XCTAssertTrue(app.buttons["Remove from this phone"].firstMatch.waitForExistence(timeout: 5), "Removing didn't ask first")
+        Thread.sleep(forTimeInterval: 1) // the question is still opening
         shot("Remove download")
         tapButton("Remove from this phone", in: app)
         expect("Not downloaded", in: app)
