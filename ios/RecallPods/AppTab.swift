@@ -34,7 +34,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .latest: "Follow a show and its newest episodes will appear here."
         case .shows: "Shows you follow will appear here."
-        case .add: "Paste the address of its RSS feed. Searching by name isn't ready yet."
+        case .add: "Paste the address of the show's RSS feed."
         case .ask: "Episodes can be searched once they are downloaded."
         case .storage: "Downloaded episodes will appear here."
         }
