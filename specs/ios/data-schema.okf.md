@@ -29,6 +29,9 @@ Use [Android's column definitions](../data-schema.okf.md#2-tables) as the refere
 SQLite integers hold signed 64-bit IDs, epoch milliseconds and positions in milliseconds. Flags are 0 or 1.
 Duration from RSS is in seconds. Timestamps for transcript cues are fractional seconds. Store times in UTC.
 
+**What exists now.** Version 1 creates `shows`, `episodes` and `id_counters` ([ADR-008](./decisions/adr-008-library-package.okf.md)). `chunks`, `transfers` and `settings` arrive with the features that use them.
+Unfollowing is refused while any episode has audio, until [IOS-WU-07](./build-plan.okf.md#wu-07) can delete the files first.
+
 ## Tables and differences
 
 | Entity | Proposed columns and constraints |

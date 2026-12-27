@@ -87,6 +87,8 @@ shared/src/commonMain/       rules in existing app.recall.pods packages
 shared/src/commonTest/       kotlin.test behavior tests
 shared/src/iosMain/          thin Apple framework facade only where required
 ios/RecallPods.xcodeproj/    shared RecallPods scheme
+ios/RecallRules/             retention rules, no imports
+ios/RecallLibrary/           feed parser and download, SQLite library, follow model
 ios/RecallPods/              Views, Library, Media, Network, AI, RulesBridge
 ios/RecallPodsTests/         native adapters and cross-language checks
 ios/RecallPodsUITests/       fixture journeys

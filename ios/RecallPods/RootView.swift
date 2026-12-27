@@ -8,25 +8,50 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $selection) {
             ForEach(AppTab.allCases) { tab in
-                NavigationStack {
-                    ContentUnavailableView {
-                        Label(tab.emptyTitle, systemImage: tab.symbol)
-                    } description: {
-                        Text(tab.emptyMessage)
-                    } actions: {
-                        if tab == .latest || tab == .shows {
-                            Button("Find a podcast") {
-                                selection = .add
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
+                tabContent(tab)
+                    .tabItem {
+                        Label(tab.title, systemImage: tab.symbol)
                     }
-                    .navigationTitle(tab.title)
-                }
-                .tabItem {
-                    Label(tab.title, systemImage: tab.symbol)
-                }
-                .tag(tab)
+                    .tag(tab)
+            }
+        }
+        .onChange(of: model.message, initial: true) { _, newValue in
+            if let newValue {
+                AccessibilityNotification.Announcement(newValue.text).post()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tabContent(_ tab: AppTab) -> some View {
+        NavigationStack {
+            switch tab {
+            case .latest:
+                LatestView(model: model, onFind: { selection = .add })
+            case .shows:
+                ShowsView(model: model, onFind: { selection = .add })
+            case .add:
+                AddView(model: model)
+            case .ask, .storage:
+                EmptyTab(tab: tab).navigationTitle(tab.title)
+            }
+        }
+    }
+}
+
+struct EmptyTab: View {
+    let tab: AppTab
+    var onFind: (() -> Void)?
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(tab.emptyTitle, systemImage: tab.symbol)
+        } description: {
+            Text(tab.emptyMessage)
+        } actions: {
+            if let onFind {
+                Button("Find a podcast") { onFind() }
+                    .buttonStyle(.borderedProminent)
             }
         }
     }

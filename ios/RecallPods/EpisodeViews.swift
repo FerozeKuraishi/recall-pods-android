@@ -1,0 +1,81 @@
+import RecallLibrary
+import SwiftUI
+
+struct EpisodeRow: View {
+    let episode: Episode
+    let showTitle: String
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(episode.title)
+                .font(.headline)
+            Text(showTitle)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            let meta = details(of: episode)
+            if !meta.isEmpty {
+                Text(meta)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct EpisodeDetailView: View {
+    let episode: Episode
+    let showTitle: String
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(episode.title)
+                    .font(.title2)
+                    .bold()
+                Text(showTitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                let meta = details(of: episode)
+                if !meta.isEmpty {
+                    Text(meta)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text("Playing isn't ready yet.")
+                    .foregroundStyle(.secondary)
+                if episode.description.isEmpty {
+                    Text("No show notes.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(episode.description)
+                        .textSelection(.enabled)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Episode")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private func details(of episode: Episode) -> String {
+    let dateText = formattedDate(episode.pubTs)
+    let lengthText = formattedLength(episode.durationS)
+    return [dateText, lengthText].filter { !$0.isEmpty }.joined(separator: " · ")
+}
+
+private func formattedDate(_ pubTs: Int64) -> String {
+    guard pubTs != 0 else { return "" }
+    return Date(timeIntervalSince1970: Double(pubTs) / 1000)
+        .formatted(date: .abbreviated, time: .omitted)
+}
+
+private func formattedLength(_ durationS: Int) -> String {
+    guard durationS > 0 else { return "" }
+    let hours = durationS / 3600
+    let minutes = (durationS % 3600) / 60
+    if hours > 0 {
+        return "\(hours) h \(minutes) min"
+    }
+    return "\(minutes) min"
+}

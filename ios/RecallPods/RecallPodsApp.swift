@@ -36,5 +36,5 @@ struct RecallPodsApp: App {
         }
     }
 
-    @Sendable static func milliseconds() -> Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
+    @Sendable nonisolated static func milliseconds() -> Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
 }
