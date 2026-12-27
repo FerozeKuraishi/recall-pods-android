@@ -15,6 +15,14 @@
 			isa = PBXBuildFile;
 			productRef = A1000000000000000000000C /* RecallRules */;
 		};
+		A1000000000000000000002B /* RecallLibrary in Frameworks */ = {
+			isa = PBXBuildFile;
+			productRef = A1000000000000000000002C /* RecallLibrary */;
+		};
+		A1000000000000000000002D /* RecallLibrary in Frameworks */ = {
+			isa = PBXBuildFile;
+			productRef = A1000000000000000000002E /* RecallLibrary */;
+		};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -82,6 +90,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000004 /* RecallRules in Frameworks */,
+				A1000000000000000000002B /* RecallLibrary in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -90,6 +99,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000000D /* RecallRules in Frameworks */,
+				A1000000000000000000002D /* RecallLibrary in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -144,6 +154,7 @@
 			name = RecallPods;
 			packageProductDependencies = (
 				A10000000000000000000003 /* RecallRules */,
+				A1000000000000000000002C /* RecallLibrary */,
 			);
 			productName = RecallPods;
 			productReference = A10000000000000000000001 /* RecallPods.app */;
@@ -168,6 +179,7 @@
 			name = RecallPodsTests;
 			packageProductDependencies = (
 				A1000000000000000000000C /* RecallRules */,
+				A1000000000000000000002E /* RecallLibrary */,
 			);
 			productName = RecallPodsTests;
 			productReference = A1000000000000000000000A /* RecallPodsTests.xctest */;
@@ -223,6 +235,7 @@
 			mainGroup = A1000000000000000000002A /* Main */;
 			packageReferences = (
 				A10000000000000000000028 /* XCLocalSwiftPackageReference "RecallRules" */,
+				A1000000000000000000002F /* XCLocalSwiftPackageReference "RecallLibrary" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000029 /* Products */;
@@ -450,6 +463,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = RecallRules;
 		};
+		A1000000000000000000002F /* XCLocalSwiftPackageReference "RecallLibrary" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = RecallLibrary;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -460,6 +477,14 @@
 		A1000000000000000000000C /* RecallRules */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RecallRules;
+		};
+		A1000000000000000000002C /* RecallLibrary */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RecallLibrary;
+		};
+		A1000000000000000000002E /* RecallLibrary */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RecallLibrary;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

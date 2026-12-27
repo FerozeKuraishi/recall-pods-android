@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Recall Pods for iOS
 
-**In progress · 26 December 2026 · Android baseline `c8c1f57`.** The retention rules match Android, and an empty five-tab app runs in Simulator. Nothing has run on an iPhone.
+**In progress · 26 December 2026 · Android baseline `c8c1f57`.** In Simulator the app follows a feed, lists its episodes and keeps the library after a restart. It can't download or play yet. Nothing has run on an iPhone.
 The [Android release](../product-spec.okf.md) keeps its current scope.
 
 Build the iPhone player in **Swift and SwiftUI**. Kotlin Multiplatform (KMP) is optional.
@@ -45,5 +45,6 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [005 · Frontier review and replaceable Qwen workers](./decisions/adr-005-build-workers.okf.md)
 - [006 · Swift rules first, Kotlin sharing later](./decisions/adr-006-swift-rules-first.okf.md) (accepted)
 - [007 · Rules build anywhere, Apple builds run in CI](./decisions/adr-007-build-without-a-mac.okf.md) (accepted)
+- [008 · A library package that tests without a Mac](./decisions/adr-008-library-package.okf.md) (accepted)
 
 Return to the [repository specs](../index.md).

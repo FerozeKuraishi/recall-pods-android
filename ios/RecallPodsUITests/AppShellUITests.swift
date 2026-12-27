@@ -2,45 +2,129 @@ import XCTest
 
 @MainActor
 final class AppShellUITests: XCTestCase {
-    func testEveryTabOpensItsScreen() {
-        continueAfterFailure = false
+
+    // MARK: - Helpers
+
+    private func launch(_ mode: String) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchEnvironment["RECALL_SAMPLE_LIBRARY"] = mode
         app.launch()
-
-        let pairs: [(title: String, emptyTitle: String)] = [
-            ("Latest", "No episodes here yet"),
-            ("Shows", "Your shelves start here"),
-            ("Add", "Adding shows isn't ready yet"),
-            ("Ask", "Ask isn't ready yet"),
-            ("Storage", "Nothing stored yet"),
-        ]
-
-        for pair in pairs {
-            let button = app.tabBars.buttons[pair.title]
-            XCTAssertTrue(button.waitForExistence(timeout: 10), "Tab button '\(pair.title)' did not appear")
-            button.tap()
-
-            let emptyLabel = app.staticTexts[pair.emptyTitle]
-            XCTAssertTrue(emptyLabel.waitForExistence(timeout: 5), "Empty title '\(pair.emptyTitle)' did not appear after tapping '\(pair.title)'")
-
-            let screenshot = XCUIScreen.main.screenshot()
-            let attachment = XCTAttachment(screenshot: screenshot)
-            attachment.lifetime = .keepAlways
-            attachment.name = pair.title
-            add(attachment)
-        }
+        return app
     }
 
-    func testFindAPodcastOpensAdd() {
+    private func open(_ tab: String, in app: XCUIApplication) {
+        let button = app.tabBars.buttons[tab]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Tab button '\(tab)' did not appear")
+        button.tap()
+    }
+
+    private func expect(_ text: String, in app: XCUIApplication) {
+        XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5), "'\(text)' did not appear")
+    }
+
+    private func shot(_ name: String) {
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.lifetime = .keepAlways
+        attachment.name = name
+        add(attachment)
+    }
+
+    private func follow(_ link: String, in app: XCUIApplication) {
+        open("Add", in: app)
+        let field = app.textFields["Feed link"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "'Feed link' text field did not appear")
+        field.tap()
+        field.typeText(link)
+        app.buttons["Follow"].tap()
+    }
+
+    // MARK: - Tests
+
+    func testEmptyLibraryExplainsWhereToStart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
+        let app = launch("fresh")
 
-        let findButton = app.buttons["Find a podcast"]
-        XCTAssertTrue(findButton.waitForExistence(timeout: 10), "'Find a podcast' button did not appear")
-        findButton.tap()
+        open("Latest", in: app)
+        expect("No episodes here yet", in: app)
+        shot("Latest")
 
-        let emptyLabel = app.staticTexts["Adding shows isn't ready yet"]
-        XCTAssertTrue(emptyLabel.waitForExistence(timeout: 5), "'Adding shows isn't ready yet' did not appear after tapping 'Find a podcast'")
+        app.buttons["Find a podcast"].tap()
+        XCTAssertTrue(app.textFields["Feed link"].waitForExistence(timeout: 5), "'Feed link' text field did not appear after tapping 'Find a podcast'")
+
+        open("Shows", in: app)
+        expect("Your shelves start here", in: app)
+        shot("Shows")
+
+        open("Ask", in: app)
+        expect("Ask isn't ready yet", in: app)
+        shot("Ask")
+
+        open("Storage", in: app)
+        expect("Nothing stored yet", in: app)
+        shot("Storage")
+    }
+
+    func testFollowedShowIsStillThereAfterRestart() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        shot("Followed")
+
+        open("Latest", in: app)
+        expect("The estuary", in: app)
+        expect("Ferries", in: app)
+        expect("A long, slow bend through the water meadows", in: app)
+        XCTAssertFalse(app.staticTexts["The spring"].exists, "'The spring' should not appear on Latest")
+        shot("Latest with episodes")
+
+        app.terminate()
+        let app2 = launch("keep")
+
+        open("Latest", in: app2)
+        expect("The estuary", in: app2)
+
+        open("Shows", in: app2)
+        app2.staticTexts["River Journal"].firstMatch.tap()
+        expect("The estuary", in: app2)
+        shot("Show")
+        app2.swipeUp() // the oldest episode is below the fold
+        expect("The spring", in: app2)
+
+        app2.staticTexts["The spring"].firstMatch.tap()
+        let predicate = NSPredicate(format: "label CONTAINS %@", "Recorded on the river bank.")
+        let matching = app2.staticTexts.matching(predicate)
+        XCTAssertTrue(matching.firstMatch.waitForExistence(timeout: 5), "No static text containing 'Recorded on the river bank.' appeared")
+        shot("Episode")
+    }
+
+    func testBadLinksAreExplained() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+
+        follow("river journal", in: app)
+        expect("That isn't a feed link. Paste an address that starts with https://.", in: app)
+        shot("Bad link")
+    }
+
+    func testUnfollowAsksFirst() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+
+        open("Shows", in: app)
+        app.staticTexts["River Journal"].firstMatch.tap()
+        let unfollow = app.buttons["Unfollow"].firstMatch
+        XCTAssertTrue(unfollow.waitForExistence(timeout: 5), "'Unfollow' did not appear")
+        unfollow.tap()
+        let confirm = app.buttons["Unfollow River Journal"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Unfollow didn't ask first")
+        shot("Unfollow")
+        confirm.tap()
+        expect("Your shelves start here", in: app)
     }
 }

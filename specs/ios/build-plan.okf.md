@@ -106,9 +106,11 @@ flowchart LR
 - **Exit** — both apps give the same ordered IDs for every case, on Linux and on a Mac runner. Then review [Gate 01](#gate-01).
 
 ### <a id="wu-05"></a>IOS-WU-05 · Follow one feed and persist the library
-**Depends on** 03, 04 and Gate 01. **Criteria** 01.1–2, 02.2, 10.1. **Decision** ADR-003.
+**Status** the app part is done. The Android upgrade fixture is open. **Depends on** 03, 04 and Gate 01. **Criteria** 01.1–2, 02.2, 10.1. **Decisions** ADR-003 and ADR-008.
 
 - Frontier owns the SQLite schema, writer, migration harness, protection and safe event sink. Qwen drafts record mappings, RSS normalization, Latest, Shows, Add and detail views in separate tickets.
+- Tickets: [05A feed parser](../briefs/IOS-05A/), 05B store (frontier), 05C feed download (frontier), 05D follow model, 05E screens. A–D run in Docker. Only E needs a hosted Mac.
+- Both apps read the same hand-written feeds in `contracts/v1/feed.json`.
 - Follow, refresh, change N, persist and reopen. Supply a fake player and transfer queue until 06–07. Exercise moved audio, failed feeds, oversized input and ID reuse.
 - **Exit** — offline relaunch preserves the library. A failed transaction cannot erase it. Add a synthetic Android upgrade fixture to compare identity rules with the [schema contract](./data-schema.okf.md). The [Android migration gap](../test-spec.okf.md#3-gaps) still needs coverage.
 
@@ -167,7 +169,7 @@ flowchart LR
 
 | Gate | Decision maker and evidence | State |
 | --- | --- | --- |
-| <a id="gate-01"></a>IOS-GATE-01 | Swift and Android pass the same retention cases on Linux and a Mac runner. Owner reviews the result | Pending |
+| <a id="gate-01"></a>IOS-GATE-01 | Swift and Android pass the same retention cases on Linux and a Mac runner. Owner reviews the result | Approved 26 December 2026: the owner asked to merge PR #21 and start 05 |
 | <a id="gate-02"></a>IOS-GATE-02 | Frontier verifies player, lock screen, real network and file races. Owner reviews private build scope | Pending |
 | <a id="gate-03"></a>IOS-GATE-03 | Owner approves a named archive for TestFlight with device, privacy and support evidence | Pending |
 | <a id="gate-04"></a>IOS-GATE-04 | Owner reviews beta defects, updated requirements, disclosures and archive before App Store submission | Pending |

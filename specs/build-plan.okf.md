@@ -181,6 +181,14 @@ flowchart LR
   * [x] The app opens in Simulator with five tabs and calls the shared rules
   * [x] A hosted Mac builds it for a device without signing and runs its tests ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/51991249110))
 
+### <a id="wu-20"></a>`POD-WU-20`: Follow a feed on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-19`](#wu-19)
+* **Scope:** [`IOS-WU-05`](./ios/build-plan.okf.md#wu-05). On Android, only a test is added.
+  * [x] Android and Swift read the same sample feeds the same way
+  * [x] The iPhone app follows a feed, refreshes it and still has it after a restart
+  * [x] Screens pass in Simulator with a sample feed ([CI run](https://github.com/FerozeKuraishi/recall-pods-android/actions/runs/52037752837))
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |
@@ -201,3 +209,4 @@ flowchart LR
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 18 | Plan reordered, runner guarded, retention rules in Swift | The [app shell](./ios/build-plan.okf.md#wu-03) |
 | 2026-12-26 | Antigravity | 16 | Caught & fixed R8 `ComponentRegistrar.<init>()` stripping (`813326d`, `450b303`); Pixel 11 Pro 7/7 PASS (Gemini Nano Summarize/Ask, Playback, Storage/Wi-Fi/Policy/Logs, 0 crashes); bumped to `6 (0.1.4)` | Upload `6 (0.1.4)` `.aab` to Closed testing; LiteRT-LM `.litertlm` download/inference still untested on device |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |
+| 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 20 | iPhone follows a feed and saves the library | [Download and recover](./ios/build-plan.okf.md#wu-06) |

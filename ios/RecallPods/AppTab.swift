@@ -25,7 +25,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .latest: "No episodes here yet"
         case .shows: "Your shelves start here"
-        case .add: "Adding shows isn't ready yet"
+        case .add: "Follow a podcast"
         case .ask: "Ask isn't ready yet"
         case .storage: "Nothing stored yet"
         }
@@ -34,7 +34,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .latest: "Follow a show and its newest episodes will appear here."
         case .shows: "Shows you follow will appear here."
-        case .add: "You'll be able to paste a feed link here in a later build."
+        case .add: "Paste the address of its RSS feed. Searching by name isn't ready yet."
         case .ask: "You'll be able to search your episodes here in a later build."
         case .storage: "Downloaded episodes will appear here."
         }

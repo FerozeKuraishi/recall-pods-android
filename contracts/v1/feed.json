@@ -1,0 +1,330 @@
+{
+ "rule": "parseFeed",
+ "version": 1,
+ "notes": "Written by hand from IOS-REQ-01 and the interface contract. Never generate expected values from an implementation. pubTs is UTC milliseconds, 0 when unknown. durationS is seconds, 0 when unknown. A rejected case must fail to parse.",
+ "cases": [
+  {
+   "id": "F1-full-show",
+   "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>River Journal</title><itunes:author>Example Radio</itunes:author><image><url>https://feeds.example/logo.png</url><title>Not the show title</title></image><itunes:image href=\"https://feeds.example/art.jpg\"/><item><title>Second</title><guid>river-2</guid><pubDate>Wed, 02 Sep 2026 10:00:00 +0000</pubDate><itunes:duration>1:02:03</itunes:duration><enclosure url=\"https://feeds.example/2.mp3\" type=\"audio/mpeg\" length=\"1\"/><description><![CDATA[<p>Notes &amp; links</p>]]></description><podcast:transcript url=\"https://feeds.example/2.vtt\" type=\"text/vtt\"/></item><item><title>First</title><guid>river-1</guid><pubDate>Tue, 01 Sep 2026 10:00:00 GMT</pubDate><itunes:duration>45:10</itunes:duration><enclosure url=\"https://feeds.example/1.mp3\" type=\"audio/mpeg\"/><itunes:image href=\"https://feeds.example/ep1.jpg\"/></item></channel></rss>",
+   "expected": {
+    "title": "River Journal",
+    "author": "Example Radio",
+    "artUrl": "https://feeds.example/art.jpg",
+    "episodes": [
+     {
+      "guid": "river-2",
+      "title": "Second",
+      "pubTs": 1788343200000,
+      "audioUrl": "https://feeds.example/2.mp3",
+      "durationS": 3723,
+      "description": "Notes & links",
+      "artUrl": null,
+      "transcriptUrl": "https://feeds.example/2.vtt"
+     },
+     {
+      "guid": "river-1",
+      "title": "First",
+      "pubTs": 1788256800000,
+      "audioUrl": "https://feeds.example/1.mp3",
+      "durationS": 2710,
+      "description": "",
+      "artUrl": "https://feeds.example/ep1.jpg",
+      "transcriptUrl": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "F2-missing-guid-title-and-date",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Sparse</title><item><enclosure url=\"https://feeds.example/1.mp3\" type=\"audio/mpeg\"/></item></channel></rss>",
+   "expected": {
+    "title": "Sparse",
+    "author": "",
+    "artUrl": null,
+    "episodes": [
+     {
+      "guid": "https://feeds.example/1.mp3",
+      "title": "Untitled",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/1.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "F3-items-without-audio-are-skipped",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Mixed</title><item><title>No audio</title></item><item><guid>a</guid><title>Audio</title><enclosure url=\"https://feeds.example/1.mp3\" type=\"audio/mpeg\"/></item></channel></rss>",
+   "expected": {
+    "title": "Mixed",
+    "author": "",
+    "artUrl": null,
+    "episodes": [
+     {
+      "guid": "a",
+      "title": "Audio",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/1.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "F4-logo-when-no-itunes-art",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Logo</title><image><url>https://feeds.example/logo.png</url></image></channel></rss>",
+   "expected": {
+    "title": "Logo",
+    "author": "",
+    "artUrl": "https://feeds.example/logo.png",
+    "episodes": []
+   }
+  },
+  {
+   "id": "F5-audio-wins-over-other-enclosures",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Two files</title><item><guid>a</guid><title>Video first</title><enclosure url=\"https://feeds.example/v.mp4\" type=\"video/mp4\"/><enclosure url=\"https://feeds.example/a.mp3\" type=\"audio/mpeg\"/></item><item><guid>b</guid><title>Picture last</title><enclosure url=\"https://feeds.example/b.mp3\" type=\"audio/mpeg\"/><enclosure url=\"https://feeds.example/b.jpg\" type=\"image/jpeg\"/></item></channel></rss>",
+   "expected": {
+    "title": "Two files",
+    "author": "",
+    "artUrl": null,
+    "episodes": [
+     {
+      "guid": "a",
+      "title": "Video first",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/a.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "b",
+      "title": "Picture last",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/b.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "F6-notes-prefer-content-and-lose-markup",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Notes</title><item><guid>a</guid><title>Markup</title><description>Short</description><content:encoded><![CDATA[<p>One<br/>Two&nbsp;&quot;three&quot;</p><ul><li>Four   five</li></ul>]]></content:encoded><enclosure url=\"https://feeds.example/1.mp3\" type=\"audio/mpeg\"/></item></channel></rss>",
+   "expected": {
+    "title": "Notes",
+    "author": "",
+    "artUrl": null,
+    "episodes": [
+     {
+      "guid": "a",
+      "title": "Markup",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/1.mp3",
+      "durationS": 0,
+      "description": "One\nTwo \"three\"\nFour five",
+      "artUrl": null,
+      "transcriptUrl": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "F7-date-forms",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Dates</title><item><guid>offset</guid><title>offset</title><pubDate>Tue, 01 Sep 2026 12:00:00 +0200</pubDate><enclosure url=\"https://feeds.example/offset.mp3\" type=\"audio/mpeg\"/></item><item><guid>short-day</guid><title>short-day</title><pubDate>Tue, 1 Sep 2026 10:00:00 +0000</pubDate><enclosure url=\"https://feeds.example/short-day.mp3\" type=\"audio/mpeg\"/></item><item><guid>no-weekday</guid><title>no-weekday</title><pubDate>01 Sep 2026 10:00:00 +0000</pubDate><enclosure url=\"https://feeds.example/no-weekday.mp3\" type=\"audio/mpeg\"/></item><item><guid>no-seconds</guid><title>no-seconds</title><pubDate>Tue, 01 Sep 2026 10:00 +0000</pubDate><enclosure url=\"https://feeds.example/no-seconds.mp3\" type=\"audio/mpeg\"/></item><item><guid>zone-name</guid><title>zone-name</title><pubDate>Tue, 01 Sep 2026 05:00:00 EST</pubDate><enclosure url=\"https://feeds.example/zone-name.mp3\" type=\"audio/mpeg\"/></item><item><guid>iso</guid><title>iso</title><pubDate>2026-09-01T10:00:00+0000</pubDate><enclosure url=\"https://feeds.example/iso.mp3\" type=\"audio/mpeg\"/></item><item><guid>nonsense</guid><title>nonsense</title><pubDate>soon</pubDate><enclosure url=\"https://feeds.example/nonsense.mp3\" type=\"audio/mpeg\"/></item></channel></rss>",
+   "expected": {
+    "title": "Dates",
+    "author": "",
+    "artUrl": null,
+    "episodes": [
+     {
+      "guid": "offset",
+      "title": "offset",
+      "pubTs": 1788256800000,
+      "audioUrl": "https://feeds.example/offset.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "short-day",
+      "title": "short-day",
+      "pubTs": 1788256800000,
+      "audioUrl": "https://feeds.example/short-day.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "no-weekday",
+      "title": "no-weekday",
+      "pubTs": 1788256800000,
+      "audioUrl": "https://feeds.example/no-weekday.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "no-seconds",
+      "title": "no-seconds",
+      "pubTs": 1788256800000,
+      "audioUrl": "https://feeds.example/no-seconds.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "zone-name",
+      "title": "zone-name",
+      "pubTs": 1788256800000,
+      "audioUrl": "https://feeds.example/zone-name.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "iso",
+      "title": "iso",
+      "pubTs": 1788256800000,
+      "audioUrl": "https://feeds.example/iso.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "nonsense",
+      "title": "nonsense",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/nonsense.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "F8-duration-forms",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Lengths</title><item><guid>seconds</guid><title>seconds</title><itunes:duration>90</itunes:duration><enclosure url=\"https://feeds.example/seconds.mp3\" type=\"audio/mpeg\"/></item><item><guid>minutes</guid><title>minutes</title><itunes:duration>2:05</itunes:duration><enclosure url=\"https://feeds.example/minutes.mp3\" type=\"audio/mpeg\"/></item><item><guid>hours</guid><title>hours</title><itunes:duration>1:00:01</itunes:duration><enclosure url=\"https://feeds.example/hours.mp3\" type=\"audio/mpeg\"/></item><item><guid>words</guid><title>words</title><itunes:duration>n/a</itunes:duration><enclosure url=\"https://feeds.example/words.mp3\" type=\"audio/mpeg\"/></item><item><guid>too-many</guid><title>too-many</title><itunes:duration>1:2:3:4</itunes:duration><enclosure url=\"https://feeds.example/too-many.mp3\" type=\"audio/mpeg\"/></item></channel></rss>",
+   "expected": {
+    "title": "Lengths",
+    "author": "",
+    "artUrl": null,
+    "episodes": [
+     {
+      "guid": "seconds",
+      "title": "seconds",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/seconds.mp3",
+      "durationS": 90,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "minutes",
+      "title": "minutes",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/minutes.mp3",
+      "durationS": 125,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "hours",
+      "title": "hours",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/hours.mp3",
+      "durationS": 3601,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "words",
+      "title": "words",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/words.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     },
+     {
+      "guid": "too-many",
+      "title": "too-many",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/too-many.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "F9-first-transcript-is-used",
+   "xml": "<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Transcripts</title><item><guid>a</guid><title>Two</title><enclosure url=\"https://feeds.example/1.mp3\" type=\"audio/mpeg\"/><podcast:transcript url=\"https://feeds.example/1.vtt\" type=\"text/vtt\"/><podcast:transcript url=\"https://feeds.example/1.html\" type=\"text/html\"/></item></channel></rss>",
+   "expected": {
+    "title": "Transcripts",
+    "author": "",
+    "artUrl": null,
+    "episodes": [
+     {
+      "guid": "a",
+      "title": "Two",
+      "pubTs": 0,
+      "audioUrl": "https://feeds.example/1.mp3",
+      "durationS": 0,
+      "description": "",
+      "artUrl": null,
+      "transcriptUrl": "https://feeds.example/1.vtt"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F10-leading-space-and-accents",
+   "xml": "﻿\n  <rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\"><channel><title>Café &amp; Bücher 📚</title></channel></rss>",
+   "expected": {
+    "title": "Café & Bücher 📚",
+    "author": "",
+    "artUrl": null,
+    "episodes": []
+   }
+  },
+  {
+   "id": "F11-web-page",
+   "xml": "<html><body>hello</body></html>",
+   "rejected": true
+  },
+  {
+   "id": "F12-cut-off",
+   "xml": "<rss><channel><title>Half</title><item><guid>a</guid><title>Lost",
+   "rejected": true
+  },
+  {
+   "id": "F13-empty",
+   "xml": "",
+   "rejected": true
+  }
+ ]
+}
