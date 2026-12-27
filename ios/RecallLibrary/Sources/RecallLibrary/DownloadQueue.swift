@@ -18,6 +18,10 @@ public final class DownloadQueue {
     /// Every download that isn't finished, in the order they were asked for.
     public private(set) var transfers: [Transfer] = []
     public private(set) var wifiOnly = true
+    /// Episodes that are waiting for or receiving their audio. Cancelled ones aren't listed.
+    public private(set) var unfinished: [DownloadItem] = []
+    /// Episodes whose audio is on the phone, newest first.
+    public private(set) var saved: [DownloadItem] = []
     /// Why an episode's last try failed, by episode ID. Forgotten when the app closes.
     public private(set) var problems: [Int64: DownloadProblem] = [:]
 
@@ -217,5 +221,26 @@ public final class DownloadQueue {
         problems[episodeId] = nil
         await refresh()
         startWorker()
+    }
+
+    /// Deletes an episode's audio. False when the file is still there.
+    public func remove(_ episodeId: Int64) async -> Bool {
+        false
+    }
+
+    /// Cancels a show's downloads and deletes its audio. Returns how many files are still there.
+    public func clear(showId: Int64) async -> Int {
+        0
+    }
+
+    // MARK: - For the screens
+
+    public func status(of episodeId: Int64) -> DownloadStatus {
+        .notDownloaded
+    }
+
+    /// Bytes received or saved so far.
+    public func bytes(of episodeId: Int64) -> Int64 {
+        0
     }
 }

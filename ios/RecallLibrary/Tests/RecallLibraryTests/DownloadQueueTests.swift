@@ -437,4 +437,84 @@ final class DownloadQueueTests: XCTestCase {
         await s.queue.activate()
         try await eventually("3 episodes downloaded") { s.finished.count == 3 }
     }
+
+    // MARK: - For the screens
+
+    func testTheScreensSeeEveryDownload() async throws {
+        let s = try await setup()
+        await s.queue.networkChanged(cellular)
+        await s.queue.activate()
+        try await eventually("waiting for Wi-Fi") { s.queue.status(of: 5) == .waitingForWifi }
+        XCTAssertEqual(s.queue.unfinished.map(\.id), [5, 4, 3])
+        XCTAssertEqual(s.queue.status(of: 1), .notDownloaded)
+
+        await s.queue.cancel(4)
+        XCTAssertEqual(s.queue.status(of: 4), .cancelled)
+        XCTAssertEqual(s.queue.unfinished.map(\.id), [5, 3])
+
+        await s.queue.networkChanged(wifi)
+        try await eventually("two saved") { s.queue.saved.map(\.id) == [5, 3] && s.queue.unfinished.isEmpty }
+        XCTAssertEqual(s.queue.status(of: 5), .saved)
+        XCTAssertEqual(s.queue.bytes(of: 5), 5)
+    }
+
+    func testProgressIsShownWhileDownloading() async throws {
+        let s = try await setup(keepLatest: 1)
+        await s.runner.setHolds(true)
+        await s.queue.networkChanged(wifi)
+        await s.queue.activate()
+        try await eventually("progress of 1 byte") { s.queue.status(of: 5) == .downloading && s.queue.bytes(of: 5) == 1 }
+        await s.queue.deactivate()
+        XCTAssertEqual(s.queue.status(of: 5), .paused)
+    }
+
+    func testARemovedDownloadStaysAway() async throws {
+        let s = try await setup()
+        await s.queue.networkChanged(wifi)
+        await s.queue.activate()
+        try await eventually("three saved") { s.queue.saved.count == 3 }
+        let finished = s.finished.count
+        let removed = await s.queue.remove(5)
+        XCTAssertTrue(removed)
+        XCTAssertEqual(s.queue.status(of: 5), .notDownloaded)
+        XCTAssertEqual(s.finished.count, finished + 1, "the library is read again")
+
+        await s.queue.libraryChanged()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(s.queue.saved.map(\.id), [4, 3])
+    }
+
+    func testAShowWithDownloadsCanBeClearedAndUnfollowed() async throws {
+        let s = try await setup()
+        await s.queue.networkChanged(wifi)
+        await s.queue.activate()
+        try await eventually("three saved") { s.queue.saved.count == 3 }
+        await s.runner.setHolds(true)
+        await s.queue.download(2)
+        try await eventually("episode 2 started") { await s.runner.started.last == 2 }
+
+        let left = await s.queue.clear(showId: 1)
+        XCTAssertEqual(left, 0)
+        let running = await s.runner.running
+        XCTAssertEqual(running, 0)
+        XCTAssertTrue(s.queue.saved.isEmpty)
+        try await s.store.unfollow(showId: 1)
+        await s.queue.libraryChanged()
+        XCTAssertTrue(s.queue.transfers.isEmpty)
+        let names = try s.files.names()
+        XCTAssertFalse(names.contains { $0.hasSuffix(".audio") })
+    }
+
+    func testClearingLeavesOtherShowsAlone() async throws {
+        let s = try await setup(keepLatest: 1)
+        let feed = ParsedFeed(title: "Other", episodes: [
+            ParsedEpisode(guid: "o", title: "Other", pubTs: 0, audioUrl: "https://b.example/o.mp3")
+        ])
+        let other = try await s.store.follow(feedUrl: "https://feeds.example/other", feed: feed, now: 1)
+        await s.queue.networkChanged(wifi)
+        await s.queue.activate()
+        try await eventually("both saved") { s.queue.saved.count == 2 }
+        _ = await s.queue.clear(showId: 1)
+        XCTAssertEqual(s.queue.saved.map(\.episode.showId), [other])
+    }
 }

@@ -19,6 +19,9 @@ public final class LibraryModel {
     public private(set) var isBusy = false
     public var message: Message?
 
+    /// Runs after a follow, refresh, unfollow or new episode count was saved, so downloads can start or stop.
+    @ObservationIgnored public var onChange: (@MainActor () async -> Void)?
+
     private let store: LibraryStore
     private let reader: any FeedReading
     private let now: @Sendable () -> Int64

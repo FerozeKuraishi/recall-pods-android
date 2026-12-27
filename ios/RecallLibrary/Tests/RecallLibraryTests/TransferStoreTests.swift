@@ -274,4 +274,65 @@ final class TransferStoreTests: XCTestCase {
             XCTFail("expected \(expected)", line: line)
         } catch { XCTAssertEqual(error as? LibraryError, expected, line: line) }
     }
+
+    // MARK: - Removing
+
+    private func save(_ id: Int64, bytes: Int, _ store: LibraryStore, _ files: MediaFiles) async throws {
+        let generation = try await store.queueDownload(id).generation
+        try Data(count: bytes).write(to: files.partial(generation))
+        try await store.promote(generation, bytes: Int64(bytes), files: files, now: 1)
+    }
+
+    func testRemovingAudioDeletesTheFileAndIsRemembered() async throws {
+        let (store, files, show, ids) = try await open()
+        try await save(ids[0], bytes: 5, store, files)
+        try await save(ids[1], bytes: 6, store, files)
+        try await store.removeDownload(ids[0], files: files)
+
+        let gone = try await store.episodes(showId: show).first { $0.id == ids[0] }
+        XCTAssertEqual(gone?.downloaded, false)
+        XCTAssertEqual(try names(files).count, 1, "only the other episode's file is left")
+        let wanted = try await store.wantedDownloads(now: 1)
+        XCTAssertEqual(wanted, [ids[2]], "it must not download again by itself")
+
+        try await store.removeDownload(ids[0], files: files) // nothing left to do
+        try await save(ids[0], bytes: 5, store, files) // the listener can still ask for it
+        let back = try await isDownloaded(ids[0], store)
+        XCTAssertTrue(back)
+    }
+
+    func testRemovingToleratesAMissingFile() async throws {
+        let (store, files, _, ids) = try await open()
+        try await save(ids[0], bytes: 5, store, files)
+        for name in try names(files) { try files.remove(name) }
+        try await store.removeDownload(ids[0], files: files)
+        let still = try await isDownloaded(ids[0], store)
+        XCTAssertFalse(still)
+    }
+
+    func testAFailedRemovalKeepsTheEpisodesAudio() async throws {
+        let (store, files, _, ids) = try await open()
+        try await save(ids[0], bytes: 5, store, files)
+        try FileManager.default.removeItem(at: files.folder) // the folder can't be read
+        do {
+            try await store.removeDownload(ids[0], files: files)
+            XCTFail("a failed removal must be reported")
+        } catch { XCTAssertEqual(error as? LibraryError, .cannotRemove) }
+        let still = try await isDownloaded(ids[0], store)
+        XCTAssertTrue(still)
+    }
+
+    func testDownloadsAreListedWithTheirSizes() async throws {
+        let (store, files, _, ids) = try await open()
+        try await save(ids[2], bytes: 5, store, files)
+        try await save(ids[1], bytes: 6, store, files)
+        let waiting = try await store.queueDownload(ids[0]).generation
+        try await store.recordProgress(waiting, bytes: 7, validator: "\"v\"")
+
+        let items = try await store.downloadItems(files)
+        XCTAssertEqual(items.map(\.id), [ids[0], ids[1], ids[2]])
+        XCTAssertEqual(items.map(\.bytes), [7, 6, 5])
+        XCTAssertEqual(items.map { $0.transfer?.phase }, [.downloading, nil, nil])
+        XCTAssertEqual(Set(items.map(\.showTitle)), ["River Journal"])
+    }
 }

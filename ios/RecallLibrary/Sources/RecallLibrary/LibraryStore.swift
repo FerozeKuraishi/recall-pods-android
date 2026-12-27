@@ -16,6 +16,8 @@ public enum LibraryError: Error, Equatable {
     /// The download was cancelled or replaced. Its late news must change nothing.
     case staleTransfer
     case incompleteFile
+    /// The audio file couldn't be deleted. The episode still points to it.
+    case cannotRemove
 }
 
 /// The saved library: followed shows and their episodes. One writer, one file.
