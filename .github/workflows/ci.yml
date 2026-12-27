@@ -80,7 +80,7 @@ jobs:
           app=build/device/Build/Products/Release-iphoneos/RecallPods.app/RecallPods
           strings - "$app" > build/strings.txt
           grep -q "Your library couldn't be opened" build/strings.txt # proves that the search works
-          ! grep -E "RECALL_SAMPLE_LIBRARY|feeds\.example" build/strings.txt
+          ! grep -E "RECALL_SAMPLE_|feeds\.example" build/strings.txt
 
   ios-simulator:
     runs-on: macos-15 # macos-26 machines were often unavailable (IOS-ADR-007)

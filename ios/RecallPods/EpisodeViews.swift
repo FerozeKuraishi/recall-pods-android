@@ -4,7 +4,7 @@ import SwiftUI
 struct EpisodeRow: View {
     let episode: Episode
     let showTitle: String
-    var queue: DownloadQueue?
+    let queue: DownloadQueue
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -19,11 +19,9 @@ struct EpisodeRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if let queue {
-                let status = queue.status(of: episode.id)
-                if status != .notDownloaded {
-                    DownloadLine(status: status, bytes: queue.bytes(of: episode.id))
-                }
+            let status = queue.status(of: episode.id)
+            if status != .notDownloaded {
+                DownloadLine(status: status, bytes: queue.bytes(of: episode.id))
             }
         }
     }
@@ -32,8 +30,8 @@ struct EpisodeRow: View {
 struct EpisodeDetailView: View {
     let episode: Episode
     let showTitle: String
-    var model: LibraryModel?
-    var queue: DownloadQueue?
+    let model: LibraryModel
+    let queue: DownloadQueue
 
     var body: some View {
         ScrollView {
@@ -50,9 +48,7 @@ struct EpisodeDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if let model, let queue {
-                    DownloadControl(model: model, queue: queue, episodeId: episode.id)
-                }
+                DownloadControl(model: model, queue: queue, episodeId: episode.id)
                 Text("Playing isn't ready yet.")
                     .foregroundStyle(.secondary)
                 if episode.description.isEmpty {
@@ -69,9 +65,7 @@ struct EpisodeDetailView: View {
         .navigationTitle("Episode")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            if let model {
-                MessageBar(model: model)
-            }
+            MessageBar(model: model)
         }
     }
 }

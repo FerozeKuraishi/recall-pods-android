@@ -8,7 +8,11 @@ struct DownloadLine: View {
     var body: some View {
         Label(text, systemImage: symbol)
             .font(.caption)
-            .foregroundStyle(status == .failed ? Color.red : Color.secondary)
+            .foregroundStyle(isFailed ? Color.red : Color.secondary)
+    }
+
+    private var isFailed: Bool {
+        if case .failed = status { true } else { false }
     }
 
     private var text: String {
@@ -44,7 +48,7 @@ struct DownloadControl: View {
     var body: some View {
         let status = queue.status(of: episodeId)
         let bytes = queue.bytes(of: episodeId)
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 8) {
             DownloadLine(status: status, bytes: bytes)
             if let action = status.action {
                 Button(actionLabel(action)) {

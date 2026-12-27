@@ -4,12 +4,23 @@ import SwiftUI
 @main
 struct RecallPodsApp: App {
     @State private var opened = RecallPodsApp.open()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             switch opened {
-            case .success(let model):
-                RootView(model: model).task { await model.load() }
+            case .success(let library):
+                RootView(model: library.model, queue: library.queue)
+                    .task { await library.model.load() }
+                    .task { await library.watchNetwork() }
+                    .onChange(of: scenePhase, initial: true) { _, phase in
+                        // Inactive is only a moment, such as Control Center, so nothing stops for it.
+                        switch phase {
+                        case .active: Task { await library.cameToFront() }
+                        case .background: library.leftFront()
+                        default: break
+                        }
+                    }
             case .failure(let problem):
                 ContentUnavailableView {
                     Label("Your library couldn't be opened", systemImage: "exclamationmark.triangle")
@@ -25,12 +36,16 @@ struct RecallPodsApp: App {
     }
 
     @MainActor
-    private static func open() -> Result<LibraryModel, LibraryError> {
+    private static func open() -> Result<AppLibrary, LibraryError> {
         do {
             #if DEBUG
             if let sample = try SampleLibrary.requested() { return .success(sample) }
             #endif
-            return .success(LibraryModel(store: try LibraryLocation.open(), reader: FeedDownloader(), now: milliseconds))
+            let store = try LibraryLocation.open()
+            let files = try LibraryLocation.audio()
+            let gate = NetworkGate()
+            let runner = AudioDownloader(store: store, files: files, decision: { gate.decision }, now: milliseconds)
+            return .success(AppLibrary(store: store, files: files, reader: FeedDownloader(), gate: gate, runner: runner, network: NetworkMonitor.facts))
         } catch {
             return .failure(error as? LibraryError ?? .cannotOpen)
         }

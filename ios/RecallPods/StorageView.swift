@@ -19,7 +19,7 @@ struct StorageView: View {
             }
 
             if !queue.unfinished.isEmpty {
-                Section("Downloading") {
+                Section("Not finished yet") {
                     ForEach(queue.unfinished) { item in
                         NavigationLink(value: item.episode) {
                             EpisodeRow(episode: item.episode, showTitle: item.showTitle, queue: queue)
@@ -29,15 +29,16 @@ struct StorageView: View {
             }
 
             if !queue.saved.isEmpty {
-                Section("On this phone") {
+                Section {
                     ForEach(queue.saved) { item in
                         NavigationLink(value: item.episode) {
                             EpisodeRow(episode: item.episode, showTitle: item.showTitle, queue: queue)
                         }
                     }
+                } header: {
+                    Text("On this phone")
                 } footer: {
-                    let totalBytes = queue.saved.reduce(Int64(0)) { $0 + $1.bytes }
-                    Text("\(queue.saved.count) episode\(queue.saved.count == 1 ? "" : "s") · \(totalBytes.formatted(.byteCount(style: .file)))")
+                    Text(total)
                 }
             }
 
@@ -57,6 +58,12 @@ struct StorageView: View {
         .safeAreaInset(edge: .bottom) {
             MessageBar(model: model)
         }
+    }
+
+    private var total: String {
+        let bytes = queue.saved.reduce(Int64(0)) { $0 + $1.bytes }
+        let count = queue.saved.count == 1 ? "1 episode" : "\(queue.saved.count) episodes"
+        return "\(count) · \(bytes.formatted(.byteCount(style: .file)))"
     }
 
     private func showTitle(for episode: Episode) -> String {
