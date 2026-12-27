@@ -148,6 +148,19 @@
         0,
         1
       ]
+    },
+    {
+      "id": "R13-accents-count-toward-length",
+      "query": "otter",
+      "texts": [
+        "otter caf\u00e9 boats bridge harbour mill",
+        "otter tea"
+      ],
+      "limit": 5,
+      "expected": [
+        1,
+        0
+      ]
     }
   ]
 }

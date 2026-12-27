@@ -74,6 +74,20 @@ final class PlayerTests: XCTestCase {
 
     // MARK: - Starting
 
+    /// What a search result does: play, then go to its time. It must win over the saved position.
+    func testPlayingFromAPlaceWorksWhetherOrNotTheEpisodeIsLoaded() async throws {
+        let s = try await setup()
+        for ms in [Int64(12_000), 40_000] {
+            s.player.play(s.episodes[0], showTitle: "River Journal")
+            s.player.seek(to: ms)
+            await s.player.settle()
+            if ms == 12_000 { s.engine.send(.ready(durationMs: 90_000)) }
+            XCTAssertEqual(s.engine.positionMs, ms)
+            XCTAssertEqual(s.player.positionMs, ms)
+            XCTAssertTrue(s.player.isPlaying)
+        }
+    }
+
     func testPlaysTheFileFromWhereTheListenerStopped() async throws {
         let s = try await setup()
         try await s.store.savePosition(s.episodes[0].id, ms: 12_000)
