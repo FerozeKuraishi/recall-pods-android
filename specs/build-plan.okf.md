@@ -203,9 +203,9 @@ flowchart LR
 * **Status:** `in-progress`
 * **Depends On:** [`POD-WU-21`](#wu-21)
 * **Scope:** [`IOS-WU-07`](./ios/build-plan.okf.md#wu-07). The Android app doesn't change.
-  * [ ] An episode plays from the phone and starts again where it stopped
-  * [ ] The loaded episode can't be removed, also while paused
-  * [ ] Player screens pass in Simulator with a sample file
+  * [x] An episode plays from the phone and starts again where it stopped
+  * [x] The loaded episode can't be removed, also while paused
+  * [x] Player screens pass in Simulator with a sample file
   * [ ] Lock screen, interruptions and headphones checked on a real iPhone
   * [ ] Cleanup follows the storage rules and asks before deleting
 
