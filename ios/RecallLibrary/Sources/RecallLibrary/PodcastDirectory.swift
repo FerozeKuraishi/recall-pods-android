@@ -28,47 +28,28 @@ public enum DirectoryRequest: Equatable, Sendable {
     case link
 
     public init(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { self = .empty; return }
-
-        // Apple Podcasts link: host is podcasts.apple.com or itunes.apple.com, path has /id<digits>
-        if let components = URLComponents(string: "https://" + trimmed),
-           let host = components.host,
-           host == "podcasts.apple.com" || host == "itunes.apple.com",
-           let path = components.path {
-            let pattern = "^/.*?/id(\\d+)$"
-            if let regex = try? NSRegularExpression(pattern: pattern),
-               let match = regex.firstMatch(in: path, range: NSRange(path.startIndex..., in: path)),
-               let range = Range(match.range(at: 1), in: path) {
-                self = .id(String(path[range]))
-                return
-            }
-        }
-
-        // Link detection
-        let isLink: Bool
-        if trimmed.contains("://") {
-            isLink = true
-        } else if trimmed.lowercased().hasPrefix("feed:") {
-            isLink = true
-        } else if !trimmed.contains(where: \.isWhitespace) && (trimmed.contains("/") || trimmed.contains("@")) {
-            do {
-                _ = try FeedAddress(trimmed)
-                isLink = true
-            } catch let error as FeedError {
-                isLink = (error == .hasPassword)
-            } catch {
-                isLink = false
-            }
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty {
+            self = .empty
+        } else if let number = Self.appleNumber(text) {
+            self = .id(number)
         } else {
-            isLink = false
+            self = Self.isLink(text) ? .link : .name(String(text.prefix(200)))
         }
+    }
 
-        if isLink {
-            self = .link
-        } else {
-            self = .name(String(trimmed.prefix(200)))
-        }
+    private static func appleNumber(_ text: String) -> String? {
+        guard let url = try? FeedAddress(text).url, ["podcasts.apple.com", "itunes.apple.com"].contains(url.host ?? "") else { return nil }
+        return url.pathComponents.lazy.filter { $0.hasPrefix("id") }.map { String($0.dropFirst(2)) }
+            .first { !$0.isEmpty && $0.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) } }
+    }
+
+    /// When in doubt it is a link, because a private link must not leave the phone. A bare "Mr.Ballen" has nothing private in it.
+    private static func isLink(_ text: String) -> Bool {
+        if text.contains("://") || text.lowercased().hasPrefix("feed:") { return true }
+        guard !text.contains(where: \.isWhitespace), text.contains(where: { "/@=".contains($0) }) else { return false }
+        do { _ = try FeedAddress(text) } catch { return error as? FeedError == .hasPassword }
+        return true
     }
 }
 
@@ -95,16 +76,7 @@ public struct AppleDirectory: PodcastDirectory {
             let data = try await SmallFile.fetch(url, maxBytes: 1_048_576, configuration: configuration(), sameHostOnly: true)
             return try Self.parse(data)
         } catch let error as FeedError {
-            switch error {
-            case .status(403), .status(429):
-                throw DirectoryError.busy
-            default:
-                throw DirectoryError.unreachable
-            }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            throw DirectoryError.unreachable
+            throw [.status(403), .status(429)].contains(error) ? DirectoryError.busy : .unreachable
         }
     }
 
@@ -113,8 +85,10 @@ public struct AppleDirectory: PodcastDirectory {
         case .empty, .link:
             return nil
         case .name(let term):
-            let encoded = term.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")) ?? term
-            return URL(string: "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term=\(encoded)")
+            // URLComponents would leave "+" as it is, and Apple would read it as a space.
+            let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+            return term.addingPercentEncoding(withAllowedCharacters: plain)
+                .flatMap { URL(string: "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term=\($0)") }
         case .id(let digits):
             return URL(string: "https://itunes.apple.com/lookup?entity=podcast&id=\(digits)")
         }
@@ -165,46 +139,21 @@ public final class PodcastFinder {
     public init(directory: (any PodcastDirectory)?) { self.directory = directory }
 
     public func run(_ text: String) async {
-        let request = DirectoryRequest(text)
-        let myNumber = number
         number += 1
-
+        let mine = number
+        let request = DirectoryRequest(text)
         switch request {
-        case .empty:
-            state = .idle
-            return
-        case .link:
-            state = .isLink
-            return
-        case .name, .id:
-            break
+        case .empty: return state = .idle
+        case .link: return state = .isLink
+        case .name, .id: break
         }
-
-        guard let directory else {
-            state = .failed
-            return
-        }
-
+        guard let directory else { return state = .failed }
         state = .searching
-
+        let answer: State
         do {
-            let results = try await directory.find(request)
-            guard myNumber == number else { return }
-            state = results.isEmpty ? .nothing : .results(results)
-        } catch is CancellationError {
-            guard myNumber == number else { return }
-            state = .idle
-        } catch let error as DirectoryError {
-            guard myNumber == number else { return }
-            switch error {
-            case .busy:
-                state = .busy
-            case .unreachable, .unreadable:
-                state = .failed
-            }
-        } catch {
-            guard myNumber == number else { return }
-            state = .failed
-        }
+            let found = try await directory.find(request)
+            answer = found.isEmpty ? .nothing : .results(found)
+        } catch is CancellationError { answer = .idle } catch { answer = error as? DirectoryError == .busy ? .busy : .failed }
+        if mine == number { state = answer }
     }
 }
