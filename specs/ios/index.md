@@ -46,5 +46,6 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [006 · Swift rules first, Kotlin sharing later](./decisions/adr-006-swift-rules-first.okf.md) (accepted)
 - [007 · Rules build anywhere, Apple builds run in CI](./decisions/adr-007-build-without-a-mac.okf.md) (accepted)
 - [008 · A library package that tests without a Mac](./decisions/adr-008-library-package.okf.md) (accepted)
+- [009 · Downloads run while the app is open](./decisions/adr-009-foreground-downloads.okf.md)
 
 Return to the [repository specs](../index.md).
