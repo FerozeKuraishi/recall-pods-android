@@ -25,5 +25,6 @@ struct MessageBar: View {
             }
             MiniPlayer()
         }
+        .padding(.bottom, 8)
     }
 }
