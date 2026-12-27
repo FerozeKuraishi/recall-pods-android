@@ -2,6 +2,8 @@
 public struct Transfer: Equatable, Sendable {
     public enum Phase: String, Sendable {
         case queued, downloading, waiting, failed
+        /// The listener cancelled it. Kept so that it isn't downloaded again by itself.
+        case cancelled
         /// All bytes have arrived and the file is being moved into place.
         case promoting
     }
@@ -72,6 +74,9 @@ extension LibraryStore {
     public func cancelDownload(_ episodeId: Int64) throws {
         try db.run("DELETE FROM transfers WHERE kind='audio' AND owner_id=?", [.int(episodeId)])
     }
+
+    /// Episodes the retention rule wants that have no download yet, newest first.
+    public func wantedDownloads(now: Int64) throws -> [Int64] { [] }
 
     /// On unless the listener turned it off.
     public func wifiOnly() throws -> Bool {

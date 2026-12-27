@@ -129,6 +129,44 @@ final class TransferStoreTests: XCTestCase {
         XCTAssertEqual(left, 0)
     }
 
+    func testCancellingIsRemembered() async throws {
+        let (store, files, _, ids) = try await open()
+        try await store.cancelDownload(ids[0])
+        let none = try await store.transfers()
+        XCTAssertEqual(none, [], "there was nothing to cancel")
+        let old = try await store.queueDownload(ids[0]).generation
+        try await store.recordProgress(old, bytes: 5, validator: "\"v1\"")
+        try Data(count: 5).write(to: files.partial(old))
+        try await store.cancelDownload(ids[0])
+        try await store.reconcile(files, now: 1)
+        let saved = try await store.transfers()
+        XCTAssertEqual(saved.map(\.phase), [.cancelled])
+        XCTAssertEqual(saved.map(\.bytes), [0])
+        XCTAssertEqual(try names(files), [])
+        let latest = try await store.latest(now: 1).map(\.id)
+        XCTAssertTrue(latest.contains(ids[0]), "a cancelled episode stays in Latest")
+        let again = try await store.queueDownload(ids[0])
+        XCTAssertEqual(again.phase, .queued)
+    }
+
+    func testOnlyNewEpisodesAreWanted() async throws {
+        let (store, _, show, ids) = try await open()
+        let other = ParsedFeed(title: "A", episodes: [ParsedEpisode(guid: "x", title: "X", pubTs: 1, audioUrl: "https://a.example/x.mp3")])
+        let otherShow = try await store.follow(feedUrl: "https://feeds.example/a", feed: other, now: 1)
+        let between = try await store.episodes(showId: otherShow).map(\.id)
+        let all = try await store.wantedDownloads(now: 1)
+        XCTAssertEqual(all, [ids[0]] + between + Array(ids[1...]), "newest first across shows")
+        try await store.queueDownload(ids[0])
+        try await store.queueDownload(ids[1])
+        try await store.cancelDownload(ids[1])
+        try await store.execute("UPDATE episodes SET audio_key='x' WHERE id=\(ids[2])")
+        let rest = try await store.wantedDownloads(now: 1)
+        XCTAssertEqual(rest, between)
+        try await store.setKeepLatest(showId: show, count: 1)
+        let fewer = try await store.wantedDownloads(now: 1)
+        XCTAssertEqual(fewer, between)
+    }
+
     // MARK: - Files
 
     func testACompleteFileBecomesTheEpisodesAudio() async throws {

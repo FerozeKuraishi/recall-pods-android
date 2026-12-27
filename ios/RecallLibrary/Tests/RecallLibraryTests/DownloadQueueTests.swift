@@ -100,25 +100,16 @@ final class DownloadQueueTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
 
-        let files = try MediaFiles(folder: folder)
-        let store = try LibraryStore()
+        let files = try MediaFiles(folder: folder.appendingPathComponent("Audio"))
+        let store = try LibraryStore(path: folder.appendingPathComponent("library.db").path)
         let gate = NetworkGate()
         let runner = FakeRunner(store: store, files: files, gate: gate)
         let finished = Counter()
 
-        let showId = try store.follow(
-            title: "Test Show",
-            feedURL: "https://example.com/feed",
-            episodes: (0..<episodes).map { i in
-                Episode(
-                    id: Int64(i + 1),
-                    title: "Episode \(i)",
-                    pubDate: Int64(i),
-                    audioURL: "https://a.example/\(i).mp3"
-                )
-            },
-            keepLatest: keepLatest
-        )
+        let feed = ParsedFeed(title: "Test Show", episodes: (0..<episodes).map {
+            ParsedEpisode(guid: "g\($0)", title: "Episode \($0)", pubTs: Int64($0), audioUrl: "https://a.example/\($0).mp3")
+        })
+        try await store.follow(feedUrl: "https://feeds.example/test", feed: feed, keepLatest: keepLatest, now: 1)
 
         let queue = DownloadQueue(
             store: store,
@@ -132,7 +123,7 @@ final class DownloadQueueTests: XCTestCase {
         return Setup(store: store, files: files, gate: gate, runner: runner, queue: queue, finished: finished)
     }
 
-    private func eventually(_ what: String, _ check: () async throws -> Bool) async rethrows {
+    private func eventually(_ what: String, _ check: () async throws -> Bool) async throws {
         let deadline = Date().addingTimeInterval(3)
         while Date() < deadline {
             if try await check() { return }
@@ -144,14 +135,13 @@ final class DownloadQueueTests: XCTestCase {
     // MARK: - Tests
 
     func testDownloadsTheNewestEpisodesOneAtATime() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("3 episodes downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
-            return episodes.filter(\.downloaded).count == 3
-        }
+        try await eventually("3 episodes downloaded") { s.finished.count == 3 && s.queue.transfers.isEmpty }
+        let episodes = try await s.store.episodes(showId: 1)
+        XCTAssertEqual(episodes.filter(\.downloaded).map(\.id), [5, 4, 3])
 
         let started = await s.runner.started
         XCTAssertEqual(started, [5, 4, 3])
@@ -159,14 +149,14 @@ final class DownloadQueueTests: XCTestCase {
         let mostAtOnce = await s.runner.mostAtOnce
         XCTAssertEqual(mostAtOnce, 1)
 
-        let transfers = try s.store.transfers()
+        let transfers = try await s.store.transfers()
         XCTAssertTrue(transfers.isEmpty)
 
         XCTAssertEqual(s.finished.count, 3)
     }
 
     func testNothingStartsBeforeTheAppIsActive() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.queue.networkChanged(wifi)
         await s.queue.libraryChanged()
         await s.queue.download(1)
@@ -177,12 +167,12 @@ final class DownloadQueueTests: XCTestCase {
     }
 
     func testWaitsForWifiThenContinues() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.queue.networkChanged(cellular)
         await s.queue.activate()
 
-        await eventually("3 transfers waiting for wifi") {
-            let transfers = try s.store.transfers()
+        try await eventually("3 transfers waiting for wifi") {
+            let transfers = try await s.store.transfers()
             return transfers.count == 3
                 && transfers.allSatisfy { $0.phase == .waiting && $0.wait == .wifi && $0.attempts == 0 }
         }
@@ -192,72 +182,73 @@ final class DownloadQueueTests: XCTestCase {
 
         await s.queue.networkChanged(wifi)
 
-        await eventually("3 episodes downloaded after wifi") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("3 episodes downloaded after wifi") {
+            let episodes = try await s.store.episodes(showId: 1)
             return episodes.filter(\.downloaded).count == 3
         }
 
-        let transfers = try s.store.transfers()
+        let transfers = try await s.store.transfers()
         XCTAssertTrue(transfers.isEmpty)
     }
 
     func testLosingWifiStopsARunningDownload() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.runner.setHolds(true)
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("episode 5 started") {
+        try await eventually("episode 5 started") {
             let started = await s.runner.started
             return started == [5]
         }
 
         await s.queue.networkChanged(cellular)
 
-        await eventually("running is 0 and all waiting for wifi") {
+        try await eventually("running is 0 and all waiting for wifi") {
             let running = await s.runner.running
             guard running == 0 else { return false }
-            let transfers = try s.store.transfers()
+            let transfers = try await s.store.transfers()
             return transfers.allSatisfy { $0.phase == .waiting && $0.wait == .wifi && $0.attempts == 0 }
         }
 
         await s.runner.setHolds(false)
         await s.queue.networkChanged(wifi)
 
-        await eventually("3 episodes downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("3 episodes downloaded") {
+            let episodes = try await s.store.episodes(showId: 1)
             return episodes.filter(\.downloaded).count == 3
         }
     }
 
     func testAllowingMobileDataStartsWaitingDownloads() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.queue.networkChanged(cellular)
         await s.queue.activate()
 
-        await eventually("3 transfers waiting") {
-            let transfers = try s.store.transfers()
+        try await eventually("3 transfers waiting") {
+            let transfers = try await s.store.transfers()
             return transfers.count == 3 && transfers.allSatisfy { $0.phase == .waiting }
         }
 
         await s.queue.setWifiOnly(false)
 
-        await eventually("3 episodes downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("3 episodes downloaded") {
+            let episodes = try await s.store.episodes(showId: 1)
             return episodes.filter(\.downloaded).count == 3
         }
 
         XCTAssertFalse(s.queue.wifiOnly)
-        XCTAssertFalse(try s.store.wifiOnly())
+        let saved = try await s.store.wifiOnly()
+        XCTAssertFalse(saved)
     }
 
     func testLeavingTheAppPausesAndReturningContinues() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.runner.setHolds(true)
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("episode 5 started") {
+        try await eventually("episode 5 started") {
             let started = await s.runner.started
             return started == [5]
         }
@@ -267,26 +258,26 @@ final class DownloadQueueTests: XCTestCase {
         let running = await s.runner.running
         XCTAssertEqual(running, 0)
 
-        let transfers = try s.store.transfers()
+        let transfers = try await s.store.transfers()
         XCTAssertEqual(transfers.count, 3)
         XCTAssertTrue(transfers.allSatisfy { $0.phase == .waiting && $0.wait == .appClosed && $0.attempts == 0 })
 
         await s.runner.setHolds(false)
         await s.queue.activate()
 
-        await eventually("3 episodes downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("3 episodes downloaded") {
+            let episodes = try await s.store.episodes(showId: 1)
             return episodes.filter(\.downloaded).count == 3
         }
     }
 
     func testACancelledDownloadStaysCancelled() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.runner.setHolds(true)
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("episode 5 started") {
+        try await eventually("episode 5 started") {
             let started = await s.runner.started
             return started == [5]
         }
@@ -294,8 +285,8 @@ final class DownloadQueueTests: XCTestCase {
         await s.queue.cancel(5)
         await s.runner.setHolds(false)
 
-        await eventually("episodes 4 and 3 downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("episodes 4 and 3 downloaded") {
+            let episodes = try await s.store.episodes(showId: 1)
             let downloaded = episodes.filter(\.downloaded)
             return downloaded.count == 2 && downloaded.allSatisfy { $0.id != 5 }
         }
@@ -305,30 +296,30 @@ final class DownloadQueueTests: XCTestCase {
         await s.queue.activate()
         try await Task.sleep(nanoseconds: 50_000_000)
 
-        let episodes = try s.store.episodes(showId: 1)
+        let episodes = try await s.store.episodes(showId: 1)
         let ep5 = episodes.first(where: { $0.id == 5 })
         XCTAssertFalse(ep5?.downloaded ?? true)
 
-        let transfers = try s.store.transfers()
+        let transfers = try await s.store.transfers()
         let t5 = transfers.first(where: { $0.episodeId == 5 })
         XCTAssertEqual(t5?.phase, .cancelled)
 
         await s.queue.download(5)
 
-        await eventually("episode 5 downloaded") {
-            let eps = try s.store.episodes(showId: 1)
+        try await eventually("episode 5 downloaded") {
+            let eps = try await s.store.episodes(showId: 1)
             return eps.first(where: { $0.id == 5 })?.downloaded == true
         }
     }
 
     func testAFailureDoesNotBlockTheOthersAndIsTriedAgainThreeTimes() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.runner.setProblem(.status(503))
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("3 failed transfers with attempts 1") {
-            let transfers = try s.store.transfers()
+        try await eventually("3 failed transfers with attempts 1") {
+            let transfers = try await s.store.transfers()
             return transfers.count == 3 && transfers.allSatisfy { $0.phase == .failed && $0.attempts == 1 }
         }
 
@@ -343,8 +334,8 @@ final class DownloadQueueTests: XCTestCase {
         for _ in 0..<3 {
             await s.queue.deactivate()
             await s.queue.activate()
-            await eventually("no transfers queued or downloading") {
-                let transfers = try s.store.transfers()
+            try await eventually("no transfers queued or downloading") {
+                let transfers = try await s.store.transfers()
                 return transfers.allSatisfy { $0.phase != .queued && $0.phase != .downloading }
             }
         }
@@ -352,14 +343,14 @@ final class DownloadQueueTests: XCTestCase {
         let started = await s.runner.started
         XCTAssertEqual(started.count, 9)
 
-        let transfers = try s.store.transfers()
+        let transfers = try await s.store.transfers()
         XCTAssertTrue(transfers.allSatisfy { $0.attempts == 3 })
 
         await s.runner.setProblem(nil)
         await s.queue.download(5)
 
-        await eventually("episode 5 downloaded") {
-            let eps = try s.store.episodes(showId: 1)
+        try await eventually("episode 5 downloaded") {
+            let eps = try await s.store.episodes(showId: 1)
             return eps.first(where: { $0.id == 5 })?.downloaded == true
         }
 
@@ -367,56 +358,83 @@ final class DownloadQueueTests: XCTestCase {
     }
 
     func testAnOlderEpisodeCanBeAskedFor() async throws {
-        let s = try setup()
+        let s = try await setup()
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("3 episodes downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("3 episodes downloaded") {
+            let episodes = try await s.store.episodes(showId: 1)
             return episodes.filter(\.downloaded).count == 3
         }
 
         await s.queue.download(1)
 
-        await eventually("episode 1 downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("episode 1 downloaded") {
+            let episodes = try await s.store.episodes(showId: 1)
             return episodes.first(where: { $0.id == 1 })?.downloaded == true
         }
     }
 
     func testUnfollowingFreesTheQueue() async throws {
-        let s = try setup(keepLatest: 1)
+        let s = try await setup(keepLatest: 1)
         await s.runner.setHolds(true)
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("episode 5 started") {
+        try await eventually("episode 5 started") {
             let started = await s.runner.started
             return started == [5]
         }
 
-        try s.store.unfollow(showId: 1)
+        try await s.store.unfollow(showId: 1)
         await s.queue.libraryChanged()
 
-        await eventually("running is 0 and transfers empty") {
+        try await eventually("running is 0 and transfers empty") {
             let running = await s.runner.running
             guard running == 0 else { return false }
-            let transfers = try s.store.transfers()
+            let transfers = try await s.store.transfers()
             return transfers.isEmpty
         }
     }
 
     func testInterruptedDownloadsRecoverAtLaunch() async throws {
-        let s = try setup()
-        try s.store.queueDownload(1)
-        try s.store.recordProgress(1, bytes: 3, validator: nil)
+        let s = try await setup()
+        let generation = try await s.store.queueDownload(1).generation
+        try await s.store.recordProgress(generation, bytes: 3, validator: nil)
 
         await s.queue.networkChanged(wifi)
         await s.queue.activate()
 
-        await eventually("episode 1 downloaded") {
-            let episodes = try s.store.episodes(showId: 1)
+        try await eventually("episode 1 downloaded") {
+            let episodes = try await s.store.episodes(showId: 1)
             return episodes.first(where: { $0.id == 1 })?.downloaded == true
         }
+    }
+
+    func testReturningWhileTheAppIsStillLeavingContinues() async throws {
+        let s = try await setup()
+        await s.runner.setHolds(true)
+        await s.queue.networkChanged(wifi)
+        await s.queue.activate()
+        try await eventually("episode 5 started") { await s.runner.started == [5] }
+        let leaving = Task { await s.queue.deactivate() }
+        await Task.yield()
+        await s.queue.activate()
+        await leaving.value
+        await s.runner.setHolds(false)
+        try await eventually("3 episodes downloaded") { s.finished.count == 3 && s.queue.transfers.isEmpty }
+    }
+
+    func testNothingStartsUntilRecoveryWorks() async throws {
+        let s = try await setup()
+        try FileManager.default.removeItem(at: s.files.folder)
+        await s.queue.networkChanged(wifi)
+        await s.queue.activate()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let started = await s.runner.started
+        XCTAssertEqual(started, [], "files can't be trusted before recovery")
+        try FileManager.default.createDirectory(at: s.files.folder, withIntermediateDirectories: true)
+        await s.queue.activate()
+        try await eventually("3 episodes downloaded") { s.finished.count == 3 }
     }
 }
