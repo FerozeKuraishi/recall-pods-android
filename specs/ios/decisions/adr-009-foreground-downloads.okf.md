@@ -39,6 +39,8 @@ sources:
 7. **Schema version 2** adds `transfers` and `settings`. Version 1 libraries are upgraded in one transaction.
 8. **One download at a time,** newest wanted episode first. A failure doesn't block the others. Failed downloads are tried again when the app opens, up to three times, or whenever the listener asks.
 9. **Cancelling is remembered** as a transfer in phase `cancelled`, so the episode stays in Latest but isn't fetched again until the listener asks.
+10. **Pausing starts in the background, not on interruption.** Control Center or a call banner makes the app inactive for a moment and doesn't stop a download. Leaving the app does, with a short background task so the last bytes are recorded.
+11. **Removing a download** blocks automatic fetching for that episode. Unfollowing cancels the show's downloads, deletes its files, then removes the show.
 
 ## Consequences
 

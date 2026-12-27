@@ -36,5 +36,6 @@ IOS-03A is done (`24d3636`). IOS-04C is done (`0037077`). IOS-04A and IOS-04B ar
 | IOS-05E · Screens for following | [App tests](./IOS-05E/brief-test.md) | [Screens](./IOS-05E/brief.md), [feedback](./IOS-05E/feedback1.md) |
 | IOS-06A · Network rule for downloads | [Rule tests](./IOS-06A/brief-test.md) | [Rule](./IOS-06A/brief.md) |
 | IOS-06D · Download queue | [Queue tests](./IOS-06D/brief-test.md) | [Queue](./IOS-06D/brief.md) |
+| IOS-06E · Download screens | [Status and app tests](./IOS-06E/brief-test.md) | [Status and screens](./IOS-06E/brief.md) |
 | IOS-04A · Move the Kotlin retention rules (deferred to IOS-WU-13) | [Android test](./IOS-04A/brief-test.md) | [Shared source](./IOS-04A/brief.md) |
 | IOS-04B · Connect the Swift adapter (deferred to IOS-WU-13) | [XCTest](./IOS-04B/brief-test.md) | [Swift bridge](./IOS-04B/brief.md) |

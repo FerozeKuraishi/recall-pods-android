@@ -197,6 +197,7 @@ flowchart LR
   * [x] A download stops when the network no longer qualifies, and resumes without counting a failure
   * [ ] Restarting the app leaves no lost or duplicate file
   * [ ] Screens pass in Simulator with a sample feed
+  * [ ] A download can be removed, and a show with downloads can be unfollowed
 
 ## 3. Gates
 
