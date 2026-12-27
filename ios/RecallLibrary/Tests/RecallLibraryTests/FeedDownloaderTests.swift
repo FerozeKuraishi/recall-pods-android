@@ -78,7 +78,8 @@ final class FeedDownloaderTests: XCTestCase {
     }
 
     func testCancellingStopsAFetchThatNeverAnswers() async throws {
-        let task = Task { try await self.downloader().read(FeedAddress("https://feeds.example/hang")) }
+        let (downloader, address) = (downloader(), try FeedAddress("https://feeds.example/hang"))
+        let task = Task { try await downloader.read(address) }
         try await Task.sleep(nanoseconds: 100_000_000)
         task.cancel()
         do {
