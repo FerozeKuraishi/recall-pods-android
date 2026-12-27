@@ -7,7 +7,7 @@ import CSQLite
 /// The few SQLite calls the library needs. Values are always bound, never pasted into SQL.
 final class Database {
     enum Value {
-        case int(Int64), text(String), null
+        case int(Int64), double(Double), text(String), null
         static func optional(_ text: String?) -> Value { text.map(Value.text) ?? .null }
     }
 
@@ -15,6 +15,7 @@ final class Database {
         fileprivate let statement: OpaquePointer
         func int(_ column: Int32) -> Int64 { sqlite3_column_int64(statement, column) }
         func optionalInt(_ column: Int32) -> Int64? { sqlite3_column_type(statement, column) == SQLITE_NULL ? nil : int(column) }
+        func double(_ column: Int32) -> Double { sqlite3_column_double(statement, column) }
         func text(_ column: Int32) -> String { optionalText(column) ?? "" }
         func optionalText(_ column: Int32) -> String? {
             guard let start = sqlite3_column_text(statement, column) else { return nil }
@@ -76,6 +77,7 @@ final class Database {
         let code: Int32
         switch value {
         case .int(let number): code = sqlite3_bind_int64(statement, index, number)
+        case .double(let number): code = sqlite3_bind_double(statement, index, number)
         case .null: code = sqlite3_bind_null(statement, index)
         case .text(var text):
             let copyNow = unsafeBitCast(-1, to: sqlite3_destructor_type.self) // SQLITE_TRANSIENT, a macro Swift can't import

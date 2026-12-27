@@ -81,7 +81,7 @@ final class TextIndexerTests: XCTestCase {
 
     func testAFailureIsTriedAgainOnlyWhenTheAppOpens() async throws {
         let s = try await setup()
-        for bad in [Result<String, any Error>.failure(FeedError.status(404)), .success("  \n"), .success("{\"segments\":[]}"), .success("<!DOCTYPE html><p>otters</p>")] {
+        for bad in [Result<String, any Error>.failure(FeedError.status(404)), .success("  \n"), .success("{\"segments\":[]}"), .success("[ {\"otters\": 1}]"), .success("<!DOCTYPE html><p>otters</p>")] {
             s.reader.set(bad)
             let before = s.reader.count
             s.indexer.appOpened()
@@ -93,6 +93,15 @@ final class TextIndexerTests: XCTestCase {
             let found = try await sources(s)
             XCTAssertEqual(found, [.showNotes])
         }
+    }
+
+    func testAPlainTranscriptMayStartWithABracket() async throws {
+        let s = try await setup()
+        s.reader.set(.success("[Music] The ferry leaves."))
+        s.indexer.appOpened()
+        await s.indexer.settle()
+        let found = try await sources(s)
+        XCTAssertEqual(found, [.transcript])
     }
 
     func testWaitingForTheNetworkIsNotAFailure() async throws {
@@ -121,7 +130,7 @@ final class TextIndexerTests: XCTestCase {
 
     // MARK: - Fetching
 
-    private func fetch(_ path: String, maxBytes: Int = 1000, gate: NetworkGate? = nil) async -> Result<String, NSError> {
+    private func fetch(_ path: String, maxBytes: Int = 1000, gate: NetworkGate? = nil) async -> Result<String, any Error> {
         let open = NetworkGate()
         open.set(facts: facts(wifi: true))
         let downloader = TranscriptDownloader(gate: gate ?? open, maxBytes: maxBytes) {
@@ -129,7 +138,7 @@ final class TextIndexerTests: XCTestCase {
             configuration.protocolClasses = [FakeServer.self]
             return configuration
         }
-        do { return .success(try await downloader.read(FeedAddress("https://feeds.example/\(path)"))) } catch { return .failure(error as NSError) }
+        do { return .success(try await downloader.read(FeedAddress("https://feeds.example/\(path)"))) } catch { return .failure(error) }
     }
 
     func testTheDownloaderReadsTextAndRefusesTheRest() async throws {

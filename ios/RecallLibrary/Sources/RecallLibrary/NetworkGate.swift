@@ -13,5 +13,6 @@ public final class NetworkGate: @unchecked Sendable {
 
     public func set(facts: NetworkFacts?) { lock.withLock { self.facts = facts } }
     public func set(wifiOnly: Bool) { lock.withLock { self.wifiOnly = wifiOnly } }
+    var isWifiOnly: Bool { lock.withLock { wifiOnly } }
     public var decision: NetworkDecision { lock.withLock { NetworkRule.decide(facts, wifiOnly: wifiOnly) } }
 }

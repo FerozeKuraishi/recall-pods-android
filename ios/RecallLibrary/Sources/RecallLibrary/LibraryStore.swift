@@ -22,7 +22,7 @@ public enum LibraryError: Error, Equatable {
 
 /// The saved library: followed shows and their episodes. One writer, one file.
 public actor LibraryStore {
-    static let schemaVersion: Int64 = 2
+    static let schemaVersion: Int64 = 3
     let db: Database
     /// In the player, also while paused. Its audio and its show can't be removed (IOS-ADR-010).
     var loadedEpisode: Int64?
@@ -45,6 +45,12 @@ public actor LibraryStore {
             try db.transaction {
                 for statement in Self.version2 { try db.run(statement) }
                 try db.run("PRAGMA user_version=2")
+            }
+        }
+        if version < 3 {
+            try db.transaction {
+                for statement in Self.version3 { try db.run(statement) }
+                try db.run("PRAGMA user_version=3")
             }
         }
         self.db = db
@@ -83,6 +89,16 @@ public actor LibraryStore {
             PRIMARY KEY(kind, owner_id))
         """,
         "CREATE TABLE settings(name TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    ]
+
+    private static let version3 = [
+        // AUTOINCREMENT, so that a search result can never point to newer text that took over its number.
+        """
+        CREATE TABLE chunks(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, episode_id INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE,
+            start_s REAL NOT NULL, text TEXT NOT NULL)
+        """,
+        "CREATE INDEX idx_chunks_episode ON chunks(episode_id, id)",
     ]
 
     // MARK: - Shows
@@ -149,13 +165,17 @@ public actor LibraryStore {
         try db.rows("SELECT \(Self.episodeColumns) FROM episodes WHERE show_id=? ORDER BY pub_ts DESC, id DESC", [.int(showId)], Self.episode)
     }
 
+    func episode(_ id: Int64) throws -> Episode? {
+        try db.rows("SELECT \(Self.episodeColumns) FROM episodes WHERE id=?", [.int(id)], Self.episode).first
+    }
+
     /// The home screen: what is on the phone or wanted next, newest first. Uses the retention rule itself (IOS-ADR-008).
     public func latest(now: Int64) throws -> [Episode] {
         var found: [Episode] = []
         for show in try shows() {
             let (states, wanted) = try wanted(by: show, now: now)
             for id in states.filter(\.downloaded).map(\.id) + wanted {
-                found += try db.rows("SELECT \(Self.episodeColumns) FROM episodes WHERE id=?", [.int(id)], Self.episode)
+                if let episode = try episode(id) { found.append(episode) }
             }
         }
         return found.sorted { ($0.pubTs, $0.id) > ($1.pubTs, $1.id) }
