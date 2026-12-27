@@ -70,6 +70,10 @@ struct DownloadControl: View {
         }
         .confirmationDialog("Remove this download?", isPresented: $isConfirming, titleVisibility: .visible) {
             Button("Remove from this phone", role: .destructive) {
+                if let current = player.current, current.id == episodeId {
+                    model.message = LibraryModel.Message(text: "Stop playback of this episode first.", isError: true)
+                    return
+                }
                 Task {
                     let removed = await queue.remove(episodeId)
                     if !removed {

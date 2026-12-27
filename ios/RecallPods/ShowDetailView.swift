@@ -65,6 +65,13 @@ struct ShowDetailView: View {
                 titleVisibility: .visible
             ) {
                 Button("Unfollow \(show.title)", role: .destructive) {
+                    if let current = player.current, current.episode.showId == show.id {
+                        model.message = LibraryModel.Message(
+                            text: "Stop playback of this show first.",
+                            isError: true
+                        )
+                        return
+                    }
                     Task {
                         let left = await queue.clear(showId: show.id)
                         if left > 0 {
