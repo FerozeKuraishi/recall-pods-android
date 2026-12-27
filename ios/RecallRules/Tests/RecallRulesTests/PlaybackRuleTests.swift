@@ -44,7 +44,7 @@ final class PlaybackRuleTests: XCTestCase {
         // MP3 without ID3 — MPEG frame sync
         XCTAssertEqual(AudioFileType.mime(of: [0xFF, 0xFB, 0x90, 0x00]), "audio/mpeg")
         XCTAssertEqual(AudioFileType.mime(of: [0xFF, 0xF3, 0, 0]), "audio/mpeg")
-        // AAC ADTS — MPEG sync + layer bits 01
+        // AAC ADTS: the same sync, but both layer bits are 0
         XCTAssertEqual(AudioFileType.mime(of: [0xFF, 0xF1, 0, 0]), "audio/aac")
         XCTAssertEqual(AudioFileType.mime(of: [0xFF, 0xF9, 0, 0]), "audio/aac")
         // MP4 / M4A
