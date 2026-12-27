@@ -1,0 +1,153 @@
+{
+  "rule": "rankText",
+  "version": 1,
+  "notes": "Written by hand. Never generate expected values from an implementation. expected holds the positions of the matching texts, best first. Equal scores keep the order of the texts.",
+  "cases": [
+    {
+      "id": "R1-topic",
+      "query": "How is renewable energy stored?",
+      "texts": [
+        "We talked about cooking pasta all afternoon",
+        "Grid batteries store renewable energy from wind and solar",
+        "The match ended in a draw"
+      ],
+      "limit": 5,
+      "expected": [
+        1
+      ]
+    },
+    {
+      "id": "R2-no-match",
+      "query": "zebra",
+      "texts": [
+        "river",
+        "bridge"
+      ],
+      "limit": 5,
+      "expected": []
+    },
+    {
+      "id": "R3-only-small-words",
+      "query": "what is the podcast about",
+      "texts": [
+        "the podcast is about a river"
+      ],
+      "limit": 5,
+      "expected": []
+    },
+    {
+      "id": "R4-ties-keep-order",
+      "query": "river",
+      "texts": [
+        "bridge",
+        "river",
+        "river"
+      ],
+      "limit": 5,
+      "expected": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "R5-limit",
+      "query": "river",
+      "texts": [
+        "river",
+        "river",
+        "river"
+      ],
+      "limit": 2,
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "R6-rare-word-first",
+      "query": "river otter",
+      "texts": [
+        "river bank",
+        "river bank",
+        "river otter"
+      ],
+      "limit": 5,
+      "expected": [
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "R7-short-text-first",
+      "query": "otter",
+      "texts": [
+        "otter seen once near old bridge",
+        "otter"
+      ],
+      "limit": 5,
+      "expected": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "R8-case-and-punctuation",
+      "query": "OTTER!",
+      "texts": [
+        "tea",
+        "An otter, swimming."
+      ],
+      "limit": 5,
+      "expected": [
+        1
+      ]
+    },
+    {
+      "id": "R9-accent",
+      "query": "caf\u00e9",
+      "texts": [
+        "tea",
+        "A caf\u00e9 by the river"
+      ],
+      "limit": 5,
+      "expected": [
+        1
+      ]
+    },
+    {
+      "id": "R10-combining-accent",
+      "query": "cafe\u0301",
+      "texts": [
+        "tea",
+        "cafe"
+      ],
+      "limit": 5,
+      "expected": [
+        1
+      ]
+    },
+    {
+      "id": "R11-single-letter",
+      "query": "x",
+      "texts": [
+        "x x x"
+      ],
+      "limit": 5,
+      "expected": []
+    },
+    {
+      "id": "R12-repeated-word-counts-once",
+      "query": "otter otter river",
+      "texts": [
+        "river",
+        "otter"
+      ],
+      "limit": 5,
+      "expected": [
+        0,
+        1
+      ]
+    }
+  ]
+}

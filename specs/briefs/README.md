@@ -40,5 +40,7 @@ IOS-03A is done (`24d3636`). IOS-04C is done (`0037077`). IOS-04A and IOS-04B ar
 | IOS-07A · Playback rules | [Rule tests](./IOS-07A/brief-test.md) | [Rules](./IOS-07A/brief.md) |
 | IOS-07D · Player screens | App tests by the reviewer | [Screens](./IOS-07D/brief.md) |
 | IOS-07E · Cleanup screens | App tests by the reviewer | [Screens](./IOS-07E/brief.md) |
+| IOS-08A · Transcripts and ranking | Shared cases by the reviewer | [Rules](./IOS-08A/brief.md) |
+| IOS-08D · Search screen | App test by the reviewer | [Screen](./IOS-08D/brief.md) |
 | IOS-04A · Move the Kotlin retention rules (deferred to IOS-WU-13) | [Android test](./IOS-04A/brief-test.md) | [Shared source](./IOS-04A/brief.md) |
 | IOS-04B · Connect the Swift adapter (deferred to IOS-WU-13) | [XCTest](./IOS-04B/brief-test.md) | [Swift bridge](./IOS-04B/brief.md) |

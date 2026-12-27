@@ -1,0 +1,136 @@
+{
+  "rule": "chunkTranscript",
+  "version": 1,
+  "notes": "Written by hand from the interface contract. Never generate expected values from an implementation. Reads SRT, WebVTT or plain text and groups it into pieces of about `target` UTF-16 units. startS is where a piece begins in seconds, 0 for text without times.",
+  "cases": [
+    {
+      "id": "T1-vtt-tags-and-hours",
+      "raw": "WEBVTT\n\n00:00:01.500 --> 00:00:04.000\nHello <v Ben>world</v>\n\n1:02:03.000 --> 1:02:05.250\nLater line\n",
+      "target": 1200,
+      "expected": [
+        {
+          "startS": 1.5,
+          "text": "Hello world Later line"
+        }
+      ]
+    },
+    {
+      "id": "T2-srt-windows-lines",
+      "raw": "1\r\n00:00:00,000 --> 00:00:02,000\r\nFirst\r\n\r\n2\r\n00:00:02,000 --> 00:00:05,000\r\nSecond\r\nline\r\n",
+      "target": 12,
+      "expected": [
+        {
+          "startS": 0,
+          "text": "First"
+        },
+        {
+          "startS": 2,
+          "text": "Second line"
+        }
+      ]
+    },
+    {
+      "id": "T3-plain-text",
+      "raw": "just words",
+      "target": 1200,
+      "expected": [
+        {
+          "startS": 0,
+          "text": "just words"
+        }
+      ]
+    },
+    {
+      "id": "T4-blank",
+      "raw": " \n ",
+      "target": 1200,
+      "expected": []
+    },
+    {
+      "id": "T5-malformed-cues",
+      "raw": "WEBVTT\n\nNOTE made by hand\n\n00:05.000 --> 00:06.000\n\n00:07.000 --> 00:09.5\nKept\n",
+      "target": 1200,
+      "expected": [
+        {
+          "startS": 7,
+          "text": "Kept"
+        }
+      ]
+    },
+    {
+      "id": "T6-exact-size-fits",
+      "raw": "WEBVTT\n\n00:00.000 --> 00:01.000\naaaa\n\n00:10.000 --> 00:11.000\nbbbb\n\n00:20.000 --> 00:21.000\ncccc\n",
+      "target": 9,
+      "expected": [
+        {
+          "startS": 0,
+          "text": "aaaa bbbb"
+        },
+        {
+          "startS": 20,
+          "text": "cccc"
+        }
+      ]
+    },
+    {
+      "id": "T7-one-long-cue",
+      "raw": "WEBVTT\n\n00:00.000 --> 00:01.000\naa\n\n00:10.000 --> 00:11.000\nbbbbbbbbbbbb\n\n00:20.000 --> 00:21.000\ncc\n",
+      "target": 5,
+      "expected": [
+        {
+          "startS": 0,
+          "text": "aa"
+        },
+        {
+          "startS": 10,
+          "text": "bbbbb"
+        },
+        {
+          "startS": 10,
+          "text": "bbbbb"
+        },
+        {
+          "startS": 10,
+          "text": "bb"
+        },
+        {
+          "startS": 20,
+          "text": "cc"
+        }
+      ]
+    },
+    {
+      "id": "T8-other-scripts",
+      "raw": "Caf\u00e9 cr\u00e8me \u5ddd",
+      "target": 1200,
+      "expected": [
+        {
+          "startS": 0,
+          "text": "Caf\u00e9 cr\u00e8me \u5ddd"
+        }
+      ]
+    },
+    {
+      "id": "T9-times-in-notes",
+      "raw": "The ferry. At 12:30 we stop.",
+      "target": 1200,
+      "expected": [
+        {
+          "startS": 0,
+          "text": "The ferry. At 12:30 we stop."
+        }
+      ]
+    },
+    {
+      "id": "T10-spaces-in-cue-lines",
+      "raw": "WEBVTT\n\n00:03.250 --> 00:04.000 align:start\n  one  \n two \n",
+      "target": 1200,
+      "expected": [
+        {
+          "startS": 3.25,
+          "text": "one two"
+        }
+      ]
+    }
+  ]
+}
