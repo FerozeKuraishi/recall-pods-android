@@ -218,6 +218,14 @@ flowchart LR
   * [x] Results disappear when their episode or text does
   * [x] The search screen passes in Simulator with a sample transcript
 
+### <a id="wu-24"></a>`POD-WU-24`: Find podcasts by name on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-23`](#wu-23)
+* **Scope:** Ticket 08E of [`IOS-WU-08`](./ios/build-plan.okf.md#wu-08). The Android app doesn't change.
+  * [ ] Words go to Apple only after a tap, and a feed link never does
+  * [ ] No match, a link and a failed search are explained differently
+  * [ ] The Add screen passes in Simulator with a made-up directory
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |

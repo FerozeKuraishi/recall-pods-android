@@ -42,8 +42,7 @@ final class AppShellUITests: XCTestCase {
         let field = app.textFields["Feed link"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "'Feed link' text field did not appear")
         field.tap()
-        field.typeText(link)
-        app.buttons["Follow"].tap()
+        field.typeText(link + "\n") // the keyboard can cover the button
     }
 
     private func tapButton(_ label: String, in app: XCUIApplication) {
@@ -345,5 +344,33 @@ final class AppShellUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "zebra\n")
         expect("No match. Try other words: only exact words are found.", in: app)
         shot("No match")
+    }
+
+    func testAShowIsFoundByNameAndFollowed() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        open("Add", in: app)
+        expect("Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.", in: app)
+        let field = app.textFields["Podcast name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not appear")
+        field.tap()
+        field.typeText("river\n")
+        expect("Shows found", in: app)
+        expect("Example Radio", in: app)
+        shot("Shows found")
+        tapButton("Follow River Journal", in: app)
+        expect("Following River Journal.", in: app)
+        XCTAssertTrue(app.buttons["Follow River Journal"].waitForNonExistence(timeout: 5), "It can be followed twice")
+        XCTAssertTrue(app.buttons["Follow Rivers at Night"].exists, "The other show is gone")
+
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "https://feeds.example/private\n")
+        expect("That is a link, so it wasn't sent. Paste it under Feed link.", in: app)
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "zebra\n")
+        expect("No open feed found. Some shows are exclusive to one app. Try another name, or paste the feed link.", in: app)
+
+        open("Shows", in: app)
+        expect("River Journal", in: app)
     }
 }

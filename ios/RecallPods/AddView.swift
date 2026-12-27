@@ -3,13 +3,59 @@ import SwiftUI
 
 struct AddView: View {
     let model: LibraryModel
+    @Environment(PodcastFinder.self) private var finder
+
     @State private var feedURL = ""
-    @FocusState private var isFocused: Bool
+    @State private var nameText = ""
+    @FocusState private var isFeedFocused: Bool
+    @FocusState private var isNameFocused: Bool
 
     var body: some View {
         Form {
+            if finder.isAvailable {
+                Section(
+                    header: Text("Find by name"),
+                    footer: Text("Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.")
+                ) {
+                    TextField("Podcast name", text: $nameText, prompt: Text("Name or topic"))
+                        .accessibilityLabel("Podcast name")
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                        .focused($isNameFocused)
+                        .onSubmit { search() }
+
+                    Button("Search") { search() }
+                        .disabled(nameText.trimmingCharacters(in: .whitespaces).isEmpty || finder.state == .searching)
+                }
+
+                switch finder.state {
+                case .idle:
+                    EmptyView()
+                case .searching:
+                    ProgressView("Searching…")
+                case .results(let shows):
+                    Section(header: Text("Shows found")) {
+                        ForEach(shows) { show in
+                            foundRow(show)
+                        }
+                    }
+                case .nothing:
+                    Text("No open feed found. Some shows are exclusive to one app. Try another name, or paste the feed link.")
+                        .foregroundStyle(.secondary)
+                case .isLink:
+                    Text("That is a link, so it wasn't sent. Paste it under Feed link.")
+                        .foregroundStyle(.secondary)
+                case .busy:
+                    Text("Apple's directory is busy. Try again in a minute.")
+                        .foregroundStyle(.secondary)
+                case .failed:
+                    Text("Apple's directory couldn't be reached. You can still paste a feed link.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section(
-                header: Text(AppTab.add.emptyTitle),
+                header: Text("Feed link"),
                 footer: Text(AppTab.add.emptyMessage)
             ) {
                 TextField("Feed link", text: $feedURL, prompt: Text("https://"))
@@ -19,7 +65,7 @@ struct AddView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .submitLabel(.go)
-                    .focused($isFocused)
+                    .focused($isFeedFocused)
                     .onSubmit { follow() }
 
                 Button("Follow") { follow() }
@@ -36,8 +82,41 @@ struct AddView: View {
         }
     }
 
+    @ViewBuilder
+    private func foundRow(_ show: FoundPodcast) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(show.title)
+                    .font(.headline)
+                if !show.author.isEmpty {
+                    Text(show.author)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if model.shows.contains(where: { $0.feedUrl == show.feedUrl }) {
+                Label("Following", systemImage: "checkmark")
+                    .foregroundStyle(.secondary)
+            } else {
+                Button("Follow") {
+                    Task { await model.follow(show.feedUrl) }
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Follow \(show.title)")
+                .disabled(model.isBusy)
+            }
+        }
+    }
+
+    private func search() {
+        isNameFocused = false
+        let trimmed = nameText.trimmingCharacters(in: .whitespaces)
+        Task { await finder.run(trimmed) }
+    }
+
     private func follow() {
-        isFocused = false
+        isFeedFocused = false
         Task {
             let result = await model.follow(feedURL)
             if result != nil {

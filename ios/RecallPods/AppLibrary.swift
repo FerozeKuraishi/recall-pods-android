@@ -2,7 +2,7 @@ import RecallLibrary
 import RecallRules
 import UIKit
 
-/// The open library with its downloads, player, cleanup and search, and how the app coming and going starts and pauses them (IOS-ADR-009).
+/// The open library with its downloads, player, cleanup and searches, and how the app coming and going starts and pauses them (IOS-ADR-009).
 @MainActor
 final class AppLibrary {
     let model: LibraryModel
@@ -10,6 +10,7 @@ final class AppLibrary {
     let player: Player
     let cleanup: Cleanup
     let search: Search
+    let finder: PodcastFinder
     private let indexer: TextIndexer
     private let lockScreen: LockScreen
     private let network: @MainActor () -> AsyncStream<NetworkFacts>
@@ -18,7 +19,8 @@ final class AppLibrary {
     private var backgroundTime = UIBackgroundTaskIdentifier.invalid
 
     init(store: LibraryStore, files: MediaFiles, reader: any FeedReading, gate: NetworkGate = NetworkGate(),
-         runner: any AudioRunning, transcripts: any TranscriptReading, network: @escaping @MainActor () -> AsyncStream<NetworkFacts>) {
+         runner: any AudioRunning, transcripts: any TranscriptReading, directory: any PodcastDirectory,
+         network: @escaping @MainActor () -> AsyncStream<NetworkFacts>) {
         let model = LibraryModel(store: store, reader: reader, now: RecallPodsApp.milliseconds)
         let search = Search(store: store)
         let indexer = TextIndexer(store: store, reader: transcripts, gate: gate, onChange: { await search.refresh() })
@@ -44,6 +46,7 @@ final class AppLibrary {
         lockScreen = LockScreen(player: player)
         self.queue = queue
         self.search = search
+        finder = PodcastFinder(directory: directory)
         self.indexer = indexer
         self.network = network
     }

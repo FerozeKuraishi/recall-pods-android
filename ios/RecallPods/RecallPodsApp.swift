@@ -14,6 +14,7 @@ struct RecallPodsApp: App {
                     .environment(library.player)
                     .environment(library.cleanup)
                     .environment(library.search)
+                    .environment(library.finder)
                     .task { await library.model.load() }
                     .task { await library.watchNetwork() }
                     .onChange(of: library.queue.wifiOnly) { library.wifiChoiceChanged() }
@@ -50,7 +51,7 @@ struct RecallPodsApp: App {
             let gate = NetworkGate()
             let runner = AudioDownloader(store: store, files: files, decision: { gate.decision }, now: milliseconds)
             return .success(AppLibrary(store: store, files: files, reader: FeedDownloader(), gate: gate, runner: runner,
-                                       transcripts: TranscriptDownloader(gate: gate), network: NetworkMonitor.facts))
+                                       transcripts: TranscriptDownloader(gate: gate), directory: AppleDirectory(), network: NetworkMonitor.facts))
         } catch {
             return .failure(error as? LibraryError ?? .cannotOpen)
         }

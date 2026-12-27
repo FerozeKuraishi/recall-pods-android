@@ -46,6 +46,6 @@ final class AppShellTests: XCTestCase {
     func testAddTabExplainsFeedLinks() {
         let tab = AppTab.add
         XCTAssertEqual(tab.emptyTitle, "Follow a podcast")
-        XCTAssertEqual(tab.emptyMessage, "Paste the address of its RSS feed. Searching by name isn't ready yet.")
+        XCTAssertEqual(tab.emptyMessage, "Paste the address of the show's RSS feed.")
     }
 }

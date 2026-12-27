@@ -6,9 +6,10 @@ import FoundationNetworking
 /// Fetches a feed or transcript into memory with no cookies, cache or saved passwords, over https only, up to a size limit.
 enum SmallFile {
     /// `mayContinue` is asked again whenever bytes arrive. When it says no, this throws `NetworkWait`.
+    /// With `sameHostOnly`, a redirect to another host is refused.
     /// Throws `FeedError` for the rest, or `CancellationError`.
     static func fetch(_ url: URL, maxBytes: Int, configuration settings: URLSessionConfiguration,
-                      mayContinue: @escaping @Sendable () -> Bool = { true }) async throws -> Data {
+                      sameHostOnly: Bool = false, mayContinue: @escaping @Sendable () -> Bool = { true }) async throws -> Data {
         settings.httpCookieStorage = nil
         settings.httpShouldSetCookies = false
         settings.urlCache = nil
@@ -16,7 +17,7 @@ enum SmallFile {
         settings.timeoutIntervalForRequest = 60
         settings.timeoutIntervalForResource = 300
 
-        let receiver = Receiver(maxBytes: maxBytes, mayContinue: mayContinue)
+        let receiver = Receiver(maxBytes: maxBytes, onlyHost: sameHostOnly ? url.host : nil, mayContinue: mayContinue)
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         let session = URLSession(configuration: settings, delegate: receiver, delegateQueue: queue)
@@ -38,11 +39,13 @@ private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Senda
     var continuation: CheckedContinuation<Data, any Error>?
     private let maxBytes: Int
     private var data = Data()
+    private let onlyHost: String?
     private let mayContinue: @Sendable () -> Bool
     private var refusal: (any Error)?
     private var hops = 0
 
-    init(maxBytes: Int, mayContinue: @escaping @Sendable () -> Bool) {
+    init(maxBytes: Int, onlyHost: String?, mayContinue: @escaping @Sendable () -> Bool) {
+        self.onlyHost = onlyHost
         self.maxBytes = maxBytes
         self.mayContinue = mayContinue
     }
@@ -55,7 +58,7 @@ private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Senda
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
         hops += 1
-        if FeedAddress.allowsRedirect(to: request.url, hop: hops) {
+        if FeedAddress.allowsRedirect(to: request.url, hop: hops), onlyHost == nil || request.url?.host == onlyHost {
             completionHandler(request)
         } else {
             refuse(FeedError.redirectRefused, task)

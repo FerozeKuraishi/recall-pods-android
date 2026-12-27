@@ -137,7 +137,7 @@ flowchart LR
 **Status** in progress. **Depends on** 07 and Gate 02. **Criteria** 01.3, 04.1, 05.1–2. **Decisions** ADR-001, ADR-004 and [ADR-012](./decisions/adr-012-search-on-the-phone.okf.md).
 
 - On 27 December 2026 the owner asked to start search before Gate 02, which needs a real iPhone. The gate stays open.
-- Tickets: [08A transcripts and ranking](../briefs/IOS-08A/) (Qwen), 08B saved text, paged search and stale results (frontier), 08C transcript download under the Wi-Fi rule (frontier), [08D search screen](../briefs/IOS-08D/) (Qwen), 08E finding podcasts by name (later, needs its own review of what is sent). A–C run in Docker. D needs a hosted Mac.
+- Tickets: [08A transcripts and ranking](../briefs/IOS-08A/) (Qwen), 08B saved text, paged search and stale results (frontier), 08C transcript download under the Wi-Fi rule (frontier), [08D search screen](../briefs/IOS-08D/) (Qwen), [08E finding podcasts by name](../briefs/IOS-08E/) (Qwen, [ADR-013](./decisions/adr-013-apple-directory.okf.md)). A–C run in Docker. D and the screen of E need a hosted Mac.
 
 - Qwen drafts transcript parsing, source labels, chunking, paged BM25 and a directory adapter against fakes. Frontier measures interop and verifies ranking, source identity, no-hit behavior and direct RSS with the provider removed.
 - **Exit** — synthetic search yields the same ordered IDs on both clients, tapping a cue seeks correctly, stale sources disappear. No directory calls in tests and no AI required.
