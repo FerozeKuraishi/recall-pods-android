@@ -213,10 +213,10 @@ flowchart LR
 * **Status:** `in-progress`
 * **Depends On:** [`POD-WU-22`](#wu-22)
 * **Scope:** [`IOS-WU-08`](./ios/build-plan.okf.md#wu-08) without finding new podcasts. The Android app gets shared tests, no code change.
-  * [ ] Both apps rank the same texts in the same order
-  * [ ] Show notes and transcripts are searchable, and transcripts follow the Wi-Fi rule
-  * [ ] Results disappear when their episode or text does
-  * [ ] The search screen passes in Simulator with a sample transcript
+  * [x] Both apps rank the same texts in the same order
+  * [x] Show notes and transcripts are searchable, and transcripts follow the Wi-Fi rule
+  * [x] Results disappear when their episode or text does
+  * [x] The search screen passes in Simulator with a sample transcript
 
 ## 3. Gates
 
