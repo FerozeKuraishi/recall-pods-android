@@ -34,6 +34,8 @@ Kotlin, Compose, minSdk 31, targetSdk 36, one Gradle module, no backend.
 | To change | Start in | Test |
 | :--- | :--- | :--- |
 | What downloads or gets deleted | `policy/Retention.kt`, `data/MemorySaver.kt` | `RetentionTest` |
+| Removing a show easily | `policy/ShowRemoval.kt`, `ui/Screens.kt` | `ShowRemovalTest` |
+| Picking specific or more episodes | `policy/EpisodePicker.kt`, `data/Sync.kt`, `ui/SpecificEpisodesDialog.kt` | `EpisodePickerTest` |
 | When downloads may run | `policy/DownloadPolicy.kt`, `policy/DownloadGate.kt` | `DownloadAndLogsTest`, `DownloadGateTest` |
 | Feed refresh | `data/Sync.kt`, `feed/FeedParser.kt` | `FeedParserTest` |
 | Answers and summaries | `ai/Features.kt`, `ai/PromptBudget.kt` | `PromptBudgetTest`, `TranscriptsTest` |

@@ -38,13 +38,14 @@ flowchart LR
     U10 --> U15["15 One-way packages"]
     U10 --> U16["16 R8 release"]
     U15 --> U17["17 iOS feasibility and reuse plan"] --> U18["18 iPhone rules"] --> U19["19 iPhone app shell"]
+    U16 --> U25["25 Easy show removal"] --> U26["26 Pick specific episodes"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
     U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19 done
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19,U25,U26 done
     class U11,U12,U14,U18,G1,G2 open
 ```
 
@@ -245,6 +246,26 @@ flowchart LR
   * [ ] Stop, failure or another server keeps the old summary and sends nothing more
   * [ ] The episode page passes in Simulator with a made-up server
 
+### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
+* **Status:** `completed`
+* **Depends On:** [`POD-WU-16`](#wu-16)
+* **Evidence:** [`POD-ADR-010`](./decisions/adr-010-direct-show-removal.okf.md), [`POD-REQ-12`](./product-spec.okf.md#req-12), `05c129c` (Red), `cdf1a39` (Green), [`ShowRemovalTest`](../app/src/test/java/app/recall/pods/ShowRemovalTest.kt), briefs [U1](./briefs/U1/brief-test.md)
+  * [x] `policy/ShowRemoval.kt` defines menu actions and playback-loaded guards (pure JVM rules)
+  * [x] `Shows` grid cards offer a `⋮` menu (`Choose download rule`, `Pick episodes`, `Remove show`)
+  * [x] `ShowDetail` shows a prominent **Remove show** button with delete icon sharing the same confirmation dialog and playback guard
+  * [x] `ShowRemovalTest` committed failing first, then passes without being modified by the code round
+  * [x] Signed R8 `7 (0.1.5)` smoke-tested on API 36 emulator (`ShowDetail` buttons, playback removal guard, `⋮` menu remove)
+
+### <a id="wu-26"></a>`POD-WU-26`: Pick specific or more episodes on Android
+* **Status:** `completed`
+* **Depends On:** [`POD-WU-25`](#wu-25)
+* **Evidence:** [`POD-ADR-011`](./decisions/adr-011-manual-episode-picks-protected.okf.md), [`POD-REQ-13`](./product-spec.okf.md#req-13), `5f82ed4` (Red), `a085bd3` (Green), [`EpisodePickerTest`](../app/src/test/java/app/recall/pods/EpisodePickerTest.kt), briefs [U2](./briefs/U2/brief-test.md)
+  * [x] `policy/EpisodePicker.kt` handles selectable IDs, `+3/+5 more` selection, title filtering, and manual download planning
+  * [x] `Sync.downloadEpisodes` enforces `DownloadGate`, indexes text, and marks finished picks protected (`kept = true`)
+  * [x] `SpecificEpisodesDialog` lets listeners search, pick specific episodes or `+3/+5 more`, and download them from `ShowDetail` or the `Shows` card `⋮` menu
+  * [x] `EpisodePickerTest` committed failing first, then passes without being modified by the code round
+  * [x] Signed R8 `7 (0.1.5)` smoke-tested on API 36 emulator (search filter, manual download, auto-protected `Protected` tag)
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |
@@ -266,3 +287,4 @@ flowchart LR
 | 2026-12-26 | Antigravity | 16 | Caught & fixed R8 `ComponentRegistrar.<init>()` stripping (`813326d`, `450b303`); Pixel 11 Pro 7/7 PASS (Gemini Nano Summarize/Ask, Playback, Storage/Wi-Fi/Policy/Logs, 0 crashes); bumped to `6 (0.1.4)` | Upload `6 (0.1.4)` `.aab` to Closed testing; LiteRT-LM `.litertlm` download/inference still untested on device |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 20 | iPhone follows a feed and saves the library | [Download and recover](./ios/build-plan.okf.md#wu-06) |
+| 2026-12-27 | `qwen4` (Basalt), Antigravity | 25–26 | Added `--engine basalt` (`d92368c`), `POD-WU-25` (`05c129c`, `cdf1a39`) and `POD-WU-26` (`5f82ed4`, `a085bd3`); bumped to `7 (0.1.5)`, signed R8 `.aab` (`29.7 MB`, `proguard.map` embedded), API 36 emulator 4/4 PASS (`CRASH_COUNT=0`) | Merge PR and upload `7 (0.1.5)` `.aab` to Closed testing (`alpha` + `community`) |

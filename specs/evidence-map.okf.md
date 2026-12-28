@@ -58,6 +58,8 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | `POD-REQ-09` | Send keys and episode text only to the server the listener chose | `ai/ServerPolicy.kt`, `ai/LocalHttpBackend.kt`, `ai/AiRuntime.kt` (`AiSession`) | `ServerPolicyTest` | `b08d534` / #3 |
 | `POD-REQ-10` | Keep private data out of logs; share them only after review | `diag/AppLogs.kt`, `diag/ErrorText.kt`, `ui/LogReportDialog.kt` | `DownloadAndLogsTest`, `ErrorEventsTest`, `LogReviewTest`, `RecoveryTest` | `c089f4f` / #8, `df590ef` / #10, `8c9be83` and `01a5523` / #11 |
 | `POD-REQ-11` | Report an AI response from inside the app | `ai/AiReport.kt`, `ui/ReportDialog.kt` | `ReportSendTest`, `UxHelpersTest` | `87f5f33` / #3 |
+| `POD-REQ-12` | Remove a show easily with playback safety | `policy/ShowRemoval.kt`, `ui/Screens.kt`, `ui/AppViewModel.kt`, `MainActivity.kt` | `ShowRemovalTest` | `05c129c`, `cdf1a39` (`POD-WU-25`) |
+| `POD-REQ-13` | Pick specific or more episodes after following a show | `policy/EpisodePicker.kt`, `data/Sync.kt`, `ui/SpecificEpisodesDialog.kt`, `ui/Screens.kt`, `ui/AppViewModel.kt` | `EpisodePickerTest` | `5f82ed4`, `a085bd3` (`POD-WU-26`) |
 
 ## 3. Decisions
 
@@ -72,6 +74,8 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | `POD-ADR-007` | Each AI job stays on one backend; keys are tied to an origin | `b08d534` | `ai/AiRuntime.kt`, `ai/ServerPolicy.kt`, `ServerPolicyTest` |
 | `POD-ADR-008` | Logs hold event codes, never free text | `c089f4f`, `8c9be83` | `diag/AppLogs.kt`, `DownloadAndLogsTest` |
 | `POD-ADR-009` | Packages depend in one direction | `2a24b64`, `359952b` | `ArchitectureTest`, [brief A1](./briefs/A1/brief.md) |
+| `POD-ADR-010` | Direct show removal from the Shows grid and show page | `05c129c`, `cdf1a39` | `policy/ShowRemoval.kt`, `ShowRemovalTest`, [brief U1](./briefs/U1/brief.md) |
+| `POD-ADR-011` | Separate manual episode picker with auto-protected downloads | `5f82ed4`, `a085bd3` | `policy/EpisodePicker.kt`, `EpisodePickerTest`, [brief U2](./briefs/U2/brief-policy-sync.md) |
 
 ## 4. Who wrote what
 
@@ -85,6 +89,7 @@ Sources: commit trailers, pull request descriptions, the briefs, and the owner's
 | First download setting and log email, `17d5358` | Gemini, according to RELEASE_PLAN.md | Reviewed in RELEASE_PLAN.md; reworked by L1–L4 and N1–N4 |
 | L1–L4, N1–N4, G1, G2, G4, #8–#13 | `qwen4:35b-a3b` through Ollama, from the [briefs](./briefs/README.md) | Claude Opus 5.5 reviewed every round, sent back or made fixes, built and tested |
 | These specs | Drafted by `qwen4:35b-a3b` | Checked against the code and rewritten by Claude Opus 5.6 |
+| `POD-WU-25`, `POD-WU-26` | `qwen4` through Basalt (`233–331 tok/s`), from [U1](./briefs/U1/brief.md) and [U2](./briefs/U2/brief-policy-sync.md) briefs | Supervised by Antigravity: `4/5` raw drafts compiled; `SpecificEpisodesDialog.kt` imports/layout and `Screens.kt` nullable `player` fixed during review |
 
 ## 5. Gaps
 

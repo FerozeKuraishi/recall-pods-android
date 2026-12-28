@@ -10,7 +10,9 @@ import app.recall.pods.model.Show
 import app.recall.pods.model.TextSource
 import app.recall.pods.policy.DownloadGate
 import app.recall.pods.policy.DownloadPolicy
+import app.recall.pods.policy.EpisodePicker
 import app.recall.pods.policy.NetworkDecision
+import app.recall.pods.policy.PickerCandidate
 import app.recall.pods.policy.WifiOnlyBlocked
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -83,6 +85,58 @@ object Sync {
             downloadEpisode(context, store, ep, gate)
         }
         indexText(store, store.episode(episodeId) ?: return@withLock, DownloadPolicy.canDownloadNow(context))
+    }
+
+    /** Download explicitly picked episodes under the lock, check DownloadGate, index text, and protect finished picks. */
+    suspend fun downloadEpisodes(
+        context: Context, showId: Long, episodeIds: Set<Long>,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+    ): SyncResult? = lock.withLock {
+        val store = Store.get(context)
+        val show = store.show(showId) ?: return@withLock null
+        val candidates = store.episodes(showId).map {
+            PickerCandidate(it.id, it.title, it.pubTs, it.downloaded, it.played, it.kept, it.autoDownloadBlocked)
+        }
+        val toDownload = EpisodePicker.planManualDownload(candidates, episodeIds)
+        var downloaded = 0; var skippedWifiOnly = 0; var failed = 0
+        var firstError: String? = null
+        var waitingFor: NetworkDecision? = null
+        val coroutineContext = currentCoroutineContext()
+        var networkAllowed = DownloadPolicy.canDownloadNow(context)
+        val gate = DownloadGate.forContext(context)
+        onProgress(0, toDownload.size)
+        for ((index, id) in toDownload.withIndex()) {
+            coroutineContext.ensureActive()
+            val ep = store.episode(id) ?: continue
+            try {
+                downloadEpisode(context, store, ep, gate) { _, _ ->
+                    coroutineContext.ensureActive()
+                    gate.check()
+                }
+                store.setKept(ep.id, true)
+                downloaded++
+                store.episode(ep.id)?.let { indexText(store, it, networkAllowed) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: WifiOnlyBlocked) {
+                skippedWifiOnly = toDownload.size - index
+                networkAllowed = false
+                waitingFor = e.reason
+                onProgress(index, toDownload.size)
+                break
+            }
+            catch (e: Exception) {
+                failed++
+                AppLogs.record("Sync", "episode_download_failed", e, ErrorText.statusOf(e))
+                if (firstError == null) firstError = ErrorText.describe(e)
+            }
+            onProgress(index + 1, toDownload.size)
+        }
+        SyncResult(
+            show.title, 0, downloaded, 0,
+            if (failed == 0) null else "$failed episode download(s) failed: $firstError",
+            skippedWifiOnly,
+            waitingFor = waitingFor,
+        )
     }
 
     suspend fun removeDownload(context: Context, episodeId: Long) = lock.withLock {
