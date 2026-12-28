@@ -85,7 +85,7 @@ struct SampleDirectory: PodcastDirectory {
     }
 }
 
-/// Writes the same answer to every question, a few words at a time. Any address except the sample one is unreachable.
+/// Writes the same answer to every question and the same summary of every episode, a few words at a time. Any address except the sample one is unreachable.
 struct SampleAnswers: AnswerServing {
     func models(_ access: ServerAccess) async throws -> [String] {
         guard access.address.label == "answers.example" else { throw AnswerError.unreachable }
@@ -94,12 +94,15 @@ struct SampleAnswers: AnswerServing {
     }
 
     func answer(_ access: ServerAccess, model: String, system: String, prompt: String) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { continuation in
+        let isSummary = prompt.hasPrefix("Summarize this episode")
+        let reply = isSummary ? "At the estuary, a kingfisher waits for the tide." : "The kingfisher waits on the old ferry post until the tide turns [1]."
+        let isSlow = prompt.contains(isSummary ? "slow bend" : "slowly")
+        return AsyncThrowingStream { continuation in
             let work = Task {
                 var text = ""
                 do {
-                    for word in "The kingfisher waits on the old ferry post until the tide turns [1].".split(separator: " ") {
-                        try await Task.sleep(for: .milliseconds(prompt.contains("slowly") ? 1500 : 100))
+                    for word in reply.split(separator: " ") {
+                        try await Task.sleep(for: .milliseconds(isSlow ? 1500 : 100))
                         text += (text.isEmpty ? "" : " ") + word
                         continuation.yield(text)
                     }

@@ -64,6 +64,7 @@ struct EpisodeDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                SummarySection(episodeId: episode.id)
                 if episode.description.isEmpty {
                     Text("No show notes.")
                         .foregroundStyle(.secondary)
