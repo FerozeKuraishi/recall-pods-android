@@ -69,6 +69,8 @@ Each rule sits in a function without Android types, so a JVM test can state it d
 | `POD-REQ-09` Server keys | [`AC-09.1`](./product-spec.okf.md#ac-09-1) | `ServerPolicy.target` with two local servers | `aKeyForServerANeverReachesServerB` |
 | `POD-REQ-10` Private logs | [`AC-10.1`](./product-spec.okf.md#ac-10-1) | `AppLogs.formatEvent` | `a log line never holds free text` |
 | `POD-REQ-11` Reports | [`AC-11.2`](./product-spec.okf.md#ac-11-2) | `AiReports.send` with a local server | `onlyA2xxCountsAsDelivered` |
+| `POD-REQ-12` Easy show removal | [`AC-12.1`](./product-spec.okf.md#ac-12-1), [`AC-12.2`](./product-spec.okf.md#ac-12-2) | `ShowRemoval.menuActions`, `blocker`, `blockerForShow` | `ShowRemovalTest` |
+| `POD-REQ-13` Pick specific episodes | [`AC-13.1`](./product-spec.okf.md#ac-13-1), [`AC-13.2`](./product-spec.okf.md#ac-13-2) | `EpisodePicker`, `Retention.plan` | `EpisodePickerTest` |
 
 Screens, the database and background playback have no such tests yet. See the [gaps](./test-spec.okf.md#3-gaps).
 

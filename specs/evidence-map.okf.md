@@ -58,6 +58,8 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | `POD-REQ-09` | Send keys and episode text only to the server the listener chose | `ai/ServerPolicy.kt`, `ai/LocalHttpBackend.kt`, `ai/AiRuntime.kt` (`AiSession`) | `ServerPolicyTest` | `b08d534` / #3 |
 | `POD-REQ-10` | Keep private data out of logs; share them only after review | `diag/AppLogs.kt`, `diag/ErrorText.kt`, `ui/LogReportDialog.kt` | `DownloadAndLogsTest`, `ErrorEventsTest`, `LogReviewTest`, `RecoveryTest` | `c089f4f` / #8, `df590ef` / #10, `8c9be83` and `01a5523` / #11 |
 | `POD-REQ-11` | Report an AI response from inside the app | `ai/AiReport.kt`, `ui/ReportDialog.kt` | `ReportSendTest`, `UxHelpersTest` | `87f5f33` / #3 |
+| `POD-REQ-12` | Remove a show easily with playback safety | `policy/ShowRemoval.kt`, `ui/Screens.kt`, `ui/AppViewModel.kt`, `MainActivity.kt` | `ShowRemovalTest` | Pending (`POD-WU-25`) |
+| `POD-REQ-13` | Pick specific or more episodes after following a show | `policy/EpisodePicker.kt`, `data/Sync.kt`, `ui/SpecificEpisodesDialog.kt`, `ui/Screens.kt`, `ui/AppViewModel.kt` | `EpisodePickerTest` | Pending (`POD-WU-26`) |
 
 ## 3. Decisions
 
@@ -72,6 +74,8 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | `POD-ADR-007` | Each AI job stays on one backend; keys are tied to an origin | `b08d534` | `ai/AiRuntime.kt`, `ai/ServerPolicy.kt`, `ServerPolicyTest` |
 | `POD-ADR-008` | Logs hold event codes, never free text | `c089f4f`, `8c9be83` | `diag/AppLogs.kt`, `DownloadAndLogsTest` |
 | `POD-ADR-009` | Packages depend in one direction | `2a24b64`, `359952b` | `ArchitectureTest`, [brief A1](./briefs/A1/brief.md) |
+| `POD-ADR-010` | Direct show removal from the Shows grid and show page | Pending (`POD-WU-25`) | `policy/ShowRemoval.kt`, `ShowRemovalTest` |
+| `POD-ADR-011` | Separate manual episode picker with auto-protected downloads | Pending (`POD-WU-26`) | `policy/EpisodePicker.kt`, `EpisodePickerTest` |
 
 ## 4. Who wrote what
 

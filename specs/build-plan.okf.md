@@ -38,6 +38,7 @@ flowchart LR
     U10 --> U15["15 One-way packages"]
     U10 --> U16["16 R8 release"]
     U15 --> U17["17 iOS feasibility and reuse plan"] --> U18["18 iPhone rules"] --> U19["19 iPhone app shell"]
+    U16 --> U25["25 Easy show removal"] --> U26["26 Pick specific episodes"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
     U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
@@ -45,7 +46,7 @@ flowchart LR
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
     class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19 done
-    class U11,U12,U14,U18,G1,G2 open
+    class U11,U12,U14,U18,U25,U26,G1,G2 open
 ```
 
 ## 2. Work units
@@ -225,6 +226,24 @@ flowchart LR
   * [ ] Words go to Apple only after a tap, and a feed link never does
   * [ ] No match, a link and a failed search are explained differently
   * [ ] The Add screen passes in Simulator with a made-up directory
+
+### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
+* **Status:** `pending`
+* **Depends On:** [`POD-WU-16`](#wu-16)
+* **Evidence:** [`POD-ADR-010`](./decisions/adr-010-direct-show-removal.okf.md), [`POD-REQ-12`](./product-spec.okf.md#req-12)
+  * [ ] `policy/ShowRemoval.kt` defines menu actions and playback-loaded guards (pure JVM rules)
+  * [ ] `Shows` grid cards offer a `⋮` menu (`Choose download rule`, `Pick episodes`, `Remove show`)
+  * [ ] `ShowDetail` shows a prominent **Remove show** button with delete icon sharing the same confirmation dialog and playback guard
+  * [ ] `ShowRemovalTest` committed failing first, then passes without being modified by the code round
+
+### <a id="wu-26"></a>`POD-WU-26`: Pick specific or more episodes on Android
+* **Status:** `pending`
+* **Depends On:** [`POD-WU-25`](#wu-25)
+* **Evidence:** [`POD-ADR-011`](./decisions/adr-011-manual-episode-picks-protected.okf.md), [`POD-REQ-13`](./product-spec.okf.md#req-13)
+  * [ ] `policy/EpisodePicker.kt` handles selectable IDs, `+3/+5 more` selection, title filtering, and manual download planning
+  * [ ] `Sync.downloadEpisodes` enforces `DownloadGate`, indexes text, and marks finished picks protected (`kept = true`)
+  * [ ] `SpecificEpisodesDialog` lets listeners search, pick specific episodes or `+3/+5 more`, and download them from `ShowDetail` or the `Shows` card `⋮` menu
+  * [ ] `EpisodePickerTest` committed failing first, then passes without being modified by the code round
 
 ## 3. Gates
 

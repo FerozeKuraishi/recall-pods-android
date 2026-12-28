@@ -229,14 +229,14 @@ flowchart LR
 
 | Package | Owns | Notable types |
 | :--- | :--- | :--- |
-| `ui` | Screens, navigation, messages, player connection | `AppViewModel`, `ModelActions` |
+| `ui` | Screens, navigation, messages, player connection | `AppViewModel`, `ModelActions`, `SpecificEpisodesDialog` |
 | `work` | Scheduling, retry and foreground work | `RefreshWorker`, `CleanupWorker`, `ModelDownloadWorker` |
 | `ai` | Backends, device fit, prompts, search ranking, reports | `LlmBackend`, `AiRuntime`, `Ask`, `Summarizer`, `CrashGuard` |
 | `play` | Media session, saved positions, who may load audio | `PlaybackService`, `mayLoadMedia` |
 | `data` | Database, feed sync, file cleanup | `Store`, `Sync`, `MemorySaver` |
 | `diag` | Local log, crash report, plain error messages | `AppLogs`, `ErrorText` |
 | `feed` | RSS and transcript parsing, HTTP, directory search, checked downloads | `FeedParser`, `Transcripts`, `Net` |
-| `policy` | Decisions about files and networks | `Retention`, `PlaybackFiles`, `DownloadPolicy`, `DownloadGate` |
+| `policy` | Decisions about files, shows, episode picking and networks | `Retention`, `ShowRemoval`, `EpisodePicker`, `PlaybackFiles`, `DownloadPolicy`, `DownloadGate` |
 | `model` | Data classes with no logic or Android types | `Show`, `Episode`, `Chunk` |
 
 `Sync` holds one lock around refresh, download, cleanup and unfollow, so they can't race over the same files.
