@@ -1,0 +1,666 @@
+{
+  "rule": "summaryText",
+  "version": 1,
+  "notes": "Worked out by hand from the limits, never taken from an implementation. Text is a list of pieces: t repeated n times, once without n. prompts are the finished prompts for the parts of a text. joins hold the prompt that makes one summary of several.",
+  "system": "You summarize podcast episodes. Be faithful to the text and do not add facts. Write 3 to 5 plain sentences, then a short bullet list of key topics. No preamble.",
+  "cases": [
+    {
+      "id": "S1-short-text-is-one-whole",
+      "title": [
+        {
+          "t": "The estuary"
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [
+        {
+          "t": "Boats stop here.\n"
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this episode \""
+          },
+          {
+            "t": "The estuary"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "Boats stop here.\n"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S2-7500-units-still-fit",
+      "title": [
+        {
+          "t": "T"
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [
+        {
+          "t": "a",
+          "n": 7500
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "a",
+            "n": 7500
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S3-one-more-makes-two-parts",
+      "title": [
+        {
+          "t": "T"
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [
+        {
+          "t": "a",
+          "n": 7501
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "a",
+            "n": 7500
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "a"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S4-six-of-eight-parts-from-start-to-end",
+      "title": [
+        {
+          "t": "T"
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [
+        {
+          "t": "a",
+          "n": 7500
+        },
+        {
+          "t": "b",
+          "n": 7500
+        },
+        {
+          "t": "c",
+          "n": 7500
+        },
+        {
+          "t": "d",
+          "n": 7500
+        },
+        {
+          "t": "e",
+          "n": 7500
+        },
+        {
+          "t": "f",
+          "n": 7500
+        },
+        {
+          "t": "g",
+          "n": 7500
+        },
+        {
+          "t": "h",
+          "n": 7500
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "a",
+            "n": 7500
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "b",
+            "n": 7500
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "c",
+            "n": 7500
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "e",
+            "n": 7500
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "f",
+            "n": 7500
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "h",
+            "n": 7500
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S5-long-title-is-cut-to-40-tokens",
+      "title": [
+        {
+          "t": "t",
+          "n": 200
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [
+        {
+          "t": "x"
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this episode \""
+          },
+          {
+            "t": "t",
+            "n": 120
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "x"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S6-tokens-limit-other-scripts",
+      "title": [
+        {
+          "t": "T"
+        }
+      ],
+      "contextTokens": 1536,
+      "text": [
+        {
+          "t": "水",
+          "n": 1000
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "水",
+            "n": 550
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "水",
+            "n": 450
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S7-a-long-title-leaves-less-room",
+      "title": [
+        {
+          "t": "t",
+          "n": 200
+        }
+      ],
+      "contextTokens": 1280,
+      "text": [
+        {
+          "t": "水",
+          "n": 403
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "t",
+            "n": 120
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "水",
+            "n": 402
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "t",
+            "n": 120
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "水"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S8-emoji-is-not-cut-in-half",
+      "title": [
+        {
+          "t": "T"
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [
+        {
+          "t": "a",
+          "n": 7499
+        },
+        {
+          "t": "😀b"
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "a",
+            "n": 7499
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "😀b"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S9-line-ends-and-joined-emoji-stay-whole-text",
+      "title": [
+        {
+          "t": "T"
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [
+        {
+          "t": "a",
+          "n": 7499
+        },
+        {
+          "t": "\r\n👩‍🚀é"
+        }
+      ],
+      "prompts": [
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "a",
+            "n": 7499
+          },
+          {
+            "t": "\r"
+          }
+        ],
+        [
+          {
+            "t": "Summarize this part of the episode \""
+          },
+          {
+            "t": "T"
+          },
+          {
+            "t": "\":\n\n"
+          },
+          {
+            "t": "\n👩‍🚀é"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "S10-no-text-no-parts",
+      "title": [
+        {
+          "t": "T"
+        }
+      ],
+      "contextTokens": 8192,
+      "text": [],
+      "prompts": []
+    }
+  ],
+  "joins": [
+    {
+      "id": "J1-parts-are-trimmed",
+      "contextTokens": 8192,
+      "parts": [
+        [
+          {
+            "t": " River.\n"
+          }
+        ],
+        [
+          {
+            "t": "Sea."
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "t": "These are summaries of consecutive parts of one episode. Merge them into one summary (3 to 5 sentences, then key topics). Do not mention parts or merging.\n\nRiver.\n\n---\n\nSea."
+        }
+      ]
+    },
+    {
+      "id": "J2-equal-shares-of-a-small-context",
+      "contextTokens": 1536,
+      "parts": [
+        [
+          {
+            "t": "a",
+            "n": 2000
+          }
+        ],
+        [
+          {
+            "t": "b",
+            "n": 2000
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "t": "These are summaries of consecutive parts of one episode. Merge them into one summary (3 to 5 sentences, then key topics). Do not mention parts or merging.\n\n"
+        },
+        {
+          "t": "a",
+          "n": 1587
+        },
+        {
+          "t": "\n\n---\n\n"
+        },
+        {
+          "t": "b",
+          "n": 1587
+        }
+      ]
+    },
+    {
+      "id": "J3-six-parts",
+      "contextTokens": 8192,
+      "parts": [
+        [
+          {
+            "t": "a",
+            "n": 4000
+          }
+        ],
+        [
+          {
+            "t": "b",
+            "n": 4000
+          }
+        ],
+        [
+          {
+            "t": "c",
+            "n": 4000
+          }
+        ],
+        [
+          {
+            "t": "d",
+            "n": 4000
+          }
+        ],
+        [
+          {
+            "t": "e",
+            "n": 4000
+          }
+        ],
+        [
+          {
+            "t": "f",
+            "n": 4000
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "t": "These are summaries of consecutive parts of one episode. Merge them into one summary (3 to 5 sentences, then key topics). Do not mention parts or merging.\n\n"
+        },
+        {
+          "t": "a",
+          "n": 3753
+        },
+        {
+          "t": "\n\n---\n\n"
+        },
+        {
+          "t": "b",
+          "n": 3753
+        },
+        {
+          "t": "\n\n---\n\n"
+        },
+        {
+          "t": "c",
+          "n": 3753
+        },
+        {
+          "t": "\n\n---\n\n"
+        },
+        {
+          "t": "d",
+          "n": 3753
+        },
+        {
+          "t": "\n\n---\n\n"
+        },
+        {
+          "t": "e",
+          "n": 3753
+        },
+        {
+          "t": "\n\n---\n\n"
+        },
+        {
+          "t": "f",
+          "n": 3753
+        }
+      ]
+    },
+    {
+      "id": "J4-emoji-is-not-cut-in-half",
+      "contextTokens": 1280,
+      "parts": [
+        [
+          {
+            "t": "😀",
+            "n": 300
+          }
+        ],
+        [
+          {
+            "t": "b"
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "t": "These are summaries of consecutive parts of one episode. Merge them into one summary (3 to 5 sentences, then key topics). Do not mention parts or merging.\n\n"
+        },
+        {
+          "t": "😀",
+          "n": 200
+        },
+        {
+          "t": "\n\n---\n\n"
+        },
+        {
+          "t": "b"
+        }
+      ]
+    }
+  ]
+}
