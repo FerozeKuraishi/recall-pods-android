@@ -23,7 +23,7 @@ struct SummarySection: View {
                     note("Written by AI. It can be wrong.")
                     if newText == nil {
                         Button("Report this summary") { report = ReportDraft(kind: .summary, output: text, model: page.model) }
-                            .font(.caption)
+                            .buttonStyle(.bordered)
                     }
                 }
                 switch connection.state {

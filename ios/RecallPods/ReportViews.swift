@@ -88,7 +88,7 @@ struct ReportView: View {
     private func actions(_ report: AnswerReport) -> some View {
         Section {
             if let draftLink = report.mailto(Self.supportAddress) {
-                Button("Email report") {
+                Button("Email report", systemImage: "envelope") {
                     openURL(draftLink) { isOpen in
                         show(isOpen ? "Your email app has the report. It is sent only when you send that email."
                             : "No email app opened. Share or copy the report instead.")
@@ -96,7 +96,7 @@ struct ReportView: View {
                 }
             }
             ShareLink("Share report", item: report.body, subject: Text(report.subject))
-            Button("Copy report") {
+            Button("Copy report", systemImage: "doc.on.doc") {
                 UIPasteboard.general.string = report.body
                 show("Copied. Nothing is sent until you send it yourself.")
             }
