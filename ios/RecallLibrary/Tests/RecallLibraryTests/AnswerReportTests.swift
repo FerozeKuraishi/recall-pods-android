@@ -60,6 +60,11 @@ final class AnswerReportTests: XCTestCase {
         XCTAssertEqual(values[1].last?.removingPercentEncoding.map { Array($0.utf8) }, Array(made.body.replacingOccurrences(of: "\n", with: "\r\n").utf8))
     }
 
+    func testEveryKindOfLineEndBecomesOneInTheDraft() throws {
+        let link = try XCTUnwrap(report(output: "a\r\nb\nc").mailto("help@pods.example"))
+        XCTAssertTrue(link.absoluteString.hasSuffix("AI%20response%3A%0D%0Aa%0D%0Ab%0D%0Ac"), link.absoluteString)
+    }
+
     func testWithoutARealAddressThereIsNoDraft() {
         for address in ["", " ", "help", "@pods.example", "help@", "a@b@c.example"] { XCTAssertNil(report().mailto(address), address) }
         XCTAssertEqual(report().mailto("a?cc=b@c.example")?.absoluteString.hasPrefix("mailto:a%3Fcc%3Db@c.example?subject="), true)
