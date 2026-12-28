@@ -74,17 +74,18 @@ enum AnswerText {
         "[\(number)] (\(PromptBudget.takeTokens(title, maxSourceTitleTokens)))\n"
     }
 
-    private static func excerptCharsForContext(_ contextTokens: Int) -> Int {
+    private static func maxUnits(_ contextTokens: Int) -> Int {
         if contextTokens <= 2048 { return 450 }
         if contextTokens <= 4096 { return 700 }
         return 900
     }
 
-    private static func buildPrompt(_ question: String, _ titledExcerpts: [(title: String, text: String)]) -> String {
-        var result = "Question: \(question)\n\nExcerpts:\n"
-        for (i, pair) in titledExcerpts.enumerated() {
+    /// Passage 0 gets number 1, like the sources on the screen.
+    static func prompt(_ plan: Plan) -> String {
+        var result = "Question: \(plan.question)\n\nExcerpts:\n"
+        for (i, passage) in plan.passages.enumerated() {
             if i > 0 { result += "\n\n" }
-            result += header(i + 1, pair.title) + pair.text
+            result += header(i + 1, passage.title) + passage.text
         }
         return result
     }
@@ -94,8 +95,8 @@ enum AnswerText {
         let q = PromptBudget.takeTokens(question.trimmingCharacters(in: .whitespacesAndNewlines), contextTokens / 5)
         if passages.isEmpty { return Plan(question: q, passages: []) }
         let available = contextTokens - PromptBudget.replyTokens(contextTokens) - PromptBudget.formatTokens
-            - PromptBudget.estimateTokens(system) - PromptBudget.estimateTokens(buildPrompt(q, []))
-        let maxChars = excerptCharsForContext(contextTokens)
+            - PromptBudget.estimateTokens(system) - PromptBudget.estimateTokens(prompt(Plan(question: q, passages: [])))
+        let maxChars = maxUnits(contextTokens)
         for k in stride(from: passages.count, through: 1, by: -1) {
             var headers = 0
             for i in 0..<k {
@@ -113,52 +114,19 @@ enum AnswerText {
         return Plan(question: q, passages: [])
     }
 
-    /// Passage 0 gets number 1, like the sources on the screen.
-    static func prompt(_ plan: Plan) -> String {
-        buildPrompt(plan.question, plan.passages.map { (title: $0.title, text: $0.text) })
-    }
+    /// Whole blocks first. A closing tag that is left over ends a block whose start the server didn't send.
+    private static let blocks = ["think", "thought"].map { regex("<\($0)>.*?</\($0)>") } + ["think", "thought"].map { regex("^.*?</\($0)>") }
+    /// A block that hasn't ended yet.
+    private static let openBlock = regex("<(think|thought)>.*")
 
-    private static let reThinkingClosed = try! NSRegularExpression(pattern: "(?is)<think>.*?```", options: [])
-    private static let reThoughtClosed = try! NSRegularExpression(pattern: "(?is)<thought>.*?</thought>", options: [])
-    private static let reThinkingOpen = try! NSRegularExpression(pattern: "(?is)^.*?```", options: [])
-    private static let reThoughtOpen = try! NSRegularExpression(pattern: "(?is)^.*?</thought>", options: [])
-
-    private static func replaceFirst(_ text: String, pattern: NSRegularExpression, replacement: String = "") -> String {
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        guard let match = pattern.firstMatch(in: text, options: [], range: range) else { return text }
-        return String(text.prefix(match.range.lowerBound)) + replacement + String(text[Range(match.range, in: text)!].upperBound...)
-    }
-
-    private static func replaceAll(_ text: String, pattern: NSRegularExpression, replacement: String = "") -> String {
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        return pattern.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: replacement)
-    }
-
-    private static func indexOf(_ text: String, _ needle: String) -> String.Index? {
-        text.range(of: needle, options: .caseInsensitive)?.lowerBound
+    private static func regex(_ pattern: String) -> NSRegularExpression {
+        try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) // fixed patterns, covered by tests
     }
 
     /// Removes the model's thinking. Safe on a reply that is still growing.
     static func clean(_ raw: String) -> String {
-        var s = raw
-        s = replaceFirst(s, pattern: reThinkingClosed)
-        s = replaceFirst(s, pattern: reThoughtClosed)
-        s = replaceFirst(s, pattern: reThinkingOpen)
-        s = replaceFirst(s, pattern: reThoughtOpen)
-        let openThinking = indexOf(s, "```")
-        let openThought = indexOf(s, "<thought>")
-        var openIdx: String.Index?
-        if let a = openThinking, let b = openThought {
-            openIdx = a < b ? a : b
-        } else {
-            openIdx = openThinking ?? openThought
-        }
-        let visible: String
-        if let idx = openIdx {
-            visible = String(s[..<idx])
-        } else {
-            visible = s
-        }
-        return visible.trimmingCharacters(in: .whitespacesAndNewlines)
+        (blocks + [openBlock]).reduce(raw) { text, pattern in
+            pattern.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        }.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

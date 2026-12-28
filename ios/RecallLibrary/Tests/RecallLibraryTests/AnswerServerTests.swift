@@ -38,11 +38,10 @@ final class AnswerServerTests: XCTestCase {
 
     // MARK: - Requests
 
-    private func server(_ log: Log) -> AnswerServer {
+    private func server() -> AnswerServer {
         AnswerServer(configuration: {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [FakeModels.self]
-            configuration.httpAdditionalHeaders = ["X-Test-Log": log.id]
             return configuration
         })
     }
@@ -51,22 +50,22 @@ final class AnswerServerTests: XCTestCase {
         ServerAccess(address: try ServerAddress("https://\(host).example"), key: key)
     }
 
-    private func ask(_ host: String, key: String? = nil, log: Log = Log()) async throws -> [String] {
+    private func ask(_ host: String, key: String? = nil) async throws -> [String] {
         var seen: [String] = []
-        for try await text in server(log).answer(try access(host, key: key), model: "m", system: "rules", prompt: "words") { seen.append(text) }
+        for try await text in server().answer(try access(host, key: key), model: "m", system: "rules", prompt: "words") { seen.append(text) }
         return seen
     }
 
-    private func assertFails(_ host: String, _ expected: AnswerError, log: Log = Log(), line: UInt = #line) async {
+    private func assertFails(_ host: String, _ expected: AnswerError, line: UInt = #line) async {
         do {
-            let seen = try await ask(host, key: "secret", log: log)
+            let seen = try await ask(host, key: "secret")
             XCTFail("\(host) gave \(seen)", line: line)
         } catch { XCTAssertEqual(error as? AnswerError, expected, host, line: line) }
     }
 
     func testAnAnswerGrowsAndEnds() async throws {
         let log = Log()
-        let seen = try await ask("stream", key: "secret", log: log)
+        let seen = try await ask("stream", key: "secret")
         XCTAssertEqual(seen.last, "A river 🌊 runs.")
         XCTAssertFalse(seen.contains { $0.contains("think") || $0.contains("Hm") || $0.isEmpty })
         let sent = log.requests
@@ -100,6 +99,7 @@ final class AnswerServerTests: XCTestCase {
         await assertFails("page", .unreadable)
         await assertFails("endless", .unreadable)
         await assertFails("offline", .unreachable)
+        await assertFails("status307", .redirected)
         await assertFails("status401", .refused)
         await assertFails("status403", .refused)
         await assertFails("status404", .notFound)
@@ -108,20 +108,22 @@ final class AnswerServerTests: XCTestCase {
         await assertFails("status500", .status(500))
     }
 
+    #if canImport(Darwin) // Linux doesn't pass a stubbed redirect to the delegate
     func testARedirectGetsNeitherKeyNorWords() async {
         let log = Log()
-        await assertFails("moved", .redirected, log: log)
-        await assertFails("movedport", .redirected, log: log)
+        await assertFails("moved", .redirected)
+        await assertFails("movedport", .redirected)
         do {
-            _ = try await server(log).models(try access("moved", key: "secret"))
+            _ = try await server().models(try access("moved", key: "secret"))
             XCTFail("Models came from another server")
         } catch { XCTAssertEqual(error as? AnswerError, .redirected) }
         XCTAssertEqual(Set(log.requests.map(\.host)), ["moved.example", "movedport.example"])
         XCTAssertFalse(log.requests.contains { $0.line.contains(":8443") })
     }
+    #endif
 
     func testStoppingEndsTheRequestWithoutAnAnswer() async throws {
-        let stream = server(Log()).answer(try access("hanging"), model: "m", system: "", prompt: "")
+        let stream = server().answer(try access("hanging"), model: "m", system: "", prompt: "")
         let reader = Task { () -> Bool in
             var isComplete = true
             do { for try await _ in stream {} } catch { isComplete = false }
@@ -137,39 +139,38 @@ final class AnswerServerTests: XCTestCase {
 
     func testModelsFromBothKindsOfServer() async throws {
         let log = Log()
-        let ollama = try await server(log).models(try access("tags", key: "secret"))
+        let ollama = try await server().models(try access("tags", key: "secret"))
         XCTAssertEqual(ollama, ["river:8b", "lake:4b"])
-        let other = try await server(log).models(try access("openai", key: "secret"))
+        let other = try await server().models(try access("openai", key: "secret"))
         XCTAssertEqual(other, ["river", "lake"])
         XCTAssertEqual(log.requests.map(\.line), ["GET https://tags.example/api/tags", "GET https://openai.example/api/tags", "GET https://openai.example/v1/models"])
         XCTAssertEqual(Set(log.requests.map(\.authorization)), ["Bearer secret"])
-        let none = try await server(log).models(try access("nomodels"))
+        let none = try await server().models(try access("nomodels"))
         XCTAssertEqual(none, [])
     }
 
     func testModelFailures() async throws {
         for (host, expected) in [("offline", AnswerError.unreachable), ("status401", .refused), ("status404", .notFound), ("page", .unreadable)] {
             do {
-                _ = try await server(Log()).models(try access(host))
+                _ = try await server().models(try access(host))
                 XCTFail(host)
             } catch { XCTAssertEqual(error as? AnswerError, expected, host) }
         }
     }
 }
 
-/// What the fake servers were sent.
-private final class Log: @unchecked Sendable {
+/// What the fake servers were sent since the last `Log()`. Tests in one class run one after another.
+private final class Log: Sendable {
     struct Request: Sendable { var line: String, host: String, authorization: String? }
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var all: [String: [Request]] = [:]
-    let id = UUID().uuidString
-    var requests: [Request] { Self.lock.withLock { Self.all[id] ?? [] } }
+    nonisolated(unsafe) private static var all: [Request] = []
+    init() { Self.lock.withLock { Self.all = [] } }
+    var requests: [Request] { Self.lock.withLock { Self.all } }
 
     static func add(_ request: URLRequest) {
-        let id = request.value(forHTTPHeaderField: "X-Test-Log") ?? ""
         let entry = Request(line: "\(request.httpMethod ?? "") \(request.url?.absoluteString ?? "")", host: request.url?.host ?? "",
                             authorization: request.value(forHTTPHeaderField: "Authorization"))
-        lock.withLock { all[id, default: []].append(entry) }
+        lock.withLock { all.append(entry) }
     }
 }
 
