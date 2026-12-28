@@ -2,7 +2,7 @@
 
 Usage: python -m unittest discover -s scripts/qwen -v
 """
-import subprocess, sys, tempfile, unittest
+import http.server, json, subprocess, sys, tempfile, threading, unittest
 from pathlib import Path
 
 RUNNER = Path(__file__).with_name("run_ticket.py")
@@ -95,6 +95,55 @@ class RunTicketTest(unittest.TestCase):
 
     def test_the_default_model_is_the_approved_one(self):
         self.assertIn('default="qwen4:35b-a3b"', RUNNER.read_text(encoding="utf-8"))
+
+    def test_basalt_engine_streams_openai_sse_and_disables_reasoning(self):
+        received = {}
+        sse_events = [
+            json.dumps({"choices": [{"delta": {"content": "===EDIT a.txt===\n<<<OLD\ntwo\n"}}]}),
+            json.dumps({"choices": [{"delta": {"content": ">>>NEW\nthree\n===END===\n"}}]}),
+            json.dumps({"choices": [], "usage": {"prompt_tokens": 120, "completion_tokens": 18}}),
+        ]
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                received["path"] = self.path
+                received["body"] = json.loads(self.rfile.read(length).decode("utf-8"))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for ev in sse_events:
+                    self.wfile.write(f"data: {ev}\n\n".encode("utf-8"))
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+
+            def log_message(self, format, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.handle_request, daemon=True)
+        thread.start()
+        try:
+            r = subprocess.run(
+                [sys.executable, str(RUNNER), str(self.repo), str(self.brief), str(self.out),
+                 "--engine", "basalt", "--url", f"http://127.0.0.1:{port}/v1/chat/completions",
+                 "--model", "qwen4", "--allow", "a.txt", "--", "a.txt"],
+                capture_output=True, text=True, timeout=60)
+        finally:
+            server.server_close()
+
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("/v1/chat/completions", received.get("path"))
+        body = received.get("body", {})
+        self.assertEqual("qwen4", body.get("model"))
+        self.assertEqual("none", body.get("reasoning_effort"))
+        self.assertIs(True, body.get("stream"))
+        self.assertEqual(0.15, body.get("temperature"))
+        self.assertEqual(16000, body.get("max_tokens"))
+        self.assertEqual("one\nthree\n", self.text())
+        self.assertIn("prompt 120 tokens", r.stdout)
+        self.assertIn("answer 18 tokens", r.stdout)
 
 
 if __name__ == "__main__":

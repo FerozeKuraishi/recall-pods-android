@@ -496,6 +496,22 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun removeDownload(ep: Episode, onDone: () -> Unit = {}) = remove(onDone) { Sync.removeDownload(app, ep.id) }
 
+    var loadedShowId by mutableStateOf<Long?>(null); private set
+
+    fun syncLoadedEpisode(episodeId: Long?) {
+        if (episodeId == null) {
+            loadedShowId = null
+            return
+        }
+        viewModelScope.launch {
+            val found = try {
+                withContext(Dispatchers.IO) { store.episode(episodeId)?.showId }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { null }
+            loadedShowId = found
+        }
+    }
+
     // ---- shows --------------------------------------------------------------------------------
 
     /** The text in the Add field. Kept here so it survives switching tabs. */
@@ -605,6 +621,36 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 postNotice("Episode choice saved. Some downloads could not finish: ${result.error}. Use Check now to retry.$wifiNote", isError = true)
             } else {
                 postInfo("${episodeSelectionLabel(keepLatest)} selected. ${count(result?.downloaded ?: 0, "episode")} downloaded.$wifiNote")
+            }
+        } finally { busy = null }
+    }
+
+    fun loadEpisodesForPicker(showId: Long, onLoaded: (List<Episode>) -> Unit) {
+        viewModelScope.launch {
+            val eps = try {
+                withContext(Dispatchers.IO) { store.episodes(showId) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                AppLogs.record("Picker", "picker_load_failed", e)
+                emptyList()
+            }
+            onLoaded(eps)
+        }
+    }
+
+    fun downloadSpecificEpisodes(show: Show, episodeIds: Set<Long>) = launchIO {
+        if (episodeIds.isEmpty()) return@launchIO
+        busy = "Downloading episodes for ${show.title}…"
+        try {
+            val result = Sync.downloadEpisodes(app, show.id, episodeIds) { done, total ->
+                busy = if (done < total) "Downloading ${show.title}: ${done + 1} of $total..." else "Finishing ${show.title}..."
+            }
+            val skipped = result?.skippedWifiOnly ?: 0
+            val wifiNote = DownloadPolicy.waitingNote(skipped, result?.waitingFor).let { if (it.isEmpty()) "" else " $it" }
+            if (result?.error != null) {
+                postNotice("Some picked downloads could not finish: ${result.error}.$wifiNote", isError = true)
+            } else {
+                postInfo("${count(result?.downloaded ?: 0, "picked episode")} downloaded and protected.$wifiNote")
             }
         } finally { busy = null }
     }

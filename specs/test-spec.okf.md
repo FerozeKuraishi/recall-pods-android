@@ -53,6 +53,8 @@ flowchart TB
 | <a id="tc-12"></a>`POD-TC-12` | [`POD-ADR-004`](./decisions/adr-004-ids-never-reused.okf.md) Ids | `EpisodeIdentityTest` | Freed ids aren't given out again, stale sources don't play | Database migrations |
 | <a id="tc-13"></a>`POD-TC-13` | [`POD-ADR-002`](./decisions/adr-002-crash-guard.okf.md) Crash guard | `CrashGuardTest`, `ModelOpenTest` | Crash, normal close, app update, replaced file | A real driver crash on a phone |
 | <a id="tc-14"></a>`POD-TC-14` | [`POD-ADR-009`](./decisions/adr-009-one-way-packages.okf.md) One-way packages | `ArchitectureTest` | Every import between packages, a rule for each package, no loops in the rules | Reflection |
+| <a id="tc-15"></a>`POD-TC-15` | [`POD-REQ-12`](./product-spec.okf.md#req-12) Easy show removal | `ShowRemovalTest` | Card menu actions and playback-loaded guard | Compose tap-through on device |
+| <a id="tc-16"></a>`POD-TC-16` | [`POD-REQ-13`](./product-spec.okf.md#req-13) Pick specific episodes | `EpisodePickerTest` | Selectable ids, `+3/+5 more`, title filter, manual download planning, retention protection | Compose tap-through and live batch download on device |
 
 Acceptance criteria and the test-first plan are in [tdd-plan.okf.md](./tdd-plan.okf.md).
 
@@ -67,6 +69,7 @@ Acceptance criteria and the test-first plan are in [tdd-plan.okf.md](./tdd-plan.
 | Marker words absent from logs, Logcat and job data | Emulator | #8, #11 |
 | Full Gemma 4 E2B download, resumed and checked | Emulator | #1 |
 | Gemini Nano set up and answering a question | Pixel 11 Pro | #5 |
+| Easy show removal (`⋮` menu, `Remove show`, playback guard) and **Pick episodes** (filter, download, auto-protect) | API 36 emulator, signed R8 `7 (0.1.5)` APK, made-up feed | `POD-WU-25`, `POD-WU-26` |
 
 A local model drove many of the emulator checks. It sometimes reported a pass that was wrong, so its results
 were compared with logs and screenshots.

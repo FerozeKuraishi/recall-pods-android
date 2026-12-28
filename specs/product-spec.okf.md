@@ -125,6 +125,14 @@ Streaming, search, feed checks and artwork aren't covered by the setting. Androi
 - <a id="ac-11-1"></a>**`POD-AC-11.1`** GIVEN a report, WHEN it is sent, THEN it has exactly six fields and never includes the listener's question as a field.
 - <a id="ac-11-2"></a>**`POD-AC-11.2`** GIVEN a failed send, WHEN it is retried, THEN it keeps the same report id. Only a 2xx answer counts as delivered.
 
+### <a id="req-12"></a>`POD-REQ-12`: Remove a show easily with playback safety
+- <a id="ac-12-1"></a>**`POD-AC-12.1`** GIVEN the listener is on the `Shows` grid or a show page, WHEN they open the card menu (`⋮`) or tap **Remove show**, THEN the same confirmation dialog opens without leaving the collection.
+- <a id="ac-12-2"></a>**`POD-AC-12.2`** GIVEN an episode of that show is loaded in the player, WHEN removal is requested, THEN removal is blocked until playback stops, and removing the show still removes any answer citing it (`POD-AC-05.3`).
+
+### <a id="req-13"></a>`POD-REQ-13`: Pick specific or more episodes after following a show
+- <a id="ac-13-1"></a>**`POD-AC-13.1`** GIVEN a followed show, WHEN the listener opens **Pick episodes**, THEN they can filter known episodes by title, check specific undownloaded episodes, or tap **+3 more** / **+5 more** without changing the show's automatic download rule.
+- <a id="ac-13-2"></a>**`POD-AC-13.2`** GIVEN picked episodes (including older, played, or previously removed episodes), WHEN the listener confirms download, THEN downloads run through `DownloadGate`, finished picks are marked protected so automatic cleanup keeps them, and their text is indexed for summaries and Ask.
+
 ## 5. Rules that always hold
 
 - <a id="inv-biz-01"></a>**`POD-INV-BIZ-01`** Protected audio and the loaded episode are never deleted automatically.
