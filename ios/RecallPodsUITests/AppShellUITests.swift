@@ -533,6 +533,8 @@ final class AppShellUITests: XCTestCase {
         app.staticTexts["The estuary"].firstMatch.tap()
         tapButton("Write a summary", in: app)
         XCTAssertTrue(app.buttons["Report this summary"].waitForExistence(timeout: 10), "The summary can't be reported")
+        XCTAssertTrue(app.buttons["Write it again"].waitForExistence(timeout: 5), "The summary did not finish")
+        XCTAssertGreaterThanOrEqual(app.buttons["Report this summary"].frame.height, app.buttons["Write it again"].frame.height, "It is harder to tap than the button below it")
         expect("Show notes", in: app)
         shot("Summary with a report button")
         open("Ask", in: app)
