@@ -5,7 +5,7 @@ code for its ticket. Each `feedback*.md` or `review*.md` is a
 review sent back after a round. The text is unedited. Briefs from 2026-12-23 were added to git a day later; A1 was committed before its code. Tickets are defined in [RELEASE_PLAN.md](../history/RELEASE_PLAN.md).
 
 [`scripts/qwen/run_ticket.py`](../../scripts/qwen/run_ticket.py) sends a brief and the named source files to the
-model. It applies the answer only if every edit matches exactly one place.
+model (`--engine ollama` default, or `--engine basalt` for OpenAI-compatible SSE at `http://127.0.0.1:8091/v1/chat/completions` with `reasoning_effort: "none"`). It applies the answer only if every edit matches exactly one place.
 
 | Ticket | Result | Files |
 | :--- | :--- | :--- |
@@ -21,6 +21,8 @@ model. It applies the answer only if every edit matches exactly one place.
 | G2 Granite 350M download | `2803db1` | [brief](./G2/brief.md), [edits brief](./G2/brief-edits.md), [test brief](./G2/brief-test.md) |
 | G4 Keep the working model | `26ca6d8` | [brief](./G4/brief.md), [test brief](./G4/brief-test.md) |
 | A1 One-way packages (`POD-WU-15`) | `2a24b64`, `359952b` | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
+| U1 Easy show removal (`POD-WU-25`, Basalt `qwen4`) | `05c129c`, `cdf1a39` | [test brief](./U1/brief-test.md), [brief](./U1/brief.md) |
+| U2 Pick specific/more episodes (`POD-WU-26`, Basalt `qwen4`) | `5f82ed4`, `a085bd3` | [test brief](./U2/brief-test.md), [policy & sync](./U2/brief-policy-sync.md), [UI](./U2/brief-ui.md) |
 | Spec drafts, 2026-12-24 | [specs/](../index.md) | [review](./SPECS/review.md) |
 
 ## Proposed iOS tickets
