@@ -367,6 +367,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = app.recall.pods;
+				RECALL_SUPPORT_EMAIL = "recallpodssupport@gmail.com";
 			};
 			name = Debug;
 		};
@@ -382,6 +383,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = app.recall.pods;
+				RECALL_SUPPORT_EMAIL = "recallpodssupport@gmail.com";
 			};
 			name = Release;
 		};

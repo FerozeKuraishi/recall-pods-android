@@ -44,6 +44,7 @@ public final class Answers {
         } catch { return state = .failed(.keyMissing) }
         let mine = number
         state = .waiting
+        self.model = target.model
         work = Task { await run(question, hits, target.access, model: target.model, mine) }
     }
 
@@ -68,6 +69,7 @@ public final class Answers {
         } catch {
             guard mine == number else { return }
             sources = []
+            self.model = nil
             state = .failed(error as? AnswerError ?? .unreachable)
         }
     }
@@ -87,6 +89,7 @@ public final class Answers {
         number += 1
         work?.cancel()
         sources = []
+        model = nil
         state = .idle
     }
 

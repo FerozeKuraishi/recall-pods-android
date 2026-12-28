@@ -22,7 +22,7 @@ public enum LibraryError: Error, Equatable {
 
 /// The saved library: followed shows and their episodes. One writer, one file.
 public actor LibraryStore {
-    static let schemaVersion: Int64 = 3
+    static let schemaVersion: Int64 = 4
     let db: Database
     /// In the player, also while paused. Its audio and its show can't be removed (IOS-ADR-010).
     var loadedEpisode: Int64?
@@ -51,6 +51,12 @@ public actor LibraryStore {
             try db.transaction {
                 for statement in Self.version3 { try db.run(statement) }
                 try db.run("PRAGMA user_version=3")
+            }
+        }
+        if version < 4 {
+            try db.transaction {
+                try db.run("ALTER TABLE episodes ADD COLUMN summary_model TEXT")
+                try db.run("PRAGMA user_version=4")
             }
         }
         self.db = db

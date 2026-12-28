@@ -53,64 +53,22 @@ public struct AnswerReport: Equatable, Sendable {
 
     /// What the listener reviews, and exactly what is emailed, shared or copied.
     public var body: String {
-        var result = ""
-        result += "Type: \(kind.rawValue)\n"
-        result += "Reason: \(reason.label) (\(reason.rawValue))\n"
-        result += "Model: \(model)\n"
-        result += "App version: \(appVersion)\n"
-        if !note.isEmpty {
-            result += "\n"
-            result += "Note:\n"
-            result += note + "\n"
-        }
-        result += "\n"
-        result += "AI response:\n"
-        result += output
-        return result
+        let start = "Type: \(kind.rawValue)\nReason: \(reason.label) (\(reason.rawValue))\nModel: \(model)\nApp version: \(appVersion)\n"
+        return start + (note.isEmpty ? "" : "\nNote:\n\(note)\n") + "\nAI response:\n\(output)"
     }
 
     /// Opens a draft in the listener's email app. Nil when the address isn't one.
     public func mailto(_ address: String) -> URL? {
-        let trimmed = address.trimmingCharacters(in: .whitespaces)
-        let parts = trimmed.components(separatedBy: "@")
-        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
-        let encodedSubject = Self.percentEncode(subject)
-        let encodedBody = Self.percentEncode(body.replacingOccurrences(of: "\n", with: "\r\n"))
-        var encodedAddress = ""
-        for scalar in trimmed.unicodeScalars {
-            if scalar == "@" {
-                encodedAddress += "@"
-            } else if Self.isUnreserved(scalar) {
-                encodedAddress.unicodeScalars.append(scalar)
-            } else {
-                for byte in String(scalar).utf8 {
-                    encodedAddress += String(format: "%%%02X", byte)
-                }
-            }
-        }
-        return URL(string: "mailto:\(encodedAddress)?subject=\(encodedSubject)&body=\(encodedBody)")
+        let parts = address.trimmingCharacters(in: .whitespaces).components(separatedBy: "@")
+        guard parts.count == 2, !parts.contains("") else { return nil }
+        let to = parts.map(Self.encoded).joined(separator: "@")
+        // Email drafts end lines with CR LF. Text that has those already must not get two.
+        let text = Self.encoded(body).replacingOccurrences(of: "%0D%0A", with: "%0A").replacingOccurrences(of: "%0A", with: "%0D%0A")
+        return URL(string: "mailto:\(to)?subject=\(Self.encoded(subject))&body=\(text)")
     }
 
-    private static func isUnreserved(_ scalar: Unicode.Scalar) -> Bool {
-        let v = scalar.value
-        if v >= 0x41 && v <= 0x5A { return true } // A-Z
-        if v >= 0x61 && v <= 0x7A { return true } // a-z
-        if v >= 0x30 && v <= 0x39 { return true } // 0-9
-        if scalar == "-" || scalar == "." || scalar == "_" || scalar == "~" { return true }
-        return false
-    }
+    /// Only these characters stay as they are, so nothing in the text can end or change a part of the link.
+    private static let plain = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
 
-    private static func percentEncode(_ text: String) -> String {
-        var result = ""
-        for scalar in text.unicodeScalars {
-            if isUnreserved(scalar) {
-                result.unicodeScalars.append(scalar)
-            } else {
-                for byte in String(scalar).utf8 {
-                    result += String(format: "%%%02X", byte)
-                }
-            }
-        }
-        return result
-    }
+    private static func encoded(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
 }

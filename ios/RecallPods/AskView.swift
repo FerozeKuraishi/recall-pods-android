@@ -8,6 +8,7 @@ struct AskView: View {
 
     @Environment(Search.self) private var search
     @State private var words = ""
+    @State private var report: ReportDraft?
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -26,6 +27,8 @@ struct AskView: View {
         .safeAreaInset(edge: .bottom) {
             MessageBar(model: model)
         }
+        // Not on the answer itself, which can go while its report is open.
+        .sheet(item: $report) { ReportView(draft: $0) }
         .task { await search.refresh() }
     }
 
@@ -59,7 +62,7 @@ struct AskView: View {
                 Text("The search didn't work. Try again.")
                     .foregroundStyle(.secondary)
             case .results(let hits):
-                AnswerSection(hits: hits)
+                AnswerSection(hits: hits, report: $report)
                 Section(header: Text("Best matches")) {
                     ForEach(hits) { hit in
                         SearchResultRow(hit: hit, model: model, queue: queue)

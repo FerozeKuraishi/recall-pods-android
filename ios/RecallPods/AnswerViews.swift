@@ -4,6 +4,8 @@ import SwiftUI
 /// The answer above the search results. Absent while AI is off.
 struct AnswerSection: View {
     let hits: [SearchHit]
+    /// Set when the listener wants to report the answer.
+    @Binding var report: ReportDraft?
     @Environment(Search.self) private var search
     @Environment(Answers.self) private var answers
     @Environment(AnswerConnection.self) private var connection
@@ -45,6 +47,7 @@ struct AnswerSection: View {
         case .done(let text):
             Text(text)
                 .textSelection(.enabled)
+            Button("Report this answer") { report = ReportDraft(kind: .answer, output: text, model: answers.model) }
         case .stopped:
             Text("Stopped. Nothing was kept.")
                 .foregroundStyle(.secondary)

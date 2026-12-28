@@ -4,6 +4,8 @@
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Recall Pods looks for a server on your home network only if you connect one for AI answers.</string>
+	<key>RecallSupportEmail</key>
+	<string>$(RECALL_SUPPORT_EMAIL)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
