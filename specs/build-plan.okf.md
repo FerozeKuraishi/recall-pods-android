@@ -227,7 +227,7 @@ flowchart LR
   * [x] No match, a link and a failed search are explained differently
   * [x] The Add screen passes in Simulator with a made-up directory
 
-### <a id="wu-25"></a>`POD-WU-25`: AI answers on iPhone
+### <a id="wu-28"></a>`POD-WU-28`: AI answers on iPhone
 * **Status:** `in-progress`
 * **Depends On:** [`POD-WU-24`](#wu-24)
 * **Scope:** Tickets 09A–09D of [`IOS-WU-09`](./ios/build-plan.okf.md#wu-09). The Android app gets shared tests, no code change.
@@ -239,7 +239,7 @@ flowchart LR
 
 ### <a id="wu-27"></a>`POD-WU-27`: Episode summaries on iPhone
 * **Status:** `in-progress`
-* **Depends On:** [`POD-WU-25`](#wu-25)
+* **Depends On:** [`POD-WU-28`](#wu-28)
 * **Scope:** Ticket 09E of [`IOS-WU-09`](./ios/build-plan.okf.md#wu-09). The Android app gets shared tests, no code change. Number 26 is left for the Android work that is under way.
   * [ ] Both apps cut long text into the same parts and write the same prompts
   * [ ] A summary is saved once, only when complete and for unchanged text

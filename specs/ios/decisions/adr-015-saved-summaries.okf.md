@@ -9,7 +9,7 @@ tags:
 aidlc:
   module_code: "IOS"
   phase: "architecture"
-  status: "proposed"
+  status: "accepted"
   decision_id: "IOS-ADR-015"
   date: "2026-12-28"
 generated:
@@ -24,7 +24,7 @@ sources:
 
 # IOS-ADR-015 · Summaries from the chosen server
 
-**Proposed** on 28 December 2026 for ticket 09E of [IOS-WU-09](../build-plan.okf.md#wu-09).
+**Accepted** by the owner on 28 December 2026. Proposed on 28 December 2026 for ticket 09E of [IOS-WU-09](../build-plan.okf.md#wu-09).
 
 ## Decision
 
