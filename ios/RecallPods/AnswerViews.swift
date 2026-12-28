@@ -100,7 +100,7 @@ struct AnswerSettingsView: View {
                         .disabled(isWorking)
                 }
             } footer: {
-                Text("Search works without AI. If you connect a server, it can write an answer from the passages that a search found.")
+                Text("Search works without AI. If you connect a server, it can write an answer from the passages that a search found, or a summary of an episode.")
             }
 
             Section {
@@ -158,7 +158,7 @@ struct AnswerSettingsView: View {
             } header: {
                 Text("Choose a model")
             } footer: {
-                Text("This turns AI answers on. Each time you tap Write an answer, the server receives your question, up to five passages from transcripts or show notes, and their episode titles. Its owner can read them. Audio and links are never sent.")
+                Text("This turns AI answers on. Each time you tap Write an answer, the server receives your question, up to five passages from transcripts or show notes, and their episode titles. Each time you tap Write a summary, it receives that episode's title and up to six parts of its transcript or show notes. Its owner can read them. Audio and links are never sent.")
             }
         case .badKey:
             note("That key can't be used. It may not contain spaces or special letters.")
@@ -215,6 +215,7 @@ enum AnswerWording {
         case .empty: "\(server) sent an empty answer."
         case .keyMissing: "The key for this server is no longer on this iPhone. Connect the server again under AI answers."
         case .outdated: "The text of an episode has changed. Search again."
+        case .notSaved: "That couldn't be saved. Check that this iPhone has free space, then try again."
         }
     }
 }

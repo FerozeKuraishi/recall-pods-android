@@ -9,7 +9,7 @@ tags:
 aidlc:
   module_code: "IOS"
   phase: "architecture"
-  status: "proposed"
+  status: "accepted"
   decision_id: "IOS-ADR-014"
   date: "2026-12-27"
 generated:
@@ -24,7 +24,7 @@ sources:
 
 # IOS-ADR-014 · Answers from one chosen server
 
-**Proposed** on 27 December 2026 for tickets 09A–09D of [IOS-WU-09](../build-plan.okf.md#wu-09). It fills in [ADR-004](./adr-004-optional-ai.okf.md).
+**Accepted** by the owner on 28 December 2026. Proposed on 27 December 2026 for tickets 09A–09D of [IOS-WU-09](../build-plan.okf.md#wu-09). It fills in [ADR-004](./adr-004-optional-ai.okf.md).
 
 ## Decision
 

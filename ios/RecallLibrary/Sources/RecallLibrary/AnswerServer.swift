@@ -21,8 +21,10 @@ public enum AnswerError: Error, Equatable, Sendable {
     case empty
     /// The saved key is gone, for example on a restored phone.
     case keyMissing
-    /// A passage changed since the search.
+    /// A passage or an episode's text changed meanwhile.
     case outdated
+    /// The phone couldn't save a finished summary.
+    case notSaved
 }
 
 /// Writes answers. Tests and the debug sample replace it.

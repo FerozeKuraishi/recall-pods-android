@@ -424,4 +424,58 @@ final class AppShellUITests: XCTestCase {
         tapButton("Turn off AI answers", in: again)
         expect("AI answers are off", in: again)
     }
+
+    func testAnEpisodeIsSummarizedByTheServer() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        open("Latest", in: app)
+        expectDownloaded(in: app)
+        app.staticTexts["The estuary"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Protect from cleanup"].waitForExistence(timeout: 5), "The episode did not open")
+        XCTAssertFalse(app.buttons["Write a summary"].exists, "AI must be off at first")
+
+        open("Ask", in: app)
+        tapButton("AI answers", in: app)
+        let address = app.textFields["Server address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 5), "The address field did not appear")
+        address.tap()
+        address.typeText("answers.example\n")
+        app.secureTextFields["Server key"].typeText("sample\n")
+        expect("Choose a model", in: app)
+        shot("What the server receives")
+        tapButton("Use river-small", in: app)
+        XCTAssertTrue(app.buttons["Turn off AI answers"].waitForExistence(timeout: 5), "The server was not saved")
+
+        open("Latest", in: app)
+        expect("Sends this episode's title and transcript to answers.example.", in: app)
+        shot("Before a summary")
+        tapButton("Write a summary", in: app)
+        expect("At the estuary, a kingfisher waits for the tide.", in: app)
+        expect("Written by AI. It can be wrong.", in: app)
+        XCTAssertTrue(app.buttons["Write it again"].waitForExistence(timeout: 5), "The summary did not finish")
+        shot("Summary")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.staticTexts["A long, slow bend through the water meadows"].firstMatch.tap()
+        expect("Sends this episode's title and show notes to answers.example. It has no transcript.", in: app)
+        tapButton("Write a summary", in: app)
+        tapButton("Stop", in: app)
+        expect("Stopped. Nothing was saved.", in: app)
+
+        // The summary outlives a restart and turning AI off.
+        app.terminate()
+        let again = launch("keep")
+        open("Latest", in: again)
+        again.staticTexts["The estuary"].firstMatch.tap()
+        expect("At the estuary, a kingfisher waits for the tide.", in: again)
+        open("Ask", in: again)
+        tapButton("AI answers", in: again)
+        tapButton("Turn off AI answers", in: again)
+        expect("AI answers are off", in: again)
+        open("Latest", in: again)
+        expect("At the estuary, a kingfisher waits for the tide.", in: again)
+        XCTAssertFalse(again.buttons["Write it again"].exists, "AI is off")
+    }
 }

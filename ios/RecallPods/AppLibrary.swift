@@ -2,7 +2,7 @@ import RecallLibrary
 import RecallRules
 import UIKit
 
-/// The open library with its downloads, player, cleanup, searches and answers, and how the app coming and going starts and pauses them (IOS-ADR-009).
+/// The open library with its downloads, player, cleanup, searches, answers and summaries, and how the app coming and going starts and pauses them (IOS-ADR-009).
 @MainActor
 final class AppLibrary {
     let model: LibraryModel
@@ -13,6 +13,7 @@ final class AppLibrary {
     let finder: PodcastFinder
     let connection: AnswerConnection
     let answers: Answers
+    let summaries: Summaries
     private let indexer: TextIndexer
     private let lockScreen: LockScreen
     private let network: @MainActor () -> AsyncStream<NetworkFacts>
@@ -26,7 +27,18 @@ final class AppLibrary {
          network: @escaping @MainActor () -> AsyncStream<NetworkFacts>) {
         let model = LibraryModel(store: store, reader: reader, now: RecallPodsApp.milliseconds)
         let search = Search(store: store)
-        let indexer = TextIndexer(store: store, reader: transcripts, gate: gate, onChange: { await search.refresh() })
+        let connection = AnswerConnection(store: store, server: answerServer, secrets: secrets)
+        let answers = Answers(store: store, server: answerServer, connection: connection)
+        let summaries = Summaries(store: store, server: answerServer, connection: connection)
+        connection.onChange = {
+            answers.clear()
+            summaries.clear()
+        }
+        search.onChange = { answers.clear() }
+        let indexer = TextIndexer(store: store, reader: transcripts, gate: gate, onChange: {
+            await search.refresh()
+            await summaries.refresh()
+        })
         let queue = DownloadQueue(store: store, files: files, gate: gate, runner: runner, now: RecallPodsApp.milliseconds,
                                   onFinish: {
                                       await model.load()
@@ -36,6 +48,7 @@ final class AppLibrary {
             await queue?.libraryChanged()
             indexer.update()
             await search.refresh()
+            await summaries.refresh()
         }
         // Sample libraries play real files too, so there is only one engine.
         let player = Player(store: store, files: files, engine: SystemAudioEngine(), now: RecallPodsApp.milliseconds,
@@ -50,12 +63,9 @@ final class AppLibrary {
         self.queue = queue
         self.search = search
         finder = PodcastFinder(directory: directory)
-        let connection = AnswerConnection(store: store, server: answerServer, secrets: secrets)
-        let answers = Answers(store: store, server: answerServer, connection: connection)
-        connection.onChange = { answers.clear() }
-        search.onChange = { answers.clear() }
         self.connection = connection
         self.answers = answers
+        self.summaries = summaries
         self.indexer = indexer
         self.network = network
     }
@@ -84,6 +94,7 @@ final class AppLibrary {
     func leftFront() {
         isInFront = false
         answers.stop()
+        summaries.stop()
         endBackgroundTime()
         backgroundTime = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTime() }
         let mine = backgroundTime

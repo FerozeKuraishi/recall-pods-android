@@ -3,7 +3,7 @@ import XCTest
 @testable import RecallLibrary
 
 /// Says what the test tells it to, and remembers what it was sent.
-private final class FakeAnswers: AnswerServing, @unchecked Sendable {
+final class FakeAnswers: AnswerServing, @unchecked Sendable {
     struct Sent: Equatable, Sendable { var access: ServerAccess, model: String, prompt: String }
     private let lock = NSLock()
     private var sentSoFar: [Sent] = []
@@ -34,7 +34,7 @@ private final class FakeAnswers: AnswerServing, @unchecked Sendable {
     func finish(_ number: Int = 0, _ error: (any Error)? = nil) { lock.withLock { open[number] }.finish(throwing: error) }
 }
 
-private final class FakeSecrets: SecretStoring, @unchecked Sendable {
+final class FakeSecrets: SecretStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var keys: [String: String] = [:]
     var fails = false
