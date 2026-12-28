@@ -51,5 +51,7 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [011 · Ask before cleaning up](./decisions/adr-011-ask-before-cleanup.okf.md)
 - [012 · Search saved text on the phone](./decisions/adr-012-search-on-the-phone.okf.md)
 - [013 · Find podcasts in Apple's directory](./decisions/adr-013-apple-directory.okf.md)
+- [014 · Answers from one chosen server](./decisions/adr-014-one-answer-server.okf.md)
+- [015 · Summaries from the chosen server](./decisions/adr-015-saved-summaries.okf.md)
 
 Return to the [repository specs](../index.md).
