@@ -20,6 +20,9 @@ struct AskView: View {
         }
         .navigationTitle("Search your episodes")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            NavigationLink { AnswerSettingsView() } label: { Label("AI answers", systemImage: "sparkles") }
+        }
         .safeAreaInset(edge: .bottom) {
             MessageBar(model: model)
         }
@@ -56,6 +59,7 @@ struct AskView: View {
                 Text("The search didn't work. Try again.")
                     .foregroundStyle(.secondary)
             case .results(let hits):
+                AnswerSection(hits: hits)
                 Section(header: Text("Best matches")) {
                     ForEach(hits) { hit in
                         SearchResultRow(hit: hit, model: model, queue: queue)
@@ -80,6 +84,7 @@ struct SearchResultRow: View {
 
     @Environment(Search.self) private var search
     @Environment(Player.self) private var player
+    @Environment(Answers.self) private var answers
 
     private var playFromMs: Int64? { queue.status(of: hit.episode.id) == .saved ? hit.startMs : nil }
 
@@ -88,6 +93,11 @@ struct SearchResultRow: View {
             EpisodeDetailView(episode: hit.episode, showTitle: hit.showTitle, model: model, queue: queue)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
+                if let place = answers.sources.firstIndex(where: { $0.id == hit.id }) {
+                    Text("[\(place + 1)]")
+                        .font(.caption.bold())
+                        .accessibilityLabel("Passage \(place + 1) in the answer")
+                }
                 Text(hit.episode.title)
                     .font(.headline)
                 Text("\(hit.showTitle) · \(hit.source.label)")

@@ -21,7 +21,8 @@ enum SampleLibrary {
         let facts = NetworkFacts(usable: true, wifi: isWifi, cellular: !isWifi, wired: false, otherTransport: false, expensive: !isWifi, constrained: false)
         return AppLibrary(store: store, files: files, reader: SampleReader(), gate: gate,
                           runner: SampleRunner(store: store, files: files, gate: gate, folder: LibraryLocation.audioFolder(name)),
-                          transcripts: SampleTranscripts(), directory: SampleDirectory(), network: { AsyncStream { $0.yield(facts) } })
+                          transcripts: SampleTranscripts(), directory: SampleDirectory(),
+                          answerServer: SampleAnswers(), secrets: Keychain(service: "sample-answer-server"), network: { AsyncStream { $0.yield(facts) } })
     }
 }
 
@@ -81,6 +82,32 @@ struct SampleDirectory: PodcastDirectory {
         guard case .name(let name) = request, name.localizedCaseInsensitiveContains("river") else { return [] }
         return [FoundPodcast(title: "River Journal", author: "Example Radio", feedUrl: SampleLibrary.address),
                 FoundPodcast(title: "Rivers at Night", author: "Lake Audio", feedUrl: "https://feeds.example/night")]
+    }
+}
+
+/// Writes the same answer to every question, a few words at a time. Any address except the sample one is unreachable.
+struct SampleAnswers: AnswerServing {
+    func models(_ access: ServerAccess) async throws -> [String] {
+        guard access.address.label == "answers.example" else { throw AnswerError.unreachable }
+        guard access.key == "sample" else { throw AnswerError.refused }
+        return ["river-small", "river-large"]
+    }
+
+    func answer(_ access: ServerAccess, model: String, system: String, prompt: String) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            let work = Task {
+                var text = ""
+                do {
+                    for word in "The kingfisher waits on the old ferry post until the tide turns [1].".split(separator: " ") {
+                        try await Task.sleep(for: .milliseconds(prompt.contains("slowly") ? 1500 : 100))
+                        text += (text.isEmpty ? "" : " ") + word
+                        continuation.yield(text)
+                    }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { _ in work.cancel() }
+        }
     }
 }
 
