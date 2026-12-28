@@ -29,7 +29,7 @@ Use [Android's column definitions](../data-schema.okf.md#2-tables) as the refere
 SQLite integers hold signed 64-bit IDs, epoch milliseconds and positions in milliseconds. Flags are 0 or 1.
 Duration from RSS is in seconds. Timestamps for transcript cues are fractional seconds. Store times in UTC.
 
-**What exists now.** Version 1 creates `shows`, `episodes` and `id_counters` ([ADR-008](./decisions/adr-008-library-package.okf.md)). Version 2 adds `transfers` and `settings` ([ADR-009](./decisions/adr-009-foreground-downloads.okf.md)). Version 3 adds `chunks`, whose IDs are never reused ([ADR-012](./decisions/adr-012-search-on-the-phone.okf.md)).
+**What exists now.** Version 1 creates `shows`, `episodes` and `id_counters` ([ADR-008](./decisions/adr-008-library-package.okf.md)). Version 2 adds `transfers` and `settings` ([ADR-009](./decisions/adr-009-foreground-downloads.okf.md)). Version 3 adds `chunks`, whose IDs are never reused ([ADR-012](./decisions/adr-012-search-on-the-phone.okf.md)). Version 4 adds `episodes.summary_model` ([ADR-016](./decisions/adr-016-reviewed-reports.okf.md)).
 The store refuses to unfollow while any episode has audio. The app removes those files first, and keeps the show if one can't be deleted.
 Removing a download by hand sets `auto_download_blocked` first, then deletes the file, then clears `audio_key`. A crash in between leaves a missing file, which the next launch notices, and never fetches it again.
 
@@ -39,7 +39,7 @@ Removing a download by hand sets `auto_download_blocked` first, then deletes the
 | --- | --- |
 | `shows` | `id` PK, unique `feed_url`, `title`, `author`, nullable `art_url`, `keep_latest` default 3 (−1 all, 0 none), `auto_delete` default 1, `added_at` |
 | `episodes` | `id` PK, `show_id` FK, `guid`, `title`, `pub_ts`, `audio_url`, `duration_s`, `description`, nullable `art_url` and `transcript_url`. Unique `(show_id,guid)`. Index `(show_id,pub_ts DESC,id DESC)` |
-| Episode state on the same row | `played`, nullable `played_at`, `position_ms`, `kept`, nullable `audio_key` and `downloaded_at`, `auto_download_blocked`, `text_source`, `text_revision`, nullable `summary`. Derive indexed text from chunks. No transcription job |
+| Episode state on the same row | `played`, nullable `played_at`, `position_ms`, `kept`, nullable `audio_key` and `downloaded_at`, `auto_download_blocked`, `text_source`, `text_revision`, nullable `summary` and `summary_model`. Derive indexed text from chunks. No transcription job |
 | `chunks` | `id` PK, `episode_id` FK, `start_s`, `text`. Index `(episode_id,id)` for seek paging. Source is NONE, SHOW_NOTES or FEED_TRANSCRIPT on the episode |
 | `id_counters` | `name` PK for shows and episodes, `last_id`. In the insert transaction allocate `max(last_id, tableMax, 0) + 1` and advance the counter. Never reset on deletion. Abort on overflow |
 | `transfers` | `kind` and `owner_id` composite key, `generation`, `phase`, `bytes`, nullable `validator`, `attempts` and `wait_code`. At most one active generation per key. Resolve the address from current records. Discard invalidated work |
@@ -48,7 +48,7 @@ Removing a download by hand sets `auto_download_blocked` first, then deletes the
 Enable foreign keys on every connection, cascading shows → episodes → chunks. Delete associated transfer records explicitly.
 Use prepared statements. Update chunks, source and revision in one transaction. Replace text only when the source content changes.
 The chosen server is three `settings` rows: `ai_address`, `ai_model` and `ai_needs_key`. Without them AI is off.
-A summary is written to `episodes.summary` once, and only while the ID, show, GUID and `text_revision` it was made from still match.
+A summary is written to `episodes.summary` once, together with its model in `summary_model`, and only while the ID, show, GUID and `text_revision` it was made from still match.
 Keep Ask answers transient. Resolve citations by show, episode, GUID and revision before use. Save summaries conditionally on the same identity.
 Serialize schema upgrades, test from each shipped version with interrupted migration and preserve the old database on failure.
 Refuse a newer unsupported schema without resetting it.
