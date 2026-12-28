@@ -48,4 +48,23 @@ final class AppShellTests: XCTestCase {
         XCTAssertEqual(tab.emptyTitle, "Follow a podcast")
         XCTAssertEqual(tab.emptyMessage, "Paste the address of the show's RSS feed.")
     }
+
+    func testTheKeychainKeepsOneKeyPerServer() throws {
+        let keychain = Keychain(service: "test-\(UUID().uuidString)"), other = Keychain(service: "test-other")
+        defer { try? keychain.deleteAll() }
+        XCTAssertNil(try keychain.key(for: "https://a.example:443"))
+        try keychain.deleteAll() // nothing to delete is fine
+        try keychain.save("first", for: "https://a.example:443")
+        XCTAssertEqual(try keychain.key(for: "https://a.example:443"), "first")
+        XCTAssertNil(try keychain.key(for: "https://a.example:8443"))
+        XCTAssertNil(try other.key(for: "https://a.example:443"))
+        try keychain.save("second", for: "https://b.example:443")
+        XCTAssertNil(try keychain.key(for: "https://a.example:443"), "the old server's key is still there")
+        try keychain.deleteAll()
+        XCTAssertNil(try keychain.key(for: "https://b.example:443"))
+    }
+
+    func testTheLocalNetworkQuestionIsExplained() {
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSLocalNetworkUsageDescription"))
+    }
 }
