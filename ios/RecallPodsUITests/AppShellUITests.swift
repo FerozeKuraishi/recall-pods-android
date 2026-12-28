@@ -478,4 +478,71 @@ final class AppShellUITests: XCTestCase {
         expect("At the estuary, a kingfisher waits for the tide.", in: again)
         XCTAssertFalse(again.buttons["Write it again"].exists, "AI is off")
     }
+
+    func testABadSummaryAndAnswerCanBeReported() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        open("Latest", in: app)
+        expectDownloaded(in: app)
+        open("Ask", in: app)
+        tapButton("AI answers", in: app)
+        let address = app.textFields["Server address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 5), "The address field did not appear")
+        address.tap()
+        address.typeText("answers.example\n")
+        app.secureTextFields["Server key"].typeText("sample\n")
+        tapButton("Use river-small", in: app)
+        XCTAssertTrue(app.buttons["Turn off AI answers"].waitForExistence(timeout: 5), "The server was not saved")
+        app.navigationBars.buttons["Search your episodes"].tap()
+
+        // An answer: a reason, a note, the whole report, then a copy.
+        let field = app.textFields["Words to find"]
+        field.tap()
+        field.typeText("kingfisher post\n")
+        tapButton("Write an answer", in: app)
+        tapButton("Report this answer", in: app)
+        expect("Choose a reason to see the report.", in: app)
+        XCTAssertFalse(app.buttons["Copy report"].exists, "There is nothing to copy yet")
+        tapButton("Wrong or misleading", in: app)
+        let note = app.descendants(matching: .any)["Anything else? (optional)"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "The note field did not appear")
+        note.tap()
+        note.typeText("It was a heron")
+        shot("Report reasons")
+        app.swipeUp()
+        let start = "Type: answer\nReason: Wrong or misleading (INACCURATE)\nModel: river-small\nApp version: "
+        let whole = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@ AND label ENDSWITH %@", start,
+            "\n\nNote:\nIt was a heron\n\nAI response:\n", "The kingfisher waits on the old ferry post until the tide turns [1].")).firstMatch
+        XCTAssertTrue(whole.waitForExistence(timeout: 5), "The report is not shown in full")
+        XCTAssertFalse(whole.label.contains("kingfisher post"), "The question must not be in the report")
+        shot("Report")
+        app.swipeUp()
+        tapButton("Copy report", in: app)
+        expect("Copied. Nothing is sent until you send it yourself.", in: app)
+        // A simulator has no email app.
+        tapButton("Email report", in: app)
+        expect("No email app opened. Share or copy the report instead.", in: app)
+        shot("Report without an email app")
+        tapButton("Close", in: app)
+        XCTAssertTrue(app.buttons["Report this answer"].waitForExistence(timeout: 5), "The answer is gone")
+
+        // A saved summary, also with AI off.
+        open("Latest", in: app)
+        app.staticTexts["The estuary"].firstMatch.tap()
+        tapButton("Write a summary", in: app)
+        XCTAssertTrue(app.buttons["Report this summary"].waitForExistence(timeout: 10), "The summary can't be reported")
+        expect("Show notes", in: app)
+        shot("Summary with a report button")
+        open("Ask", in: app)
+        tapButton("AI answers", in: app)
+        tapButton("Turn off AI answers", in: app)
+        open("Latest", in: app)
+        tapButton("Report this summary", in: app)
+        tapButton("Something else", in: app)
+        app.swipeUp()
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Type: summary\nReason: Something else (OTHER)\nModel: river-small\n")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "The report must name the model that wrote the summary")
+    }
 }

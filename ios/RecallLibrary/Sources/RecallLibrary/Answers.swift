@@ -14,6 +14,8 @@ public final class Answers {
     public private(set) var state = State.idle
     /// The passages that were sent. The first is number 1 in the answer.
     public private(set) var sources: [SearchHit] = []
+    /// The model that is writing or wrote the answer.
+    public private(set) var model: String?
 
     /// Large enough for five passages, small enough for common servers. The same as on Android.
     nonisolated static let contextTokens = 8192

@@ -237,6 +237,9 @@ final class AnswersTests: XCTestCase {
         s.server.finish(1)
         await s.answers.settle()
         XCTAssertEqual(s.answers.state, .done("They like boats [1]."))
+        XCTAssertEqual(s.answers.model, "river", "a report must be able to name it")
+        s.answers.clear()
+        XCTAssertNil(s.answers.model)
     }
 
     func testFailuresKeepNoHalfAnswer() async throws {

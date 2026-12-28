@@ -212,10 +212,11 @@ final class SearchTextTests: XCTestCase {
     func testAVersion2LibraryIsUpgradedAndItsDownloadsBecomeSearchable() async throws {
         let s = try await setup()
         try await s.store.execute("DROP TABLE IF EXISTS chunks")
+        try await s.store.execute("ALTER TABLE episodes DROP COLUMN summary_model")
         try await s.store.execute("PRAGMA user_version=2")
         let upgraded = try LibraryStore(path: s.path)
         let version = try await upgraded.number("PRAGMA user_version")
-        XCTAssertEqual(version, 3)
+        XCTAssertEqual(version, 4)
         let added = try await upgraded.indexNotes()
         XCTAssertEqual(added, 2)
     }

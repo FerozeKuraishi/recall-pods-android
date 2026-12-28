@@ -85,7 +85,7 @@ final class SummariesTests: XCTestCase {
         s.server.finish()
         await s.summaries.settle()
         XCTAssertEqual(s.summaries.state(of: s.boats), .idle)
-        XCTAssertEqual(s.summaries.pages[s.boats], .init(saved: "They like boats.", source: .showNotes))
+        XCTAssertEqual(s.summaries.pages[s.boats], .init(saved: "They like boats.", model: "river", source: .showNotes))
         let saved = try await s.store.summary(s.boats), count = try await saves(s)
         XCTAssertEqual(saved, "They like boats.")
         XCTAssertEqual(count, 1)
@@ -121,11 +121,34 @@ final class SummariesTests: XCTestCase {
         let s = try await setup()
         try await saveOld(s, s.boats)
         try await begin(s, s.boats)
-        XCTAssertEqual(s.summaries.pages[s.boats]?.saved, "Old.")
+        XCTAssertEqual(s.summaries.pages[s.boats], .init(saved: "Old.", model: nil, source: .showNotes), "who wrote it is not known")
         s.server.say("New.")
         s.server.finish()
         await s.summaries.settle()
-        XCTAssertEqual(s.summaries.pages[s.boats]?.saved, "New.")
+        XCTAssertEqual(s.summaries.pages[s.boats], .init(saved: "New.", model: "river", source: .showNotes))
+
+        await s.connection.check(address: "https://b.example", key: "")
+        await s.connection.turnOn(model: "lake")
+        await s.summaries.refresh()
+        XCTAssertEqual(s.summaries.pages[s.boats]?.model, "river", "another model is selected now, but it didn't write this")
+    }
+
+    func testAVersion3LibraryKeepsItsSummaries() async throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".db").path
+        addTeardownBlock { try? FileManager.default.removeItem(atPath: path) }
+        var old: LibraryStore? = try LibraryStore(path: path)
+        try await old!.follow(feedUrl: "https://feeds.example/river", feed: ParsedFeed(title: "River", episodes: [
+            ParsedEpisode(guid: "a", title: "Boats", pubTs: 9, audioUrl: "https://a.example/0.mp3"),
+        ]), now: 1)
+        try await old!.execute("UPDATE episodes SET summary='Old.'")
+        try await old!.execute("ALTER TABLE episodes DROP COLUMN summary_model")
+        try await old!.execute("PRAGMA user_version=3")
+        old = nil
+        let store = try LibraryStore(path: path)
+        let version = try await store.number("PRAGMA user_version"), id = try await store.number("SELECT id FROM episodes")
+        XCTAssertEqual(version, 4)
+        let page = try await store.summaryPage(id)
+        XCTAssertEqual(page, .init(saved: "Old.", model: nil, source: .none))
     }
 
     // MARK: - Nothing to send
@@ -278,11 +301,11 @@ final class SummariesTests: XCTestCase {
         let found = try await s.store.summaryInput(s.boats), input = try XCTUnwrap(found)
         for change in ["guid='z'", "text_revision=5"] {
             try await s.store.execute("UPDATE episodes SET \(change) WHERE id=\(s.boats)")
-            let isCurrent = try await s.store.isCurrent(input), isSaved = try await s.store.saveSummary("New.", for: input)
+            let isCurrent = try await s.store.isCurrent(input), isSaved = try await s.store.saveSummary("New.", by: "river", for: input)
             XCTAssertFalse(isCurrent || isSaved, change)
             try await s.store.execute("UPDATE episodes SET guid='a', text_revision=0 WHERE id=\(s.boats)")
         }
-        let isSaved = try await s.store.saveSummary("New.", for: input)
+        let isSaved = try await s.store.saveSummary("New.", by: "river", for: input)
         XCTAssertTrue(isSaved)
     }
 

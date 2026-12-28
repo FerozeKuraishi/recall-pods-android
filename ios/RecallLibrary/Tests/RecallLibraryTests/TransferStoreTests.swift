@@ -43,11 +43,12 @@ final class TransferStoreTests: XCTestCase {
         try await opened!.execute("DROP TABLE IF EXISTS transfers")
         try await opened!.execute("DROP TABLE IF EXISTS settings")
         try await opened!.execute("DROP TABLE IF EXISTS chunks")
+        try await opened!.execute("ALTER TABLE episodes DROP COLUMN summary_model")
         try await opened!.execute("PRAGMA user_version=1")
         opened = nil
         let store = try LibraryStore(path: path)
         let version = try await store.number("PRAGMA user_version")
-        XCTAssertEqual(version, 3)
+        XCTAssertEqual(version, 4)
         let kept = try await store.number("SELECT COUNT(*) FROM episodes")
         XCTAssertEqual(kept, 3)
         let transfers = try await store.transfers()
