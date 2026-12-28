@@ -373,4 +373,55 @@ final class AppShellUITests: XCTestCase {
         open("Shows", in: app)
         expect("River Journal", in: app)
     }
+
+    func testAServerIsConnectedAndWritesAnAnswer() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        open("Ask", in: app)
+        XCTAssertTrue(app.staticTexts["Looks through the transcripts and show notes of 3 episodes on this phone. Nothing is sent."].waitForExistence(timeout: 20))
+        let field = app.textFields["Words to find"]
+        field.tap()
+        field.typeText("kingfisher post\n")
+        expect("Best matches", in: app)
+        XCTAssertFalse(app.buttons["Write an answer"].exists, "AI must be off at first")
+
+        tapButton("AI answers", in: app)
+        expect("AI answers are off", in: app)
+        let address = app.textFields["Server address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 5), "The address field did not appear")
+        address.tap()
+        address.typeText("http://answers.example\n")
+        app.secureTextFields["Server key"].typeText("\n")
+        expect("The address must start with https://. This app doesn't send your questions over an open connection.", in: app)
+        address.tap()
+        address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "answers.example\n")
+        app.secureTextFields["Server key"].typeText("sample\n")
+        expect("Choose a model", in: app)
+        shot("Choose a model")
+        tapButton("Use river-small", in: app)
+        XCTAssertTrue(app.buttons["Turn off AI answers"].waitForExistence(timeout: 5), "The server was not saved")
+        shot("AI answers on")
+        app.navigationBars.buttons["Search your episodes"].tap()
+
+        tapButton("Write an answer", in: app)
+        expect("The kingfisher waits on the old ferry post until the tide turns [1].", in: app)
+        expect("Written by AI from the numbered passages below. It can be wrong, so check them.", in: app)
+        shot("Answer")
+
+        field.tap()
+        field.typeText(" slowly\n")
+        tapButton("Write an answer", in: app)
+        tapButton("Stop", in: app)
+        expect("Stopped. Nothing was kept.", in: app)
+
+        // The key and the choice are still there after a restart.
+        app.terminate()
+        let again = launch("keep")
+        open("Ask", in: again)
+        tapButton("AI answers", in: again)
+        tapButton("Turn off AI answers", in: again)
+        expect("AI answers are off", in: again)
+    }
 }

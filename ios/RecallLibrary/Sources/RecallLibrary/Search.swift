@@ -14,6 +14,11 @@ public final class Search {
     public private(set) var state = State.idle
     public private(set) var searchableEpisodes = 0
 
+    /// What the results belong to. The text field can hold something else by now.
+    public private(set) var question = ""
+    /// Runs when the results are replaced or a passage is dropped, so that an answer made from them goes too.
+    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+
     @ObservationIgnored private let store: LibraryStore
     /// Counts questions. An answer to an older one is dropped.
     @ObservationIgnored private var number = 0
@@ -23,6 +28,8 @@ public final class Search {
     public func run(_ question: String) async {
         number += 1
         let mine = number
+        self.question = question
+        onChange?()
         guard question.contains(where: { !$0.isWhitespace }) else { return state = .idle }
         guard !Bm25.tokens(question).isEmpty else { return state = .noWords }
         state = .searching
@@ -41,7 +48,9 @@ public final class Search {
         let mine = number
         var left: [SearchHit] = []
         for hit in hits where (try? await store.current(hit)) != nil { left.append(hit) }
-        if mine == number, left.count < hits.count { state = left.isEmpty ? .idle : .results(left) }
+        guard mine == number, left.count < hits.count else { return }
+        state = left.isEmpty ? .idle : .results(left)
+        onChange?()
     }
 
     /// The episode to play or open for a passage, or nil when it is out of date. Then the passage is dropped.

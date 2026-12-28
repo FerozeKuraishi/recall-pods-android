@@ -15,7 +15,10 @@ struct RecallPodsApp: App {
                     .environment(library.cleanup)
                     .environment(library.search)
                     .environment(library.finder)
+                    .environment(library.connection)
+                    .environment(library.answers)
                     .task { await library.model.load() }
+                    .task { await library.connection.load() }
                     .task { await library.watchNetwork() }
                     .onChange(of: library.queue.wifiOnly) { library.wifiChoiceChanged() }
                     .onChange(of: scenePhase, initial: true) { _, phase in
@@ -51,7 +54,8 @@ struct RecallPodsApp: App {
             let gate = NetworkGate()
             let runner = AudioDownloader(store: store, files: files, decision: { gate.decision }, now: milliseconds)
             return .success(AppLibrary(store: store, files: files, reader: FeedDownloader(), gate: gate, runner: runner,
-                                       transcripts: TranscriptDownloader(gate: gate), directory: AppleDirectory(), network: NetworkMonitor.facts))
+                                       transcripts: TranscriptDownloader(gate: gate), directory: AppleDirectory(),
+                                       answerServer: AnswerServer(), secrets: Keychain(service: "answer-server"), network: NetworkMonitor.facts))
         } catch {
             return .failure(error as? LibraryError ?? .cannotOpen)
         }
