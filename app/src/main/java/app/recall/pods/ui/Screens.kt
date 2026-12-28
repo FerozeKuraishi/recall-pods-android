@@ -558,6 +558,8 @@ fun ShowsScreen(vm: AppViewModel, player: PlayerState? = null, onAdd: () -> Unit
     var menuForShowId by rememberSaveable { mutableStateOf<Long?>(null) }
     var ruleForShowId by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmRemoveShowId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickingForShowId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickerEpisodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     LazyVerticalGrid(
         GridCells.Adaptive(minTile), Modifier.fillMaxSize(), state = gridState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -603,7 +605,12 @@ fun ShowsScreen(vm: AppViewModel, player: PlayerState? = null, onAdd: () -> Unit
                                     )
                                     ShowMenuAction.PICK_EPISODES -> DropdownMenuItem(
                                         text = { Text("Pick episodes") },
-                                        onClick = { menuForShowId = null; onOpen(s) },
+                                        onClick = {
+                                            menuForShowId = null
+                                            pickingForShowId = s.id
+                                            pickerEpisodes = emptyList()
+                                            vm.loadEpisodesForPicker(s.id) { if (pickingForShowId == s.id) pickerEpisodes = it }
+                                        },
                                     )
                                     ShowMenuAction.REMOVE_SHOW -> DropdownMenuItem(
                                         text = { Text("Remove show", color = c.danger) },
@@ -634,6 +641,15 @@ fun ShowsScreen(vm: AppViewModel, player: PlayerState? = null, onAdd: () -> Unit
             onRemoved = { confirmRemoveShowId = null },
         )
     }
+    vm.shows.firstOrNull { it.id == pickingForShowId }?.let { target ->
+        SpecificEpisodesDialog(
+            showTitle = target.title,
+            episodes = pickerEpisodes,
+            enabled = vm.busy == null,
+            onDismiss = { pickingForShowId = null },
+            onConfirm = { ids -> pickingForShowId = null; vm.downloadSpecificEpisodes(target, ids) },
+        )
+    }
 }
 
 @Composable
@@ -641,6 +657,7 @@ fun ShowDetail(show: Show, vm: AppViewModel, player: PlayerState, onBack: () -> 
     val c = Recall.colors
     val eps = vm.openShowEpisodes
     var choosingEpisodes by rememberSaveable(show.id) { mutableStateOf(false) }
+    var pickingEpisodes by rememberSaveable(show.id) { mutableStateOf(false) }
     var confirm by rememberSaveable(show.id) { mutableStateOf(false) }
     val loaded = ShowRemoval.blocker(eps.map { it.id }.toSet(), player.currentId) == RemovalBlocker.PLAYBACK_LOADED
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -665,8 +682,11 @@ fun ShowDetail(show: Show, vm: AppViewModel, player: PlayerState, onBack: () -> 
                     Spacer(Modifier.height(8.dp))
                     Text(episodeSelectionLabel(show.keepLatest),
                         fontFamily = Serif, fontSize = 20.sp, color = c.text)
-                    TextButton(onClick = { choosingEpisodes = true }, enabled = vm.busy == null) {
-                        Text("Choose episodes", color = c.accent)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { choosingEpisodes = true }, enabled = vm.busy == null) {
+                            Text("Choose episodes", color = c.accent)
+                        }
+                        QuietButton("Pick episodes", { pickingEpisodes = true }, enabled = vm.busy == null)
                     }
                     Hairline()
                     Spacer(Modifier.height(12.dp))
@@ -697,6 +717,13 @@ fun ShowDetail(show: Show, vm: AppViewModel, player: PlayerState, onBack: () -> 
         showTitle = show.title, initialCount = show.keepLatest, enabled = vm.busy == null,
         onDismiss = { choosingEpisodes = false },
         onConfirm = { count -> choosingEpisodes = false; vm.setEpisodeSelection(show, count) },
+    )
+    if (pickingEpisodes) SpecificEpisodesDialog(
+        showTitle = show.title,
+        episodes = eps,
+        enabled = vm.busy == null,
+        onDismiss = { pickingEpisodes = false },
+        onConfirm = { ids -> pickingEpisodes = false; vm.downloadSpecificEpisodes(show, ids) },
     )
     if (confirm) ShowUnsubscribeDialog(
         show = show, loaded = loaded, vm = vm, player = player,
