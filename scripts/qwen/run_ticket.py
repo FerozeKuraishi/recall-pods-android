@@ -6,6 +6,8 @@ Usage: run_ticket.py <repo> <brief.md> <out-dir> [options] -- <context paths...>
   --answer FILE     replay a saved answer instead of asking the model
   --profile NAME    android (default), common or swift
   --feedback FILE   review notes on the previous attempt
+  --engine NAME     ollama (default) or basalt (OpenAI-compatible SSE)
+  --url URL         override engine endpoint URL
   --model NAME      default qwen4:35b-a3b
   --skip-empty      ignore EDIT blocks that have no >>>NEW part
 Keep <out-dir> outside the repository: it holds the full exchange.
@@ -31,6 +33,8 @@ cli.add_argument("--dry-run", action="store_true")
 cli.add_argument("--answer", type=Path)
 cli.add_argument("--profile", choices=["android", "common", "swift"], default="android")
 cli.add_argument("--feedback", type=Path)
+cli.add_argument("--engine", choices=["ollama", "basalt"], default="ollama")
+cli.add_argument("--url", default=None)
 cli.add_argument("--model", default="qwen4:35b-a3b")
 cli.add_argument("--skip-empty", action="store_true")
 opts, ctx = cli.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
@@ -91,24 +95,61 @@ if feedback:
 prompt = "\n".join(parts)
 (out / "prompt.txt").write_text(prompt, encoding="utf-8")
 
-body = {"model": model, "stream": True, "think": False, "keep_alive": "30m",
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
-        "options": {"num_ctx": 40960, "temperature": 0.15, "num_predict": 16000}}
 t0 = time.time()
 if reuse:
     answer = reuse.read_text(encoding="utf-8"); res = {}
-req = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
-chunks, res = [], {}
-if not reuse:
-  with urllib.request.urlopen(req, timeout=3600) as r, (out / "answer.partial").open("w", encoding="utf-8") as live:
-    for line in r:
-        if not line.strip(): continue
-        res = json.loads(line)
-        piece = res.get("message", {}).get("content", "")
-        chunks.append(piece); live.write(piece); live.flush()
-  answer = "".join(chunks)
+    prompt_tokens = eval_tokens = None
+else:
+    chunks = []
+    prompt_tokens = eval_tokens = None
+    if opts.engine == "basalt":
+        endpoint = opts.url or "http://127.0.0.1:8091/v1/chat/completions"
+        body = {
+            "model": model,
+            "stream": True,
+            "reasoning_effort": "none",
+            "temperature": 0.15,
+            "max_tokens": 16000,
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+        }
+        req = urllib.request.Request(endpoint, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=3600) as r, (out / "answer.partial").open("w", encoding="utf-8") as live:
+            for raw in r:
+                line = raw.decode("utf-8", errors="replace").strip()
+                if not line or line.startswith(":") or not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    break
+                ev = json.loads(payload)
+                usage = ev.get("usage")
+                if isinstance(usage, dict):
+                    prompt_tokens = usage.get("prompt_tokens", prompt_tokens)
+                    eval_tokens = usage.get("completion_tokens", eval_tokens)
+                choices = ev.get("choices") or []
+                if choices:
+                    piece = (choices[0].get("delta") or {}).get("content") or ""
+                    if piece:
+                        chunks.append(piece); live.write(piece); live.flush()
+    else:
+        endpoint = opts.url or "http://127.0.0.1:11434/api/chat"
+        body = {"model": model, "stream": True, "think": False, "keep_alive": "30m",
+                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+                "options": {"num_ctx": 40960, "temperature": 0.15, "num_predict": 16000}}
+        req = urllib.request.Request(endpoint, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=3600) as r, (out / "answer.partial").open("w", encoding="utf-8") as live:
+            for line in r:
+                if not line.strip(): continue
+                res = json.loads(line)
+                prompt_tokens = res.get("prompt_eval_count", prompt_tokens)
+                eval_tokens = res.get("eval_count", eval_tokens)
+                piece = res.get("message", {}).get("content", "")
+                chunks.append(piece); live.write(piece); live.flush()
+    answer = "".join(chunks)
+elapsed = max(time.time() - t0, 1e-6)
 (out / "answer.txt").write_text(answer, encoding="utf-8")
-print(f"qwen: {time.time()-t0:.0f}s, prompt {res.get('prompt_eval_count')} tokens, answer {res.get('eval_count')} tokens")
+rate = f", {eval_tokens / elapsed:.1f} tok/s" if eval_tokens is not None else ""
+print(f"qwen ({opts.engine}): {elapsed:.1f}s, prompt {prompt_tokens} tokens, answer {eval_tokens} tokens{rate}")
 
 blocks = re.findall(r"===(FILE|EDIT|NOTES) ?([^\n=]*)===\n(.*?)\n===END===", answer, re.S)
 if not blocks:
