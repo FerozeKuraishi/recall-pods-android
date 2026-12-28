@@ -37,6 +37,7 @@ class IosProjectTest(unittest.TestCase):
     def test_playback_may_go_on_while_the_phone_is_locked(self):
         self.assertEqual(self.project().count('INFOPLIST_FILE = "RecallPods-Info.plist";'), 2)
         info = plistlib.loads((IOS / "RecallPods-Info.plist").read_bytes())
+        self.assertIn("only if you connect one", info.pop("NSLocalNetworkUsageDescription"))  # AI answers, IOS-ADR-014
         self.assertEqual(info, {"UIBackgroundModes": ["audio"]})
 
     def test_ci_still_checks_both_apps_and_the_specs(self):
