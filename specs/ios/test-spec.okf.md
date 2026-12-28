@@ -26,6 +26,7 @@ sources:
 
 **Retention and feed cases have run**, on Linux and Android ([results](./evidence-map.okf.md#record)). They are in [retention.json](../../contracts/v1/retention.json), which adds R4 to R12 to the table below. Both apps also read [feed.json](../../contracts/v1/feed.json). The library package and app have their own unit and UI tests, which cover parts of IOS-TC-01, 02 and 10. Everything else is unrun. Common tests exercise pure functions. JVM/Android and Swift tests run shared examples through the actual consumer.
 Simulator tests cover adapters and UI. A real phone must demonstrate audio, network transitions, storage protection and resource use.
+A UI test may repeat one ignored tap per run, on the record ([IOS-TD-11](./tech-debt.okf.md#ignored-taps)).
 
 ## <a id="fixtures"></a>Fixture protocol
 

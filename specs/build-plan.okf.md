@@ -254,6 +254,7 @@ flowchart LR
   * [ ] What the listener reviews is what is emailed, shared or copied, and nothing is sent by the app
   * [ ] A report names the model that wrote the text, also for a saved summary
   * [ ] The screens pass in Simulator, also without an email app
+  * [ ] A UI test repeats an ignored tap once and records it. More than one in a run fails ([IOS-TD-11](./ios/tech-debt.okf.md#ignored-taps))
 
 ### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
 * **Status:** `completed`
