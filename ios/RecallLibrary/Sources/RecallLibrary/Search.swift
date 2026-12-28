@@ -14,6 +14,11 @@ public final class Search {
     public private(set) var state = State.idle
     public private(set) var searchableEpisodes = 0
 
+    /// What the results belong to. The text field can hold something else by now.
+    public private(set) var question = ""
+    /// Runs when the results are replaced or a passage is dropped, so that an answer made from them goes too.
+    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+
     @ObservationIgnored private let store: LibraryStore
     /// Counts questions. An answer to an older one is dropped.
     @ObservationIgnored private var number = 0
