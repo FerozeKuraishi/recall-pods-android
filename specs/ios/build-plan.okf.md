@@ -143,7 +143,10 @@ flowchart LR
 - **Exit** — synthetic search yields the same ordered IDs on both clients, tapping a cue seeks correctly, stale sources disappear. No directory calls in tests and no AI required.
 
 ### <a id="wu-09"></a>IOS-WU-09 · Opt-in answers, summaries and feedback
-**Depends on** 08. **Criteria** 04–06, 07.2, 09–11. **Decision** ADR-004.
+**Status** in progress. **Depends on** 08. **Criteria** 04–06, 07.2, 09–11. **Decisions** ADR-004 and [ADR-014](./decisions/adr-014-one-answer-server.okf.md).
+
+- Tickets: [09A prompts and reply cleaning](../briefs/IOS-09A/) (Qwen), 09B server address, key and requests (frontier), 09C connection and answers (frontier), 09D screens (frontier), 09E summaries, 09F reports of bad answers. A–C run in Docker. D needs a hosted Mac.
+- The owner asked to start this on 27 December 2026. Gate 02 stays open.
 
 - Qwen drafts prompt and citation plans, deterministic reducers and fake server tests per ticket. Frontier owns consent, Keychain lifecycle, endpoint validation, cancellation, stream termination, immutable reporting and conditional writes.
 - Integrate a user-selected HTTPS server, with AI off by default. Verify complete player and search operation when every backend is removed. Include a reviewable report draft. Gate optional HTTPS report delivery independently.

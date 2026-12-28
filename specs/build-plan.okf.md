@@ -226,6 +226,16 @@ flowchart LR
   * [x] No match, a link and a failed search are explained differently
   * [x] The Add screen passes in Simulator with a made-up directory
 
+### <a id="wu-25"></a>`POD-WU-25`: AI answers on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-24`](#wu-24)
+* **Scope:** Tickets 09A–09D of [`IOS-WU-09`](./ios/build-plan.okf.md#wu-09). The Android app gets shared tests, no code change.
+  * [ ] AI is off until a server is connected, and can be turned off again
+  * [ ] Both apps write the same prompt and clean replies the same way
+  * [ ] A key and a question reach only the chosen server, also after a change or a redirect
+  * [ ] Only a complete answer is shown as an answer
+  * [ ] The screens pass in Simulator with a made-up server
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |

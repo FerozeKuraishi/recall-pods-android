@@ -47,6 +47,7 @@ Removing a download by hand sets `auto_download_blocked` first, then deletes the
 
 Enable foreign keys on every connection, cascading shows → episodes → chunks. Delete associated transfer records explicitly.
 Use prepared statements. Update chunks, source and revision in one transaction. Replace text only when the source content changes.
+The chosen server is three `settings` rows: `ai_address`, `ai_model` and `ai_needs_key`. Without them AI is off.
 Keep Ask answers transient. Resolve citations by show, episode, GUID and revision before use. Save summaries conditionally on the same identity.
 Serialize schema upgrades, test from each shipped version with interrupted migration and preserve the old database on failure.
 Refuse a newer unsupported schema without resetting it.
