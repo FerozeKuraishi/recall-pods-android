@@ -69,6 +69,7 @@ Acceptance criteria and the test-first plan are in [tdd-plan.okf.md](./tdd-plan.
 | Marker words absent from logs, Logcat and job data | Emulator | #8, #11 |
 | Full Gemma 4 E2B download, resumed and checked | Emulator | #1 |
 | Gemini Nano set up and answering a question | Pixel 11 Pro | #5 |
+| Easy show removal (`⋮` menu, `Remove show`, playback guard) and **Pick episodes** (filter, download, auto-protect) | API 36 emulator, signed R8 `7 (0.1.5)` APK, made-up feed | `POD-WU-25`, `POD-WU-26` |
 
 A local model drove many of the emulator checks. It sometimes reported a pass that was wrong, so its results
 were compared with logs and screenshots.

@@ -235,6 +235,7 @@ flowchart LR
   * [x] `Shows` grid cards offer a `⋮` menu (`Choose download rule`, `Pick episodes`, `Remove show`)
   * [x] `ShowDetail` shows a prominent **Remove show** button with delete icon sharing the same confirmation dialog and playback guard
   * [x] `ShowRemovalTest` committed failing first, then passes without being modified by the code round
+  * [x] Signed R8 `7 (0.1.5)` smoke-tested on API 36 emulator (`ShowDetail` buttons, playback removal guard, `⋮` menu remove)
 
 ### <a id="wu-26"></a>`POD-WU-26`: Pick specific or more episodes on Android
 * **Status:** `completed`
@@ -244,6 +245,7 @@ flowchart LR
   * [x] `Sync.downloadEpisodes` enforces `DownloadGate`, indexes text, and marks finished picks protected (`kept = true`)
   * [x] `SpecificEpisodesDialog` lets listeners search, pick specific episodes or `+3/+5 more`, and download them from `ShowDetail` or the `Shows` card `⋮` menu
   * [x] `EpisodePickerTest` committed failing first, then passes without being modified by the code round
+  * [x] Signed R8 `7 (0.1.5)` smoke-tested on API 36 emulator (search filter, manual download, auto-protected `Protected` tag)
 
 ## 3. Gates
 
@@ -266,4 +268,4 @@ flowchart LR
 | 2026-12-26 | Antigravity | 16 | Caught & fixed R8 `ComponentRegistrar.<init>()` stripping (`813326d`, `450b303`); Pixel 11 Pro 7/7 PASS (Gemini Nano Summarize/Ask, Playback, Storage/Wi-Fi/Policy/Logs, 0 crashes); bumped to `6 (0.1.4)` | Upload `6 (0.1.4)` `.aab` to Closed testing; LiteRT-LM `.litertlm` download/inference still untested on device |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 20 | iPhone follows a feed and saves the library | [Download and recover](./ios/build-plan.okf.md#wu-06) |
-| 2026-12-27 | `qwen4` (Basalt), Antigravity | 25–26 | Added `--engine basalt` (`d92368c`), `POD-WU-25` (`05c129c`, `cdf1a39`) and `POD-WU-26` (`5f82ed4`, `a085bd3`); 5 Basalt runs at 233–331 tok/s, 4/5 compiled raw, 258/258 unit tests, lint & debug build pass | Device/emulator tap-through of new `⋮` menu and `Pick episodes` dialog before release |
+| 2026-12-27 | `qwen4` (Basalt), Antigravity | 25–26 | Added `--engine basalt` (`d92368c`), `POD-WU-25` (`05c129c`, `cdf1a39`) and `POD-WU-26` (`5f82ed4`, `a085bd3`); bumped to `7 (0.1.5)`, signed R8 `.aab` (`29.7 MB`, `proguard.map` embedded), API 36 emulator 4/4 PASS (`CRASH_COUNT=0`) | Merge PR and upload `7 (0.1.5)` `.aab` to Closed testing (`alpha` + `community`) |
