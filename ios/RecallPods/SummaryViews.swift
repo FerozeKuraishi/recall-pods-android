@@ -6,6 +6,7 @@ struct SummarySection: View {
     let episodeId: Int64
     @Environment(Summaries.self) private var summaries
     @Environment(AnswerConnection.self) private var connection
+    @State private var report: ReportDraft?
 
     private var page: Summaries.Page? { summaries.pages[episodeId] }
     private var state: Summaries.State { summaries.state(of: episodeId) }
@@ -20,6 +21,10 @@ struct SummarySection: View {
                     Text(text)
                         .textSelection(.enabled)
                     note("Written by AI. It can be wrong.")
+                    if newText == nil {
+                        Button("Report this summary") { report = ReportDraft(kind: .summary, output: text, model: page.model) }
+                            .buttonStyle(.bordered)
+                    }
                 }
                 switch connection.state {
                 case .off:
@@ -31,6 +36,7 @@ struct SummarySection: View {
                 }
             }
         }
+        .sheet(item: $report) { ReportView(draft: $0) }
         .task(id: episodeId) { await summaries.load(episodeId) }
         .onChange(of: page) { old, new in
             // The first change only opens the page.

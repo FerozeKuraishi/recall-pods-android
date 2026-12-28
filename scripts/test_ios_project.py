@@ -38,7 +38,13 @@ class IosProjectTest(unittest.TestCase):
         self.assertEqual(self.project().count('INFOPLIST_FILE = "RecallPods-Info.plist";'), 2)
         info = plistlib.loads((IOS / "RecallPods-Info.plist").read_bytes())
         self.assertIn("only if you connect one", info.pop("NSLocalNetworkUsageDescription"))  # AI answers, IOS-ADR-014
+        self.assertEqual(info.pop("RecallSupportEmail"), "$(RECALL_SUPPORT_EMAIL)")  # reports, IOS-ADR-016
         self.assertEqual(info, {"UIBackgroundModes": ["audio"]})
+
+    def test_reports_go_to_the_address_in_the_privacy_policy(self):
+        policy = (IOS.parent / "docs/legal/privacy-policy.md").read_text(encoding="utf-8")
+        address = re.search(r"^Contact: (\S+)$", policy, re.M).group(1)
+        self.assertEqual([address] * 2, re.findall(r'RECALL_SUPPORT_EMAIL = "([^"]*)";', self.project()))
 
     def test_ci_still_checks_both_apps_and_the_specs(self):
         ci = (IOS.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")

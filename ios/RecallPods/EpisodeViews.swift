@@ -69,6 +69,9 @@ struct EpisodeDetailView: View {
                     Text("No show notes.")
                         .foregroundStyle(.secondary)
                 } else {
+                    Text("Show notes")
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     Text(episode.description)
                         .textSelection(.enabled)
                 }

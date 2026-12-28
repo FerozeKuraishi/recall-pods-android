@@ -14,6 +14,8 @@ public final class Answers {
     public private(set) var state = State.idle
     /// The passages that were sent. The first is number 1 in the answer.
     public private(set) var sources: [SearchHit] = []
+    /// The model that is writing or wrote the answer.
+    public private(set) var model: String?
 
     /// Large enough for five passages, small enough for common servers. The same as on Android.
     nonisolated static let contextTokens = 8192
@@ -42,6 +44,7 @@ public final class Answers {
         } catch { return state = .failed(.keyMissing) }
         let mine = number
         state = .waiting
+        self.model = target.model
         work = Task { await run(question, hits, target.access, model: target.model, mine) }
     }
 
@@ -66,6 +69,7 @@ public final class Answers {
         } catch {
             guard mine == number else { return }
             sources = []
+            self.model = nil
             state = .failed(error as? AnswerError ?? .unreachable)
         }
     }
@@ -85,6 +89,7 @@ public final class Answers {
         number += 1
         work?.cancel()
         sources = []
+        model = nil
         state = .idle
     }
 

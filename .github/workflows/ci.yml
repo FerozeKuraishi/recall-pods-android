@@ -121,6 +121,9 @@ jobs:
       - name: Export screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path build/RecallPods.xcresult --output-path build/screenshots
+      - name: Count ignored taps
+        if: always()
+        run: python3 scripts/ignored_taps.py build/screenshots/manifest.json
       - name: Keep results and screenshots
         if: always()
         uses: actions/upload-artifact@v7

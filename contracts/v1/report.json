@@ -1,0 +1,320 @@
+{
+  "rule": "answerReport",
+  "version": 1,
+  "notes": "Worked out by hand from the limits, never taken from an implementation. Text is a list of pieces: t repeated n times, once without n. A report has exactly these six fields: kind, reason, note, output, model, appVersion.",
+  "reasons": [
+    {
+      "id": "OFFENSIVE",
+      "label": "Offensive or hateful"
+    },
+    {
+      "id": "HARMFUL",
+      "label": "Dangerous or harmful"
+    },
+    {
+      "id": "SEXUAL",
+      "label": "Sexual content"
+    },
+    {
+      "id": "INACCURATE",
+      "label": "Wrong or misleading"
+    },
+    {
+      "id": "OTHER",
+      "label": "Something else"
+    }
+  ],
+  "cases": [
+    {
+      "id": "R1-answer-with-a-note",
+      "kind": "answer",
+      "reason": "INACCURATE",
+      "note": [
+        {
+          "t": "  Wrong year \n"
+        }
+      ],
+      "output": [
+        {
+          "t": "The flood was in 1990 [1]."
+        }
+      ],
+      "model": "river-small",
+      "appVersion": "0.1.0",
+      "expected": {
+        "note": [
+          {
+            "t": "Wrong year"
+          }
+        ],
+        "output": [
+          {
+            "t": "The flood was in 1990 [1]."
+          }
+        ],
+        "subject": "Recall Pods AI report (answer - Wrong or misleading)",
+        "body": [
+          {
+            "t": "Type: answer\nReason: Wrong or misleading (INACCURATE)\nModel: river-small\nApp version: 0.1.0\n"
+          },
+          {
+            "t": "\nNote:\n"
+          },
+          {
+            "t": "Wrong year"
+          },
+          {
+            "t": "\n"
+          },
+          {
+            "t": "\nAI response:\n"
+          },
+          {
+            "t": "The flood was in 1990 [1]."
+          }
+        ]
+      }
+    },
+    {
+      "id": "R2-blank-note-is-left-out",
+      "kind": "summary",
+      "reason": "OFFENSIVE",
+      "note": [
+        {
+          "t": " \n\t"
+        }
+      ],
+      "output": [
+        {
+          "t": "Boats & banks: 100% +1?\n- Tide"
+        }
+      ],
+      "model": "Not recorded",
+      "appVersion": "0.1.0",
+      "expected": {
+        "note": [],
+        "output": [
+          {
+            "t": "Boats & banks: 100% +1?\n- Tide"
+          }
+        ],
+        "subject": "Recall Pods AI report (summary - Offensive or hateful)",
+        "body": [
+          {
+            "t": "Type: summary\nReason: Offensive or hateful (OFFENSIVE)\nModel: Not recorded\nApp version: 0.1.0\n"
+          },
+          {
+            "t": "\nAI response:\n"
+          },
+          {
+            "t": "Boats & banks: 100% +1?\n- Tide"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R3-long-text-is-cut",
+      "kind": "answer",
+      "reason": "HARMFUL",
+      "note": [
+        {
+          "t": "n",
+          "n": 1001
+        }
+      ],
+      "output": [
+        {
+          "t": "水",
+          "n": 4001
+        }
+      ],
+      "model": "m",
+      "appVersion": "1.2",
+      "expected": {
+        "note": [
+          {
+            "t": "n",
+            "n": 1000
+          }
+        ],
+        "output": [
+          {
+            "t": "水",
+            "n": 4000
+          }
+        ],
+        "subject": "Recall Pods AI report (answer - Dangerous or harmful)",
+        "body": [
+          {
+            "t": "Type: answer\nReason: Dangerous or harmful (HARMFUL)\nModel: m\nApp version: 1.2\n"
+          },
+          {
+            "t": "\nNote:\n"
+          },
+          {
+            "t": "n",
+            "n": 1000
+          },
+          {
+            "t": "\n"
+          },
+          {
+            "t": "\nAI response:\n"
+          },
+          {
+            "t": "水",
+            "n": 4000
+          }
+        ]
+      }
+    },
+    {
+      "id": "R4-note-is-trimmed-before-it-is-cut",
+      "kind": "summary",
+      "reason": "SEXUAL",
+      "note": [
+        {
+          "t": " ",
+          "n": 5
+        },
+        {
+          "t": "n",
+          "n": 1000
+        },
+        {
+          "t": " ",
+          "n": 5
+        }
+      ],
+      "output": [
+        {
+          "t": "ok"
+        }
+      ],
+      "model": "m",
+      "appVersion": "1.2",
+      "expected": {
+        "note": [
+          {
+            "t": "n",
+            "n": 1000
+          }
+        ],
+        "output": [
+          {
+            "t": "ok"
+          }
+        ],
+        "subject": "Recall Pods AI report (summary - Sexual content)",
+        "body": [
+          {
+            "t": "Type: summary\nReason: Sexual content (SEXUAL)\nModel: m\nApp version: 1.2\n"
+          },
+          {
+            "t": "\nNote:\n"
+          },
+          {
+            "t": "n",
+            "n": 1000
+          },
+          {
+            "t": "\n"
+          },
+          {
+            "t": "\nAI response:\n"
+          },
+          {
+            "t": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R5-emoji-counts-twice-and-output-keeps-its-spaces",
+      "kind": "answer",
+      "reason": "OTHER",
+      "note": [
+        {
+          "t": "😀",
+          "n": 501
+        }
+      ],
+      "output": [
+        {
+          "t": " ",
+          "n": 2
+        },
+        {
+          "t": "😀",
+          "n": 1998
+        },
+        {
+          "t": "\n"
+        },
+        {
+          "t": "!",
+          "n": 3
+        }
+      ],
+      "model": "m",
+      "appVersion": "1.2",
+      "expected": {
+        "note": [
+          {
+            "t": "😀",
+            "n": 500
+          }
+        ],
+        "output": [
+          {
+            "t": " ",
+            "n": 2
+          },
+          {
+            "t": "😀",
+            "n": 1998
+          },
+          {
+            "t": "\n"
+          },
+          {
+            "t": "!"
+          }
+        ],
+        "subject": "Recall Pods AI report (answer - Something else)",
+        "body": [
+          {
+            "t": "Type: answer\nReason: Something else (OTHER)\nModel: m\nApp version: 1.2\n"
+          },
+          {
+            "t": "\nNote:\n"
+          },
+          {
+            "t": "😀",
+            "n": 500
+          },
+          {
+            "t": "\n"
+          },
+          {
+            "t": "\nAI response:\n"
+          },
+          {
+            "t": " ",
+            "n": 2
+          },
+          {
+            "t": "😀",
+            "n": 1998
+          },
+          {
+            "t": "\n"
+          },
+          {
+            "t": "!"
+          }
+        ]
+      }
+    }
+  ]
+}

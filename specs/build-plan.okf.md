@@ -240,11 +240,21 @@ flowchart LR
 ### <a id="wu-27"></a>`POD-WU-27`: Episode summaries on iPhone
 * **Status:** `in-progress`
 * **Depends On:** [`POD-WU-28`](#wu-28)
-* **Scope:** Ticket 09E of [`IOS-WU-09`](./ios/build-plan.okf.md#wu-09). The Android app gets shared tests, no code change. Number 26 is left for the Android work that is under way.
-  * [ ] Both apps cut long text into the same parts and write the same prompts
-  * [ ] A summary is saved once, only when complete and for unchanged text
-  * [ ] Stop, failure or another server keeps the old summary and sends nothing more
-  * [ ] The episode page passes in Simulator with a made-up server
+* **Scope:** Ticket 09E of [`IOS-WU-09`](./ios/build-plan.okf.md#wu-09). The Android app gets shared tests, no code change.
+  * [x] Both apps cut long text into the same parts and write the same prompts
+  * [x] A summary is saved once, only when complete and for unchanged text
+  * [x] Stop, failure or another server keeps the old summary and sends nothing more
+  * [x] The episode page passes in Simulator with a made-up server
+
+### <a id="wu-29"></a>`POD-WU-29`: Reports of bad AI answers on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-27`](#wu-27)
+* **Scope:** Ticket 09F of [`IOS-WU-09`](./ios/build-plan.okf.md#wu-09). The Android app gets shared tests, no code change.
+  * [ ] Both apps write the same six fields, subject and text
+  * [ ] What the listener reviews is what is emailed, shared or copied, and nothing is sent by the app
+  * [ ] A report names the model that wrote the text, also for a saved summary
+  * [ ] The screens pass in Simulator, also without an email app
+  * [ ] A UI test repeats an ignored tap once and records it. More than one in a run fails ([IOS-TD-11](./ios/tech-debt.okf.md#ignored-taps))
 
 ### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
 * **Status:** `completed`

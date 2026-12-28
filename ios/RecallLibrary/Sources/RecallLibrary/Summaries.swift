@@ -16,6 +16,8 @@ public final class Summaries {
     /// What an episode's page shows.
     public struct Page: Equatable, Sendable {
         public var saved: String?
+        /// Which model wrote it. Nil for a summary from before this was recorded.
+        public var model: String?
         /// What a new summary would be made from.
         public var source: TextSource
     }
@@ -112,7 +114,7 @@ public final class Summaries {
         }
         guard let text = try await ask(prompt, isShown: true) else { return false }
         let isSaved: Bool
-        do { isSaved = try await store.saveSummary(text, for: input) } catch { throw AnswerError.notSaved }
+        do { isSaved = try await store.saveSummary(text, by: model, for: input) } catch { throw AnswerError.notSaved }
         await load(episodeId)
         guard isSaved else { throw AnswerError.outdated }
         return true
@@ -154,9 +156,9 @@ struct SummaryInput: Equatable, Sendable {
 extension LibraryStore {
     /// Nil when the episode is gone.
     func summaryPage(_ episodeId: Int64) throws -> Summaries.Page? {
-        try db.rows("SELECT summary,text_source,description FROM episodes WHERE id=?", [.int(episodeId)]) {
+        try db.rows("SELECT summary,text_source,description,summary_model FROM episodes WHERE id=?", [.int(episodeId)]) {
             let source = TextSource(rawValue: $0.text(1)) ?? .none
-            return Summaries.Page(saved: $0.optionalText(0), source: source == .none && Self.hasWords($0.text(2)) ? .showNotes : source)
+            return Summaries.Page(saved: $0.optionalText(0), model: $0.optionalText(3), source: source == .none && Self.hasWords($0.text(2)) ? .showNotes : source)
         }.first
     }
 
@@ -183,10 +185,10 @@ extension LibraryStore {
     }
 
     /// False when the episode is gone or its text has changed.
-    func saveSummary(_ text: String, for input: SummaryInput) throws -> Bool {
+    func saveSummary(_ text: String, by model: String, for input: SummaryInput) throws -> Bool {
         try db.transaction {
             guard try isCurrent(input) else { return false }
-            try db.run("UPDATE episodes SET summary=? WHERE id=?", [.text(text), .int(input.id)])
+            try db.run("UPDATE episodes SET summary=?, summary_model=? WHERE id=?", [.text(text), .text(model), .int(input.id)])
             return true
         }
     }

@@ -39,6 +39,15 @@ The frontier reviewer owns technical evidence. The product owner resolves change
 | IOS-TD-08 · Worker drift | Unrelated edits, missing symbol, test altered, model unavailable | Reject the whole patch. Preserve tests and use the written contract, independent compiler and alternate reviewer. CI runs without any model | 02 onward |
 | IOS-TD-09 · Mac or store dependency | CI quota, incompatible SDK, missing signing access | Reproduce locally on a compatible Mac. Preserve unsigned test builds separately from owner signing. Keep release pending until distribution checks pass | 01, 03, 11 |
 | IOS-TD-10 · Export exposure | Secret, private feed token or unreviewed history in a snapshot | Test exclusions, warn before saving, support cancellation, delete staging files. Stop export on uncertain credential handling | 10 |
+| IOS-TD-11 · Ignored taps, unexplained | Three taps ignored or undone in Simulator on 2026-12-28: "Stop playback", the "Add" tab, the search box | See [below](#ignored-taps). Try the same steps on a real iPhone. Close only when explained | 09, 11 |
+
+## <a id="ignored-taps"></a>IOS-TD-11: ignored taps
+
+**Open. The cause is not known, and it may be a bug in the app.** The first was on `main` (run 52292724959), the others on the report branch (run 52318455607, attempts 3 and 4).
+
+- Counting taps on hosted Macs found 0 ignored of 414 in the app and 0 of 468 on a bare screen without the app's code, so it says nothing about whose fault it is.
+- The failing runs were not slower than the passing ones, and the Mac image was the same.
+- Until it is explained, a UI test may repeat a tap **once**, after 5 seconds without its expected effect and only if the control is still there. Each repeat is recorded and shown as a warning. A second ignored tap in a row, or more than one repeat in a run, fails the check.
 
 ## What remains platform-bound
 
