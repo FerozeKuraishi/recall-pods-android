@@ -16,7 +16,7 @@ final class AppShellUITests: XCTestCase {
     private func open(_ tab: String, in app: XCUIApplication) {
         let button = app.tabBars.buttons[tab]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Tab button '\(tab)' did not appear")
-        button.tap()
+        tap(button, tab) { button.isSelected }
     }
 
     private func expect(_ text: String, in app: XCUIApplication) {
@@ -41,14 +41,59 @@ final class AppShellUITests: XCTestCase {
         open("Add", in: app)
         let field = app.textFields["Feed link"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "'Feed link' text field did not appear")
-        field.tap()
+        focus(field, "Feed link")
         field.typeText(link + "\n") // the keyboard can cover the button
     }
 
-    private func tapButton(_ label: String, in app: XCUIApplication) {
+    /// Taps, and repeats the tap once if it had no effect. Every repeat is recorded, and CI allows one a run (IOS-TD-11).
+    private func tap(_ element: XCUIElement, _ name: String, until worked: () -> Bool) {
+        let outcome = tapOnceOrTwice(
+            tap: { element.tap() },
+            worked: {
+                let end = Date().addingTimeInterval(5)
+                repeat {
+                    if worked() { return true }
+                    Thread.sleep(forTimeInterval: 0.1)
+                } while Date() < end
+                return false
+            },
+            stillThere: { element.exists && element.isHittable }
+        )
+        if outcome == .workedOnRepeat || outcome == .ignoredTwice { shot("Ignored tap - \(name)") }
+        XCTAssertNotEqual(outcome, .ignoredTwice, "Two taps on '\(name)' were ignored")
+    }
+
+    private func focus(_ field: XCUIElement, _ name: String) {
+        tap(field, name) { field.value(forKey: "hasKeyboardFocus") as? Bool == true }
+    }
+
+    private func shows(_ text: String, in app: XCUIApplication) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text)).firstMatch.exists
+    }
+
+    /// `result`: what the tap makes appear. Without it, the button itself must go.
+    private func tapButton(_ label: String, in app: XCUIApplication, shows result: String? = nil) {
         let button = app.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5), "Button '\(label)' did not appear")
-        button.tap()
+        tap(button, label) { result.map { shows($0, in: app) } ?? !button.exists }
+    }
+
+    private func tapText(_ label: String, in app: XCUIApplication, shows result: String) {
+        let text = app.staticTexts[label].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "'\(label)' did not appear")
+        tap(text, label) { shows(result, in: app) }
+    }
+
+    private func chooseReason(_ label: String, in app: XCUIApplication) {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Reason '\(label)' did not appear")
+        tap(button, label) { !shows("Choose a reason to see the report.", in: app) }
+    }
+
+    private func openAnswerSettings(in app: XCUIApplication) {
+        let button = app.buttons["AI answers"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Button 'AI answers' did not appear")
+        tap(button, "AI answers") { app.navigationBars.buttons["Search your episodes"].exists }
     }
 
     // MARK: - Tests
@@ -61,7 +106,7 @@ final class AppShellUITests: XCTestCase {
         expect("No episodes here yet", in: app)
         shot("Latest")
 
-        app.buttons["Find a podcast"].tap()
+        tapButton("Find a podcast", in: app, shows: "Feed link")
         XCTAssertTrue(app.textFields["Feed link"].waitForExistence(timeout: 5), "'Feed link' text field did not appear after tapping 'Find a podcast'")
 
         open("Shows", in: app)
@@ -99,13 +144,13 @@ final class AppShellUITests: XCTestCase {
         expect("The estuary", in: app2)
 
         open("Shows", in: app2)
-        app2.staticTexts["River Journal"].firstMatch.tap()
+        tapText("River Journal", in: app2, shows: "Unfollow")
         expect("The estuary", in: app2)
         shot("Show")
         app2.swipeUp() // the oldest episode is below the fold
         expect("The spring", in: app2)
 
-        app2.staticTexts["The spring"].firstMatch.tap()
+        tapText("The spring", in: app2, shows: "Episode")
         let predicate = NSPredicate(format: "label CONTAINS %@", "Recorded on the river bank.")
         let matching = app2.staticTexts.matching(predicate)
         XCTAssertTrue(matching.firstMatch.waitForExistence(timeout: 5), "No static text containing 'Recorded on the river bank.' appeared")
@@ -132,14 +177,14 @@ final class AppShellUITests: XCTestCase {
         expectDownloaded(in: app)
 
         open("Shows", in: app)
-        app.staticTexts["River Journal"].firstMatch.tap()
+        tapText("River Journal", in: app, shows: "Unfollow")
         let unfollow = app.buttons["Unfollow"].firstMatch
         XCTAssertTrue(unfollow.waitForExistence(timeout: 5), "'Unfollow' did not appear")
-        unfollow.tap()
+        tap(unfollow, "Unfollow") { shows("Unfollow River Journal", in: app) }
         let confirm = app.buttons["Unfollow River Journal"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Unfollow didn't ask first")
         shot("Unfollow")
-        confirm.tap()
+        tap(confirm, "Unfollow River Journal") { !confirm.exists }
         expect("Your shelves start here", in: app)
     }
 
@@ -159,8 +204,8 @@ final class AppShellUITests: XCTestCase {
         expect("The estuary", in: app)
         shot("Storage with downloads")
 
-        app.staticTexts["The estuary"].firstMatch.tap()
-        tapButton("Remove download", in: app)
+        tapText("The estuary", in: app, shows: "Episode")
+        tapButton("Remove download", in: app, shows: "Remove from this phone")
         XCTAssertTrue(app.buttons["Remove from this phone"].firstMatch.waitForExistence(timeout: 5), "Removing didn't ask first")
         Thread.sleep(forTimeInterval: 1) // the question is still opening
         shot("Remove download")
@@ -184,11 +229,8 @@ final class AppShellUITests: XCTestCase {
         let wifiOnly = app.switches["Unmetered Wi-Fi only"].firstMatch
         XCTAssertTrue(wifiOnly.waitForExistence(timeout: 5), "'Unmetered Wi-Fi only' switch did not appear")
         let toggle = wifiOnly.switches.firstMatch
-        if toggle.exists {
-            toggle.tap()
-        } else {
-            wifiOnly.tap()
-        }
+        let before = wifiOnly.value as? String
+        tap(toggle.exists ? toggle : wifiOnly, "Unmetered Wi-Fi only") { wifiOnly.value as? String != before }
         expect("On this phone", in: app)
 
         open("Latest", in: app)
@@ -203,11 +245,11 @@ final class AppShellUITests: XCTestCase {
         expect("Following River Journal.", in: app)
 
         open("Shows", in: app)
-        app.staticTexts["River Journal"].firstMatch.tap()
+        tapText("River Journal", in: app, shows: "Unfollow")
         app.swipeUp()
         let episode = app.staticTexts["Bridges and mills"].firstMatch
         XCTAssertTrue(episode.waitForExistence(timeout: 5), "'Bridges and mills' did not appear")
-        episode.tap()
+        tap(episode, "Bridges and mills") { shows("Episode", in: app) }
         expect("Not downloaded", in: app)
         tapButton("Download", in: app)
         expect("The audio is no longer at this address (HTTP 404).", in: app)
@@ -222,20 +264,20 @@ final class AppShellUITests: XCTestCase {
         expect("Following River Journal.", in: app)
         open("Latest", in: app)
         expectDownloaded(in: app)
-        app.staticTexts["The estuary"].firstMatch.tap()
-        tapButton("Play", in: app)
+        tapText("The estuary", in: app, shows: "Episode")
+        tapButton("Play", in: app, shows: "Pause")
         XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 5), "'Pause' did not appear")
         shot("Playing")
 
         // The file is in use.
-        tapButton("Remove download", in: app)
+        tapButton("Remove download", in: app, shows: "Remove from this phone")
         tapButton("Remove from this phone", in: app)
         expect("Stop playback of this episode first.", in: app)
 
-        tapButton("Now playing: The estuary", in: app)
+        tapButton("Now playing: The estuary", in: app, shows: "Stop playback")
         expect("6:15", in: app) // the real length, not the feed's 65 minutes
         let before = position(in: app)
-        tapButton("Forward 30 seconds", in: app)
+        tap(app.buttons["Forward 30 seconds"].firstMatch, "Forward 30 seconds") { position(in: app) >= before + 30 }
         let reached = expectPosition(atLeast: before + 30, in: app)
         shot("Now Playing")
         tapButton("Stop playback", in: app)
@@ -244,9 +286,9 @@ final class AppShellUITests: XCTestCase {
         app.terminate()
         let app2 = launch("keep")
         open("Latest", in: app2)
-        app2.staticTexts["The estuary"].firstMatch.tap()
-        tapButton("Play", in: app2)
-        tapButton("Now playing: The estuary", in: app2)
+        tapText("The estuary", in: app2, shows: "Episode")
+        tapButton("Play", in: app2, shows: "Pause")
+        tapButton("Now playing: The estuary", in: app2, shows: "Stop playback")
         expectPosition(atLeast: reached, in: app2)
     }
 
@@ -280,14 +322,14 @@ final class AppShellUITests: XCTestCase {
 
         // Keeping only the newest episode makes the other two candidates. Protect one of them.
         open("Latest", in: app)
-        app.staticTexts["Ferries"].firstMatch.tap()
-        tapButton("Protect from cleanup", in: app)
+        tapText("Ferries", in: app, shows: "Episode")
+        tapButton("Protect from cleanup", in: app, shows: "Stop protecting")
         XCTAssertTrue(app.buttons["Stop protecting"].waitForExistence(timeout: 5), "It wasn't protected")
         open("Shows", in: app)
-        app.staticTexts["River Journal"].firstMatch.tap()
+        tapText("River Journal", in: app, shows: "Unfollow")
         let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "In Latest")).firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "The episode count did not appear")
-        picker.tap()
+        tap(picker, "In Latest") { shows("Newest episode", in: app) }
         tapButton("Newest episode", in: app)
 
         open("Storage", in: app)
@@ -296,21 +338,21 @@ final class AppShellUITests: XCTestCase {
         shot("Storage with cleanup")
         let review = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Review 1 download")).firstMatch // the label also reads the size
         XCTAssertTrue(review.waitForExistence(timeout: 5), "The review button did not appear")
-        review.tap()
+        tap(review, "Review 1 download") { shows("Remove 1", in: app) }
         XCTAssertTrue(app.buttons["Remove 1"].waitForExistence(timeout: 5), "The review did not open")
         Thread.sleep(forTimeInterval: 1) // the sheet is still opening
         shot("Review cleanup")
-        tapButton("Remove 1", in: app)
+        tapButton("Remove 1", in: app, shows: "Removed 1 download.")
         expect("Removed 1 download.", in: app)
         expect("2 episodes · 6 MB", in: app)
 
-        tapButton("Cleanup rules", in: app)
+        tapButton("Cleanup rules", in: app, shows: "Off: you review what is removed.")
         expect("Off: you review what is removed.", in: app)
         shot("Cleanup rules")
         let automatic = app.switches["Clean up automatically"].firstMatch
         XCTAssertTrue(automatic.waitForExistence(timeout: 5), "The automatic switch did not appear")
         let toggle = automatic.switches.firstMatch
-        if toggle.exists { toggle.tap() } else { automatic.tap() }
+        tap(toggle.exists ? toggle : automatic, "Clean up automatically") { shows("Turn on", in: app) }
         XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 5), "It was turned on without asking")
     }
 
@@ -325,22 +367,22 @@ final class AppShellUITests: XCTestCase {
 
         let field = app.textFields["Words to find"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "The search field did not appear")
-        field.tap()
+        focus(field, "Words to find")
         field.typeText("kingfisher post\n")
         expect("Best matches", in: app)
         let source = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "River Journal · Transcript")).firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 5), "The result doesn't say that it is from the transcript")
         shot("Search results")
-        tapButton("Play from 0:12", in: app)
-        tapButton("Now playing: The estuary", in: app)
+        tapButton("Play from 0:12", in: app, shows: "Now playing: The estuary")
+        tapButton("Now playing: The estuary", in: app, shows: "Stop playback")
         expectPosition(atLeast: 12, in: app)
         tapButton("Stop playback", in: app)
         XCTAssertTrue(app.buttons["Now playing: The estuary"].waitForNonExistence(timeout: 5), "It is still loaded")
 
-        field.tap()
+        focus(field, "Words to find")
         field.typeText(" zebra\n") // more words still find the same passage
         expect("Best matches", in: app)
-        field.tap()
+        focus(field, "Words to find")
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "zebra\n")
         expect("No match. Try other words: only exact words are found.", in: app)
         shot("No match")
@@ -353,20 +395,20 @@ final class AppShellUITests: XCTestCase {
         expect("Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.", in: app)
         let field = app.textFields["Podcast name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not appear")
-        field.tap()
+        focus(field, "Podcast name")
         field.typeText("river\n")
         expect("Shows found", in: app)
         expect("Example Radio", in: app)
         shot("Shows found")
-        tapButton("Follow River Journal", in: app)
+        tapButton("Follow River Journal", in: app, shows: "Following River Journal.")
         expect("Following River Journal.", in: app)
         XCTAssertTrue(app.buttons["Follow River Journal"].waitForNonExistence(timeout: 5), "It can be followed twice")
         XCTAssertTrue(app.buttons["Follow Rivers at Night"].exists, "The other show is gone")
 
-        field.tap()
+        focus(field, "Podcast name")
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "https://feeds.example/private\n")
         expect("That is a link, so it wasn't sent. Paste it under Feed link.", in: app)
-        field.tap()
+        focus(field, "Podcast name")
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "zebra\n")
         expect("No open feed found. Some shows are exclusive to one app. Try another name, or paste the feed link.", in: app)
 
@@ -382,35 +424,36 @@ final class AppShellUITests: XCTestCase {
         open("Ask", in: app)
         XCTAssertTrue(app.staticTexts["Looks through the transcripts and show notes of 3 episodes on this phone. Nothing is sent."].waitForExistence(timeout: 20))
         let field = app.textFields["Words to find"]
-        field.tap()
+        focus(field, "Words to find")
         field.typeText("kingfisher post\n")
         expect("Best matches", in: app)
         XCTAssertFalse(app.buttons["Write an answer"].exists, "AI must be off at first")
 
-        tapButton("AI answers", in: app)
+        openAnswerSettings(in: app)
         expect("AI answers are off", in: app)
         let address = app.textFields["Server address"]
         XCTAssertTrue(address.waitForExistence(timeout: 5), "The address field did not appear")
-        address.tap()
+        focus(address, "Server address")
         address.typeText("http://answers.example\n")
         app.secureTextFields["Server key"].typeText("\n")
         expect("The address must start with https://. This app doesn't send your questions over an open connection.", in: app)
-        address.tap()
+        focus(address, "Server address")
         address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "answers.example\n")
         app.secureTextFields["Server key"].typeText("sample\n")
         expect("Choose a model", in: app)
         shot("Choose a model")
-        tapButton("Use river-small", in: app)
+        tapButton("Use river-small", in: app, shows: "Turn off AI answers")
         XCTAssertTrue(app.buttons["Turn off AI answers"].waitForExistence(timeout: 5), "The server was not saved")
         shot("AI answers on")
-        app.navigationBars.buttons["Search your episodes"].tap()
+        let back = app.navigationBars.buttons["Search your episodes"]
+        tap(back, "Back to search") { !back.exists }
 
         tapButton("Write an answer", in: app)
         expect("The kingfisher waits on the old ferry post until the tide turns [1].", in: app)
         expect("Written by AI from the numbered passages below. It can be wrong, so check them.", in: app)
         shot("Answer")
 
-        field.tap()
+        focus(field, "Words to find")
         field.typeText(" slowly\n")
         tapButton("Write an answer", in: app)
         tapButton("Stop", in: app)
@@ -420,8 +463,8 @@ final class AppShellUITests: XCTestCase {
         app.terminate()
         let again = launch("keep")
         open("Ask", in: again)
-        tapButton("AI answers", in: again)
-        tapButton("Turn off AI answers", in: again)
+        openAnswerSettings(in: again)
+        tapButton("Turn off AI answers", in: again, shows: "AI answers are off")
         expect("AI answers are off", in: again)
     }
 
@@ -432,20 +475,20 @@ final class AppShellUITests: XCTestCase {
         expect("Following River Journal.", in: app)
         open("Latest", in: app)
         expectDownloaded(in: app)
-        app.staticTexts["The estuary"].firstMatch.tap()
+        tapText("The estuary", in: app, shows: "Episode")
         XCTAssertTrue(app.buttons["Protect from cleanup"].waitForExistence(timeout: 5), "The episode did not open")
         XCTAssertFalse(app.buttons["Write a summary"].exists, "AI must be off at first")
 
         open("Ask", in: app)
-        tapButton("AI answers", in: app)
+        openAnswerSettings(in: app)
         let address = app.textFields["Server address"]
         XCTAssertTrue(address.waitForExistence(timeout: 5), "The address field did not appear")
-        address.tap()
+        focus(address, "Server address")
         address.typeText("answers.example\n")
         app.secureTextFields["Server key"].typeText("sample\n")
         expect("Choose a model", in: app)
         shot("What the server receives")
-        tapButton("Use river-small", in: app)
+        tapButton("Use river-small", in: app, shows: "Turn off AI answers")
         XCTAssertTrue(app.buttons["Turn off AI answers"].waitForExistence(timeout: 5), "The server was not saved")
 
         open("Latest", in: app)
@@ -457,8 +500,8 @@ final class AppShellUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Write it again"].waitForExistence(timeout: 5), "The summary did not finish")
         shot("Summary")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.staticTexts["A long, slow bend through the water meadows"].firstMatch.tap()
+        tap(app.navigationBars.buttons.element(boundBy: 0), "Back to Latest") { shows("A long, slow bend through the water meadows", in: app) }
+        tapText("A long, slow bend through the water meadows", in: app, shows: "Episode")
         expect("Sends this episode's title and show notes to answers.example. It has no transcript.", in: app)
         tapButton("Write a summary", in: app)
         tapButton("Stop", in: app)
@@ -468,11 +511,11 @@ final class AppShellUITests: XCTestCase {
         app.terminate()
         let again = launch("keep")
         open("Latest", in: again)
-        again.staticTexts["The estuary"].firstMatch.tap()
+        tapText("The estuary", in: again, shows: "Episode")
         expect("At the estuary, a kingfisher waits for the tide.", in: again)
         open("Ask", in: again)
-        tapButton("AI answers", in: again)
-        tapButton("Turn off AI answers", in: again)
+        openAnswerSettings(in: again)
+        tapButton("Turn off AI answers", in: again, shows: "AI answers are off")
         expect("AI answers are off", in: again)
         open("Latest", in: again)
         expect("At the estuary, a kingfisher waits for the tide.", in: again)
@@ -487,28 +530,29 @@ final class AppShellUITests: XCTestCase {
         open("Latest", in: app)
         expectDownloaded(in: app)
         open("Ask", in: app)
-        tapButton("AI answers", in: app)
+        openAnswerSettings(in: app)
         let address = app.textFields["Server address"]
         XCTAssertTrue(address.waitForExistence(timeout: 5), "The address field did not appear")
-        address.tap()
+        focus(address, "Server address")
         address.typeText("answers.example\n")
         app.secureTextFields["Server key"].typeText("sample\n")
-        tapButton("Use river-small", in: app)
+        tapButton("Use river-small", in: app, shows: "Turn off AI answers")
         XCTAssertTrue(app.buttons["Turn off AI answers"].waitForExistence(timeout: 5), "The server was not saved")
-        app.navigationBars.buttons["Search your episodes"].tap()
+        let back = app.navigationBars.buttons["Search your episodes"]
+        tap(back, "Back to search") { !back.exists }
 
         // An answer: a reason, a note, the whole report, then a copy.
         let field = app.textFields["Words to find"]
-        field.tap()
+        focus(field, "Words to find")
         field.typeText("kingfisher post\n")
         tapButton("Write an answer", in: app)
-        tapButton("Report this answer", in: app)
+        tapButton("Report this answer", in: app, shows: "Choose a reason to see the report.")
         expect("Choose a reason to see the report.", in: app)
         XCTAssertFalse(app.buttons["Copy report"].exists, "There is nothing to copy yet")
-        tapButton("Wrong or misleading", in: app)
+        chooseReason("Wrong or misleading", in: app)
         let note = app.descendants(matching: .any)["Anything else? (optional)"].firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5), "The note field did not appear")
-        note.tap()
+        tap(note, "Anything else?") { app.keyboards.firstMatch.exists }
         note.typeText("It was a heron")
         shot("Report reasons")
         app.swipeUp()
@@ -519,10 +563,10 @@ final class AppShellUITests: XCTestCase {
         XCTAssertFalse(whole.label.contains("kingfisher post"), "The question must not be in the report")
         shot("Report")
         app.swipeUp()
-        tapButton("Copy report", in: app)
+        tapButton("Copy report", in: app, shows: "Copied. Nothing is sent until you send it yourself.")
         expect("Copied. Nothing is sent until you send it yourself.", in: app)
         // A simulator has no email app.
-        tapButton("Email report", in: app)
+        tapButton("Email report", in: app, shows: "No email app opened. Share or copy the report instead.")
         expect("No email app opened. Share or copy the report instead.", in: app)
         shot("Report without an email app")
         tapButton("Close", in: app)
@@ -530,7 +574,7 @@ final class AppShellUITests: XCTestCase {
 
         // A saved summary, also with AI off.
         open("Latest", in: app)
-        app.staticTexts["The estuary"].firstMatch.tap()
+        tapText("The estuary", in: app, shows: "Episode")
         tapButton("Write a summary", in: app)
         XCTAssertTrue(app.buttons["Report this summary"].waitForExistence(timeout: 10), "The summary can't be reported")
         XCTAssertTrue(app.buttons["Write it again"].waitForExistence(timeout: 5), "The summary did not finish")
@@ -538,11 +582,11 @@ final class AppShellUITests: XCTestCase {
         expect("Show notes", in: app)
         shot("Summary with a report button")
         open("Ask", in: app)
-        tapButton("AI answers", in: app)
-        tapButton("Turn off AI answers", in: app)
+        openAnswerSettings(in: app)
+        tapButton("Turn off AI answers", in: app, shows: "AI answers are off")
         open("Latest", in: app)
-        tapButton("Report this summary", in: app)
-        tapButton("Something else", in: app)
+        tapButton("Report this summary", in: app, shows: "Choose a reason to see the report.")
+        chooseReason("Something else", in: app)
         app.swipeUp()
         let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Type: summary\nReason: Something else (OTHER)\nModel: river-small\n")).firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 5), "The report must name the model that wrote the summary")
