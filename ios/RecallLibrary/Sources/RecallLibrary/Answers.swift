@@ -16,7 +16,7 @@ public final class Answers {
     public private(set) var sources: [SearchHit] = []
 
     /// Large enough for five passages, small enough for common servers. The same as on Android.
-    static let contextTokens = 8192
+    nonisolated static let contextTokens = 8192
 
     @ObservationIgnored private let store: LibraryStore
     @ObservationIgnored private let server: any AnswerServing

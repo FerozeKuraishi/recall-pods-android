@@ -15,39 +15,26 @@ enum SummaryText {
 
     /// Consecutive pieces within both limits that join back to exactly `text`. Never cuts an emoji in half.
     static func split(_ text: String, maxUnits: Int, maxTokens: Int) -> [String] {
-        if text.isEmpty { return [] }
-        var result: [String] = []
-        var scalars = Array(text.unicodeScalars)
-        var offset = 0
-        while offset < scalars.count {
-            let remaining = String(String.UnicodeScalarView(scalars[offset...]))
-            let piece: String
-            if let taken = takePiece(remaining, maxUnits: maxUnits, maxTokens: maxTokens), !taken.isEmpty {
-                piece = taken
-            } else {
-                // Not even one scalar fits within the budget; take one scalar to make progress.
-                let count = scalars[offset].utf16.count
-                piece = String(String.UnicodeScalarView(scalars[offset..<(offset + count)]))
-            }
-            result.append(piece)
-            offset += Array(piece.unicodeScalars).count
+        let scalars = text.unicodeScalars
+        var pieces: [String] = [], start = scalars.startIndex
+        while start < scalars.endIndex {
+            // A piece never has more scalars than units, so only that much is copied.
+            let near = String(scalars[start...].prefix(max(maxUnits, 1)))
+            var piece = PromptBudget.takeTokens(PromptBudget.takeUnits(near, maxUnits), maxTokens)
+            if piece.isEmpty { piece = String(scalars[start]) } // moves on even when nothing fits
+            pieces.append(piece)
+            scalars.formIndex(&start, offsetBy: piece.unicodeScalars.count)
         }
-        return result
-    }
-
-    private static func takePiece(_ text: String, maxUnits: Int, maxTokens: Int) -> String? {
-        let unitLimited = PromptBudget.takeUnits(text, maxUnits)
-        let tokenLimited = PromptBudget.takeTokens(unitLimited, maxTokens)
-        return tokenLimited.isEmpty ? nil : tokenLimited
+        return pieces
     }
 
     /// The character cap for one window, unchanged for larger models. `windowTokensFor` decides what fits.
-    static func windowCharsForContext(_ contextTokens: Int) -> Int {
+    private static func windowCharsForContext(_ contextTokens: Int) -> Int {
         (min(max(contextTokens, 1968), 4518) - 768) * 2
     }
 
     /// Estimated tokens left for transcript text in one window prompt, never below `minPieceTokens`.
-    static func windowTokensFor(_ contextTokens: Int, title: String) -> Int {
+    private static func windowTokensFor(_ contextTokens: Int, title: String) -> Int {
         max(contextTokens - PromptBudget.replyTokens(contextTokens) - PromptBudget.formatTokens
             - PromptBudget.estimateTokens(system) - PromptBudget.estimateTokens(prompt(title: title, part: "", isWhole: false)),
             PromptBudget.minPieceTokens)

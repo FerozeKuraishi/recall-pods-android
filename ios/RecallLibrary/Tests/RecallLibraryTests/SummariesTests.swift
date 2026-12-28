@@ -193,6 +193,18 @@ final class SummariesTests: XCTestCase {
         XCTAssertEqual([s.boats, s.bends].map { s.summaries.pages[$0]?.saved }, ["Old.", "Old."])
     }
 
+    func testAPhoneThatCannotSaveSaysSo() async throws {
+        let s = try await setup()
+        try await saveOld(s, s.boats)
+        try await s.store.execute("CREATE TRIGGER full BEFORE UPDATE OF summary ON episodes BEGIN SELECT RAISE(ABORT, 'full'); END")
+        try await begin(s, s.boats)
+        s.server.say("New.")
+        s.server.finish()
+        await s.summaries.settle()
+        XCTAssertEqual(s.summaries.state(of: s.boats), .failed(.notSaved))
+        XCTAssertEqual(s.summaries.pages[s.boats]?.saved, "Old.")
+    }
+
     func testEveryChangeStopsTheSummary() async throws {
         let s = try await setup()
         try await saveOld(s, s.bends)
