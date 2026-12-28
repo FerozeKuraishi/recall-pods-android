@@ -9,7 +9,7 @@ tags:
 aidlc:
   module_code: "IOS"
   phase: "architecture"
-  status: "proposed"
+  status: "accepted"
   decision_id: "IOS-ADR-016"
   date: "2026-12-28"
 generated:
@@ -24,7 +24,7 @@ sources:
 
 # IOS-ADR-016 · Reports the listener sends
 
-**Proposed** on 28 December 2026 for ticket 09F of [IOS-WU-09](../build-plan.okf.md#wu-09). The owner was told points 1–4 and chose the support address.
+**Accepted** by the owner on 28 December 2026. Proposed the same day for ticket 09F of [IOS-WU-09](../build-plan.okf.md#wu-09). The owner was told points 1–4 and chose the support address.
 
 ## Decision
 
