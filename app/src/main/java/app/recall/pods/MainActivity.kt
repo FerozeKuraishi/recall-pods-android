@@ -134,6 +134,7 @@ fun AppRoot(vm: AppViewModel) {
     LaunchedEffect(player.isPlaying, player.currentId) {
         if (!player.isPlaying) { delay(700); vm.reload() }
     }
+    LaunchedEffect(player.currentId) { vm.syncLoadedEpisode(player.currentId) }
     val navLabels = rememberNavLabels()
 
     val pendingMessage = vm.uiMessage
@@ -217,7 +218,7 @@ fun AppRoot(vm: AppViewModel) {
             when {
                 tab == Tab.Latest -> LatestScreen(vm, player, onAdd = goAdd) { vm.openEpisodeDetail(it) }
                 tab == Tab.Shows && selectedShow != null -> ShowDetail(selectedShow, vm, player, onBack = closeShow) { vm.openEpisodeDetail(it) }
-                tab == Tab.Shows -> ShowsScreen(vm, onAdd = goAdd, gridState = showsGrid) { vm.selectShow(it.id) }
+                tab == Tab.Shows -> ShowsScreen(vm, player = player, onAdd = goAdd, gridState = showsGrid) { vm.selectShow(it.id) }
                 tab == Tab.Add -> AddScreen(vm) { tab = Tab.Shows; vm.selectShow(it.id) }
                 tab == Tab.Storage -> MemorySaverScreen(vm, player, onEmailLogs = { showLogDialog = true })
                 else -> AskScreen(vm, player, onManageModels = { showAiModels = true }, onEmailLogs = { showLogDialog = true })

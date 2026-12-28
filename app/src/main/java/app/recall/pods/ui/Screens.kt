@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -63,6 +64,8 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -85,6 +88,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.recall.pods.policy.RemovalBlocker
+import app.recall.pods.policy.ShowMenuAction
+import app.recall.pods.policy.ShowRemoval
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -546,9 +552,12 @@ private fun Notice(text: String, color: Color = Recall.colors.muted) {
 // ---- Shows ----------------------------------------------------------------------------------------
 
 @Composable
-fun ShowsScreen(vm: AppViewModel, onAdd: () -> Unit = {}, gridState: LazyGridState = rememberLazyGridState(), onOpen: (Show) -> Unit) {
+fun ShowsScreen(vm: AppViewModel, player: PlayerState? = null, onAdd: () -> Unit = {}, gridState: LazyGridState = rememberLazyGridState(), onOpen: (Show) -> Unit) {
     val c = Recall.colors
     val minTile = 132.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    var menuForShowId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var ruleForShowId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmRemoveShowId by rememberSaveable { mutableStateOf<Long?>(null) }
     LazyVerticalGrid(
         GridCells.Adaptive(minTile), Modifier.fillMaxSize(), state = gridState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -581,10 +590,49 @@ fun ShowsScreen(vm: AppViewModel, onAdd: () -> Unit = {}, gridState: LazyGridSta
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(episodeSelectionLabel(s.keepLatest), fontSize = 11.sp, color = c.muted, modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(14.dp), tint = c.muted)
+                    Box {
+                        IconButton(onClick = { menuForShowId = s.id }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Options for ${s.title}", modifier = Modifier.size(18.dp), tint = c.muted)
+                        }
+                        DropdownMenu(expanded = menuForShowId == s.id, onDismissRequest = { menuForShowId = null }) {
+                            ShowRemoval.menuActions().forEach { action ->
+                                when (action) {
+                                    ShowMenuAction.CHOOSE_RULE -> DropdownMenuItem(
+                                        text = { Text("Choose download rule") },
+                                        onClick = { menuForShowId = null; ruleForShowId = s.id },
+                                    )
+                                    ShowMenuAction.PICK_EPISODES -> DropdownMenuItem(
+                                        text = { Text("Pick episodes") },
+                                        onClick = { menuForShowId = null; onOpen(s) },
+                                    )
+                                    ShowMenuAction.REMOVE_SHOW -> DropdownMenuItem(
+                                        text = { Text("Remove show", color = c.danger) },
+                                        onClick = { menuForShowId = null; vm.clearRemoveError(); confirmRemoveShowId = s.id },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+    vm.shows.firstOrNull { it.id == ruleForShowId }?.let { target ->
+        EpisodeSelectionDialog(
+            showTitle = target.title, initialCount = target.keepLatest, enabled = vm.busy == null,
+            onDismiss = { ruleForShowId = null },
+            onConfirm = { count -> ruleForShowId = null; vm.setEpisodeSelection(target, count) },
+        )
+    }
+    vm.shows.firstOrNull { it.id == confirmRemoveShowId }?.let { target ->
+        ShowUnsubscribeDialog(
+            show = target,
+            loaded = player != null && ShowRemoval.blockerForShow(target.id, vm.loadedShowId) == RemovalBlocker.PLAYBACK_LOADED,
+            vm = vm,
+            player = player,
+            onClose = { confirmRemoveShowId = null },
+            onRemoved = { confirmRemoveShowId = null },
+        )
     }
 }
 
@@ -594,7 +642,7 @@ fun ShowDetail(show: Show, vm: AppViewModel, player: PlayerState, onBack: () -> 
     val eps = vm.openShowEpisodes
     var choosingEpisodes by rememberSaveable(show.id) { mutableStateOf(false) }
     var confirm by rememberSaveable(show.id) { mutableStateOf(false) }
-    val loaded = eps.any { it.id == player.currentId }
+    val loaded = ShowRemoval.blocker(eps.map { it.id }.toSet(), player.currentId) == RemovalBlocker.PLAYBACK_LOADED
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
@@ -637,7 +685,7 @@ fun ShowDetail(show: Show, vm: AppViewModel, player: PlayerState, onBack: () -> 
                         Switch(checked = show.autoDelete, onCheckedChange = null, enabled = vm.busy == null)
                     }
                     Spacer(Modifier.height(8.dp))
-                    TextLink("Unsubscribe and delete downloads", { vm.clearRemoveError(); confirm = true }, color = c.danger, arrow = false)
+                    QuietButton("Remove show", { vm.clearRemoveError(); confirm = true }, icon = Icons.Default.Delete, color = c.danger, enabled = !vm.removing)
                     if (!confirm) vm.removeError?.let { Spacer(Modifier.height(8.dp)); Notice(it, c.danger) }
                 }
             }
@@ -650,17 +698,27 @@ fun ShowDetail(show: Show, vm: AppViewModel, player: PlayerState, onBack: () -> 
         onDismiss = { choosingEpisodes = false },
         onConfirm = { count -> choosingEpisodes = false; vm.setEpisodeSelection(show, count) },
     )
-    if (confirm && loaded) AlertDialog(
-        onDismissRequest = { confirm = false },
+    if (confirm) ShowUnsubscribeDialog(
+        show = show, loaded = loaded, vm = vm, player = player,
+        onClose = { confirm = false },
+        onRemoved = { confirm = false; onBack() },
+    )
+}
+
+@Composable
+private fun ShowUnsubscribeDialog(show: Show, loaded: Boolean, vm: AppViewModel, player: PlayerState?, onClose: () -> Unit, onRemoved: () -> Unit) {
+    val c = Recall.colors
+    if (loaded) AlertDialog(
+        onDismissRequest = onClose,
         containerColor = c.surface,
         title = { Text("Stop playback first", style = MaterialTheme.typography.headlineSmall) },
         text = { Text("An episode of ${show.title} is loaded in the player. Stop it to continue unsubscribing.", color = c.muted) },
-        confirmButton = { TextButton(onClick = { player.stop() }) { Text("Stop playback", color = c.accent) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel", color = c.text) } },
+        confirmButton = { TextButton(onClick = { player?.stop() }) { Text("Stop playback", color = c.accent) } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel", color = c.text) } },
     )
-    else if (confirm) ConfirmRemoval(
-        title = "Unsubscribe from ${show.title}?", confirm = "Unsubscribe", vm = vm, onClose = { confirm = false },
-        onConfirm = { vm.unsubscribe(show) { confirm = false; onBack() } },
+    else ConfirmRemoval(
+        title = "Unsubscribe from ${show.title}?", confirm = "Unsubscribe", vm = vm, onClose = onClose,
+        onConfirm = { vm.unsubscribe(show) { onRemoved() } },
     ) {
         Text("This deletes the show from this phone with all its episodes, downloads, summaries and searchable text. " +
             "Episodes you protected are deleted too. You can't undo this.", color = c.muted)

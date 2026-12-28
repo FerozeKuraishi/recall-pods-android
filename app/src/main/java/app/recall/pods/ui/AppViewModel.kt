@@ -496,6 +496,22 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun removeDownload(ep: Episode, onDone: () -> Unit = {}) = remove(onDone) { Sync.removeDownload(app, ep.id) }
 
+    var loadedShowId by mutableStateOf<Long?>(null); private set
+
+    fun syncLoadedEpisode(episodeId: Long?) {
+        if (episodeId == null) {
+            loadedShowId = null
+            return
+        }
+        viewModelScope.launch {
+            val found = try {
+                withContext(Dispatchers.IO) { store.episode(episodeId)?.showId }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { null }
+            loadedShowId = found
+        }
+    }
+
     // ---- shows --------------------------------------------------------------------------------
 
     /** The text in the Add field. Kept here so it survives switching tabs. */
