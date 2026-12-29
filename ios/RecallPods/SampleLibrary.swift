@@ -2,6 +2,7 @@
 import Foundation
 import RecallLibrary
 import RecallRules
+import SwiftUI
 
 /// Made-up feeds for UI tests and previews. Debug builds only: CI checks that release builds don't contain this (IOS-ADR-008).
 /// Launch with RECALL_SAMPLE_LIBRARY=fresh to start empty, or =keep to open the sample library left by the last launch.
@@ -10,6 +11,9 @@ enum SampleLibrary {
     static let address = "https://feeds.example/river"
     /// Looks like a private feed: it has a key.
     static let privateAddress = "https://feeds.example/lake?key=sample"
+
+    /// RECALL_SAMPLE_APPEARANCE=dark. Otherwise the phone's own setting.
+    static var colorScheme: ColorScheme? { ProcessInfo.processInfo.environment["RECALL_SAMPLE_APPEARANCE"] == "dark" ? .dark : nil }
 
     @MainActor
     static func requested() throws -> AppLibrary? {

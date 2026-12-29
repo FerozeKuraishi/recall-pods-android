@@ -12,12 +12,12 @@ struct EpisodeRow: View {
                 .font(.headline)
             Text(showTitle)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quietText)
             let meta = details(of: episode)
             if !meta.isEmpty {
                 Text(meta)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             }
             let status = queue.status(of: episode.id)
             if status != .notDownloaded {
@@ -42,19 +42,23 @@ struct EpisodeDetailView: View {
                     .bold()
                 Text(showTitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
                 let meta = details(of: episode)
                 if !meta.isEmpty {
                     Text(meta)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
                 PlayControl(episode: episode, showTitle: showTitle, isSaved: queue.status(of: episode.id) == .saved)
                 DownloadControl(model: model, queue: queue, episodeId: episode.id)
 
                 let isProtected = cleanup.protected.contains(episode.id)
                 Button {
-                    Task { await cleanup.setProtected(episode.id, !isProtected) }
+                    Task {
+                        await cleanup.setProtected(episode.id, !isProtected)
+                        guard cleanup.protected.contains(episode.id) != isProtected else { return }
+                        AccessibilityNotification.Announcement(isProtected ? "No longer protected" : "Protected from cleanup").post()
+                    }
                 } label: {
                     Label(isProtected ? "Stop protecting" : "Protect from cleanup", systemImage: isProtected ? "pin.slash" : "pin")
                 }
@@ -62,12 +66,12 @@ struct EpisodeDetailView: View {
                 if isProtected {
                     Text("Cleanup skips this episode. You can still remove it yourself.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
                 SummarySection(episodeId: episode.id)
                 if episode.description.isEmpty {
                     Text("No show notes.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 } else {
                     Text("Show notes")
                         .font(.headline)

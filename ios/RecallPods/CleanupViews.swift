@@ -16,7 +16,7 @@ struct CleanupSection: View {
         Section {
             if cleanup.candidates.isEmpty {
                 Text("Nothing to clean up.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             } else {
                 Button {
                     review = Review(files: cleanup.candidates)
@@ -25,7 +25,7 @@ struct CleanupSection: View {
                         Text("Review \(cleanup.candidates.count) download\(cleanup.candidates.count == 1 ? "" : "s")")
                         Text("\(totalBytes.formatted(.byteCount(style: .file))) can be freed")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quietText)
                     }
                 }
                 .disabled(cleanup.isBusy)
@@ -36,11 +36,11 @@ struct CleanupSection: View {
             }
             .sheet(item: $review) { CleanupReview(model: model, files: $0.files) } // here, because this row never disappears
         } header: {
-            Text("Clean up")
+            Text("Clean up").foregroundStyle(Color.quietText)
         } footer: {
             Text(cleanup.settings.automatic
                  ? "Downloads that match your rules are removed when you open the app."
-                 : "Nothing is removed until you approve it.")
+                 : "Nothing is removed until you approve it.").foregroundStyle(Color.quietText)
         }
     }
 
@@ -72,7 +72,7 @@ struct CleanupReview: View {
                                         .font(.headline)
                                     Text("\(file.showTitle) · \(file.reason) · \(file.bytes.formatted(.byteCount(style: .file)))")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quietText)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -82,7 +82,7 @@ struct CleanupReview: View {
                         .accessibilityAddTraits(unchecked.contains(file.id) ? [] : .isSelected)
                     }
                 } footer: {
-                    Text("Protected episodes and the one in the player stay. Removed episodes keep their notes and your place, and don't download again unless you ask.")
+                    Text("Protected episodes and the one in the player stay. Removed episodes keep their notes and your place, and don't download again unless you ask.").foregroundStyle(Color.quietText)
                 }
             }
             .toolbar {
@@ -138,7 +138,7 @@ struct CleanupRules: View {
                     }
                 ))
             } footer: {
-                Text("Off: you review what is removed.")
+                Text("Off: you review what is removed.").foregroundStyle(Color.quietText)
             }
 
             Section {
@@ -164,6 +164,7 @@ struct CleanupRules: View {
                         Text("7 days").tag(7)
                         Text("30 days").tag(30)
                     }
+                    .tint(Color.quietText)
                 }
 
                 VStack(alignment: .leading) {
@@ -177,7 +178,7 @@ struct CleanupRules: View {
                     ))
                     Text("Also removes older episodes you downloaded yourself.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
 
                 Picker("Downloaded long ago", selection: Binding(
@@ -193,10 +194,11 @@ struct CleanupRules: View {
                     Text("30 days").tag(30 as Int?)
                     Text("90 days").tag(90 as Int?)
                 }
+                .tint(Color.quietText)
             } header: {
-                Text("What to remove")
+                Text("What to remove").foregroundStyle(Color.quietText)
             } footer: {
-                Text("An episode matches when any rule fits. Changing a rule doesn't remove anything by itself.")
+                Text("An episode matches when any rule fits. Changing a rule doesn't remove anything by itself.").foregroundStyle(Color.quietText)
             }
         }
         .navigationTitle("Cleanup rules")

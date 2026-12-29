@@ -93,7 +93,7 @@ struct SummarySection: View {
     private func note(_ text: String) -> some View {
         Text(text)
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.quietText)
     }
 }
 

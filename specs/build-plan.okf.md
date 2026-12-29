@@ -257,13 +257,22 @@ flowchart LR
   * [x] A UI test repeats an ignored tap once and records it. More than one in a run fails ([IOS-TD-11](./ios/tech-debt.okf.md#ignored-taps))
 
 ### <a id="wu-30"></a>`POD-WU-30`: Export the library on iPhone
-* **Status:** `in-progress`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-29`](#wu-29)
 * **Scope:** Ticket 10A of [`IOS-WU-10`](./ios/build-plan.okf.md#wu-10). No Android change.
-  * [ ] An independent reader rebuilds the made-up library from the file, and refuses damaged ones
-  * [ ] Keys, the AI server, paths, transcripts and addresses with a password are never in the file
-  * [ ] Possibly private feeds start left out, and the listener sees what the file holds before saving
-  * [ ] The screen passes in Simulator, and cancelling saves nothing
+  * [x] An independent reader rebuilds the made-up library from the file, and refuses damaged ones
+  * [x] Keys, the AI server, paths, transcripts and addresses with a password are never in the file
+  * [x] Possibly private feeds start left out, and the listener sees what the file holds before saving
+  * [x] The screen passes in Simulator, and cancelling saves nothing
+
+### <a id="wu-31"></a>`POD-WU-31`: Largest text and VoiceOver on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-30`](#wu-30)
+* **Scope:** Ticket 10B of [`IOS-WU-10`](./ios/build-plan.okf.md#wu-10). No Android change. Simulator only, because there is no iPhone to test on.
+  * [ ] On a small iPhone at the largest text size, a listener can follow, play, protect and approve a cleanup
+  * [ ] Apple's accessibility audit passes on the main screens in light and dark, or each exception is written down with its reason
+  * [ ] Failed playback, protection and finished downloads that the listener asked for are announced
+  * [ ] What only a real iPhone can show is listed as untested
 
 ### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
 * **Status:** `completed`

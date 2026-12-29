@@ -14,8 +14,8 @@ struct AddView: View {
         Form {
             if finder.isAvailable {
                 Section(
-                    header: Text("Find by name"),
-                    footer: Text("Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.")
+                    header: Text("Find by name").foregroundStyle(Color.quietText),
+                    footer: Text("Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.").foregroundStyle(Color.quietText)
                 ) {
                     TextField("Podcast name", text: $nameText, prompt: Text("Name or topic"))
                         .accessibilityLabel("Podcast name")
@@ -34,29 +34,29 @@ struct AddView: View {
                 case .searching:
                     ProgressView("Searching…")
                 case .results(let shows):
-                    Section(header: Text("Shows found")) {
+                    Section(header: Text("Shows found").foregroundStyle(Color.quietText)) {
                         ForEach(shows) { show in
                             foundRow(show)
                         }
                     }
                 case .nothing:
                     Text("No open feed found. Some shows are exclusive to one app. Try another name, or paste the feed link.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 case .isLink:
                     Text("That is a link, so it wasn't sent. Paste it under Feed link.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 case .busy:
                     Text("Apple's directory is busy. Try again in a minute.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 case .failed:
                     Text("Apple's directory couldn't be reached. You can still paste a feed link.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
             }
 
             Section(
-                header: Text("Feed link"),
-                footer: Text(AppTab.add.emptyMessage)
+                header: Text("Feed link").foregroundStyle(Color.quietText),
+                footer: Text(AppTab.add.emptyMessage).foregroundStyle(Color.quietText)
             ) {
                 TextField("Feed link", text: $feedURL, prompt: Text("https://"))
                     .accessibilityLabel("Feed link")
@@ -91,13 +91,13 @@ struct AddView: View {
                 if !show.author.isEmpty {
                     Text(show.author)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
             }
             Spacer()
             if model.shows.contains(where: { $0.feedUrl == show.feedUrl }) {
                 Label("Following", systemImage: "checkmark")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             } else {
                 Button("Follow") {
                     Task { await model.follow(show.feedUrl) }

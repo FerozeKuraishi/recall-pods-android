@@ -31,16 +31,16 @@ struct ExportView: View {
                 Section {
                     ForEach(export.shows) { row($0) }
                 } header: {
-                    Text("Choose what to export")
+                    Text("Choose what to export").foregroundStyle(Color.quietText)
                 } footer: {
-                    Text("Private feeds can have a personal key in their address. Recall Pods looks for them, but can miss one.")
+                    Text("Private feeds can have a personal key in their address. Recall Pods looks for them, but can miss one.").foregroundStyle(Color.quietText)
                 }
-                Section("In the file") {
+                Section(header: Text("In the file").foregroundStyle(Color.quietText)) {
                     Text("Feed addresses, titles and episode IDs, what you played and where you stopped, protected episodes, saved summaries, and your download and cleanup choices.")
                     Text("Anyone who can open the file can read it.")
                         .bold()
                 }
-                Section("Not in the file") {
+                Section(header: Text("Not in the file").foregroundStyle(Color.quietText)) {
                     Text("Audio, transcripts, your AI server and its key. Recall Pods can't import the file yet, but other programs can read it.")
                 }
             }
@@ -96,7 +96,7 @@ struct ExportView: View {
                         .font(.headline)
                     Text(details(show))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                     if let warning = warning(show) {
                         Text(warning)
                             .font(.caption)
