@@ -108,7 +108,39 @@ final class AccessibilityUITests: AppUITestCase {
         let bar = app.tabBars.firstMatch
         // iOS fades a page just above the tab bar. The listener can scroll the text out of it.
         if bar.exists, element.frame.maxY > bar.frame.minY - 24 { return "Behind the tab bar, or in the fade above it" }
+        // The same screen gave this finding with a name in one run and without one in another, so measure the text.
+        if element.elementType == .staticText, let ratio = contrast(of: element), ratio >= 4.5 {
+            return "False alarm: the text measures \(String(format: "%.1f", ratio)):1"
+        }
         return nil
+    }
+
+    /// The contrast between the darkest and the lightest pixel of an element, as WCAG defines it. Only for plain text.
+    private func contrast(of element: XCUIElement) -> Double? {
+        guard let image = element.screenshot().image.cgImage else { return nil }
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn, !pixels.isEmpty else { return nil }
+        let linear = (0...255).map { step -> Double in
+            let value = Double(step) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        var darkest = 1.0, lightest = 0.0
+        for start in stride(from: 0, to: pixels.count, by: 4) {
+            let light = 0.2126 * linear[Int(pixels[start])] + 0.7152 * linear[Int(pixels[start + 1])]
+                + 0.0722 * linear[Int(pixels[start + 2])]
+            darkest = min(darkest, light)
+            lightest = max(lightest, light)
+        }
+        return (lightest + 0.05) / (darkest + 0.05)
     }
 
     /// Visits the main screens and lists every problem of all of them, not only the first.

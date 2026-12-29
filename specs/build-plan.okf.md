@@ -266,13 +266,24 @@ flowchart LR
   * [x] The screen passes in Simulator, and cancelling saves nothing
 
 ### <a id="wu-31"></a>`POD-WU-31`: Largest text and VoiceOver on iPhone
-* **Status:** `in-progress`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-30`](#wu-30)
 * **Scope:** Ticket 10B of [`IOS-WU-10`](./ios/build-plan.okf.md#wu-10). No Android change. Simulator only, because there is no iPhone to test on.
-  * [ ] On a small iPhone at the largest text size, a listener can follow, play, protect and approve a cleanup
-  * [ ] Apple's accessibility audit passes on the main screens in light and dark, or each exception is written down with its reason
-  * [ ] Failed playback, protection and finished downloads that the listener asked for are announced
-  * [ ] What only a real iPhone can show is listed as untested
+  * [x] On a small iPhone at the largest text size, a listener can follow, play, protect and approve a cleanup
+  * [x] Apple's accessibility audit passes on the main screens in light and dark, or each exception is written down with its reason
+  * [x] Failed playback, protection and finished downloads that the listener asked for are announced
+  * [x] What only a real iPhone can show is listed as untested
+
+### <a id="wu-34"></a>`POD-WU-34`: Prepare a signed iPhone build
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-31`](#wu-31)
+* **Scope:** The part of [`IOS-WU-11`](./ios/build-plan.okf.md#wu-11) that needs no Apple account, under [`IOS-ADR-018`](./ios/decisions/adr-018-signing-on-request.okf.md). No Android change. Nothing is signed, uploaded or paid for.
+  * [ ] The app has an icon made from the Android icon's shapes
+  * [ ] Apple's privacy file is in the built app and names every restricted system API that our code uses
+  * [ ] The App Store privacy answers and the iPhone wording for the privacy policy are drafted for the owner
+  * [ ] Testers have a checklist that covers what [Gate 02](./ios/build-plan.okf.md#gate-02) needs from a real iPhone
+  * [ ] A signing job exists that pull requests can't start. It is off until the owner turns it on, and uploads only when asked
+  * [ ] The accessibility audit measures text that Apple reports as too pale, and excuses it only at 4.5:1 or better. Apple named the same text in one run and not in another, on identical screens
 
 ### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
 * **Status:** `completed`

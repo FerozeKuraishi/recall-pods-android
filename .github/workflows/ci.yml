@@ -80,6 +80,11 @@ jobs:
           info=build/device/Build/Products/Release-iphoneos/RecallPods.app/Info.plist
           test "$(plutil -extract UIBackgroundModes json -o - "$info")" = '["audio"]'
           plutil -extract CFBundleDisplayName raw "$info" # the generated part is still there
+      - name: Check that the app has its icon and Apple's privacy file
+        run: |
+          app=build/device/Build/Products/Release-iphoneos/RecallPods.app
+          test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
+          cmp <(plutil -convert json -o - "$app/PrivacyInfo.xcprivacy") <(plutil -convert json -o - ios/RecallPods/PrivacyInfo.xcprivacy)
       - name: Check that sample data stays out of release builds
         run: |
           app=build/device/Build/Products/Release-iphoneos/RecallPods.app/RecallPods
