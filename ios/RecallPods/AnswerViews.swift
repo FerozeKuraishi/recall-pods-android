@@ -15,7 +15,7 @@ struct AnswerSection: View {
         case .off:
             EmptyView()
         case .keyMissing(let choice):
-            Section("Answer") {
+            Section(header: Text("Answer").foregroundStyle(Color.quietText)) {
                 Text(AnswerWording.message(.keyMissing, server: choice.address.label))
                     .foregroundStyle(Color.quietText)
             }
@@ -23,9 +23,9 @@ struct AnswerSection: View {
             Section {
                 content(server: choice.address.label)
             } header: {
-                Text("Answer")
+                Text("Answer").foregroundStyle(Color.quietText)
             } footer: {
-                footer(server: choice.address.label)
+                footer(server: choice.address.label).foregroundStyle(Color.quietText)
             }
             .onChange(of: answers.state) { _, new in
                 if case .done = new { AccessibilityNotification.Announcement("The answer is ready").post() }
@@ -104,7 +104,7 @@ struct AnswerSettingsView: View {
                         .disabled(isWorking)
                 }
             } footer: {
-                Text("Search works without AI. If you connect a server, it can write an answer from the passages that a search found, or a summary of an episode.")
+                Text("Search works without AI. If you connect a server, it can write an answer from the passages that a search found, or a summary of an episode.").foregroundStyle(Color.quietText)
             }
 
             Section {
@@ -125,9 +125,9 @@ struct AnswerSettingsView: View {
                 Button("Check server") { check() }
                     .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || connection.check == .checking || isWorking)
             } header: {
-                Text(connection.state == .off ? "Connect a server" : "Use another server")
+                Text(connection.state == .off ? "Connect a server" : "Use another server").foregroundStyle(Color.quietText)
             } footer: {
-                Text("Any server with the common chat interface works, such as Ollama. It needs https, also at home. The key stays in this iPhone's Keychain and goes only to this address.")
+                Text("Any server with the common chat interface works, such as Ollama. It needs https, also at home. The key stays in this iPhone's Keychain and goes only to this address.").foregroundStyle(Color.quietText)
             }
 
             result
@@ -160,9 +160,9 @@ struct AnswerSettingsView: View {
                     .disabled(isWorking)
                 }
             } header: {
-                Text("Choose a model")
+                Text("Choose a model").foregroundStyle(Color.quietText)
             } footer: {
-                Text("This turns AI answers on. Each time you tap Write an answer, the server receives your question, up to five passages from transcripts or show notes, and their episode titles. Each time you tap Write a summary, it receives that episode's title and up to six parts of its transcript or show notes. Its owner can read them. Audio and links are never sent.")
+                Text("This turns AI answers on. Each time you tap Write an answer, the server receives your question, up to five passages from transcripts or show notes, and their episode titles. Each time you tap Write a summary, it receives that episode's title and up to six parts of its transcript or show notes. Its owner can read them. Audio and links are never sent.").foregroundStyle(Color.quietText)
             }
         case .badKey:
             note("That key can't be used. It may not contain spaces or special letters.")

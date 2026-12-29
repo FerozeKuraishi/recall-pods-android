@@ -55,11 +55,11 @@ struct EmptyTab: View {
         ContentUnavailableView {
             Label(tab.emptyTitle, systemImage: tab.symbol)
         } description: {
-            Text(tab.emptyMessage)
+            Text(tab.emptyMessage).foregroundStyle(Color.quietText)
         } actions: {
             if let onFind {
                 Button("Find a podcast") { onFind() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MainButtonStyle())
             }
         }
         .scrollsWhenTooTall()

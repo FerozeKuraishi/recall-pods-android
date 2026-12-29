@@ -41,6 +41,7 @@ struct ShowDetailView: View {
                         Text("Newest \(show.keepLatest)").tag(show.keepLatest)
                     }
                 }
+                .tint(Color.quietText)
 
                 Toggle("Include in cleanup", isOn: Binding(
                     get: { show.autoDelete },
@@ -56,7 +57,7 @@ struct ShowDetailView: View {
                     .foregroundStyle(Color.warningText)
                 }
 
-                Section(episodeSectionTitle) {
+                Section(header: Text(episodeSectionTitle).foregroundStyle(Color.quietText)) {
                     ForEach(episodes) { episode in
                         NavigationLink(value: episode) {
                             EpisodeRow(episode: episode, showTitle: show.title, queue: queue)

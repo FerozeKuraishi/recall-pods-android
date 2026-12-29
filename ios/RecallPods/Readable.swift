@@ -21,3 +21,13 @@ extension View {
         frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
 }
+
+/// The filled button of a page. In dark mode the accent colour is pale, so its text has to be dark.
+struct MainButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label.foregroundStyle(Color(.systemBackground))
+        }
+        .buttonStyle(.borderedProminent)
+    }
+}

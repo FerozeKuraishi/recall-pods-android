@@ -14,8 +14,8 @@ struct AddView: View {
         Form {
             if finder.isAvailable {
                 Section(
-                    header: Text("Find by name"),
-                    footer: Text("Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.")
+                    header: Text("Find by name").foregroundStyle(Color.quietText),
+                    footer: Text("Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.").foregroundStyle(Color.quietText)
                 ) {
                     TextField("Podcast name", text: $nameText, prompt: Text("Name or topic"))
                         .accessibilityLabel("Podcast name")
@@ -34,7 +34,7 @@ struct AddView: View {
                 case .searching:
                     ProgressView("Searching…")
                 case .results(let shows):
-                    Section(header: Text("Shows found")) {
+                    Section(header: Text("Shows found").foregroundStyle(Color.quietText)) {
                         ForEach(shows) { show in
                             foundRow(show)
                         }
@@ -55,8 +55,8 @@ struct AddView: View {
             }
 
             Section(
-                header: Text("Feed link"),
-                footer: Text(AppTab.add.emptyMessage)
+                header: Text("Feed link").foregroundStyle(Color.quietText),
+                footer: Text(AppTab.add.emptyMessage).foregroundStyle(Color.quietText)
             ) {
                 TextField("Feed link", text: $feedURL, prompt: Text("https://"))
                     .accessibilityLabel("Feed link")

@@ -44,7 +44,7 @@ struct AskView: View {
                 Button("Search") { performSearch() }
                     .disabled(words.trimmingCharacters(in: .whitespaces).isEmpty || search.state == .searching)
             } footer: {
-                Text("Looks through the transcripts and show notes of \(search.searchableEpisodes) episode\(search.searchableEpisodes == 1 ? "" : "s") on this phone. Nothing is sent.")
+                Text("Looks through the transcripts and show notes of \(search.searchableEpisodes) episode\(search.searchableEpisodes == 1 ? "" : "s") on this phone. Nothing is sent.").foregroundStyle(Color.quietText)
             }
 
             switch search.state {
@@ -63,7 +63,7 @@ struct AskView: View {
                     .foregroundStyle(Color.quietText)
             case .results(let hits):
                 AnswerSection(hits: hits, report: $report)
-                Section(header: Text("Best matches")) {
+                Section(header: Text("Best matches").foregroundStyle(Color.quietText)) {
                     ForEach(hits) { hit in
                         SearchResultRow(hit: hit, model: model, queue: queue)
                     }

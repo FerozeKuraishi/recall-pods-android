@@ -40,9 +40,9 @@ struct RecallPodsApp: App {
                 } description: {
                     Text(problem == .madeByNewerVersion
                         ? "It was saved by a newer version of Recall Pods. Update the app to open it. Nothing was deleted."
-                        : "Nothing was deleted. Unlock your phone, make sure it has free space, then try again.")
+                        : "Nothing was deleted. Unlock your phone, make sure it has free space, then try again.").foregroundStyle(Color.quietText)
                 } actions: {
-                    Button("Try again") { opened = RecallPodsApp.open() }.buttonStyle(.borderedProminent)
+                    Button("Try again") { opened = RecallPodsApp.open() }.buttonStyle(MainButtonStyle())
                 }
             }
         }

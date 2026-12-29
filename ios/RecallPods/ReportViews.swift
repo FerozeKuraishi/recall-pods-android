@@ -36,9 +36,9 @@ struct ReportView: View {
                 Section {
                     ForEach(ReportReason.allCases, id: \.self) { reasonRow($0) }
                 } header: {
-                    Text("What is wrong?")
+                    Text("What is wrong?").foregroundStyle(Color.quietText)
                 } footer: {
-                    Text("Your question isn't added, but the AI text can repeat parts of it.")
+                    Text("Your question isn't added, but the AI text can repeat parts of it.").foregroundStyle(Color.quietText)
                 }
                 Section {
                     TextField("Anything else? (optional)", text: $note, axis: .vertical)
@@ -46,7 +46,7 @@ struct ReportView: View {
                         .lineLimit(1...5)
                 }
                 if let report {
-                    Section("The whole report") {
+                    Section(header: Text("The whole report").foregroundStyle(Color.quietText)) {
                         Text(report.subject)
                             .font(.subheadline.bold())
                         Text(report.body)
@@ -106,7 +106,7 @@ struct ReportView: View {
             }
         } footer: {
             if report.mailto(Self.supportAddress) != nil {
-                Text("Email goes to \(Self.supportAddress).")
+                Text("Email goes to \(Self.supportAddress).").foregroundStyle(Color.quietText)
             }
         }
     }

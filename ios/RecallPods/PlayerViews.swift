@@ -29,14 +29,14 @@ struct PlayControl: View {
                 Label(player.isPlaying ? "Pause" : "Play",
                       systemImage: player.isPlaying ? "pause.fill" : "play.fill")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MainButtonStyle())
         } else if isSaved {
             Button {
                 player.play(episode, showTitle: showTitle)
             } label: {
                 Label("Play", systemImage: "play.fill")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MainButtonStyle())
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Button {
