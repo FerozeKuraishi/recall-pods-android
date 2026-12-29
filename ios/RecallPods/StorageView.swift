@@ -5,6 +5,7 @@ struct StorageView: View {
     let model: LibraryModel
     let queue: DownloadQueue
     @Environment(Cleanup.self) private var cleanup
+    @State private var isExporting = false
 
     var body: some View {
         List {
@@ -53,7 +54,16 @@ struct StorageView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            if !model.shows.isEmpty {
+                Section {
+                    Button("Export library") { isExporting = true }
+                } footer: {
+                    Text("Saves your shows, places and summaries to a file that you keep. You choose what goes in it.")
+                }
+            }
         }
+        .sheet(isPresented: $isExporting) { ExportView(model: model) }
         .navigationTitle(AppTab.storage.title)
         .task { await cleanup.refresh() }
         .navigationDestination(for: Episode.self) { episode in

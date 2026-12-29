@@ -8,6 +8,8 @@ import RecallRules
 /// RECALL_SAMPLE_NETWORK=cellular pretends that there is only mobile data. Otherwise it is Wi-Fi.
 enum SampleLibrary {
     static let address = "https://feeds.example/river"
+    /// Looks like a private feed: it has a key.
+    static let privateAddress = "https://feeds.example/lake?key=sample"
 
     @MainActor
     static func requested() throws -> AppLibrary? {
@@ -117,6 +119,11 @@ struct SampleAnswers: AnswerServing {
 /// Answers without the network. Any address except the sample one is unreachable.
 struct SampleReader: FeedReading {
     func read(_ address: FeedAddress) async throws -> ParsedFeed {
+        if address.text == SampleLibrary.privateAddress {
+            return ParsedFeed(title: "Lake Letters", episodes: [
+                ParsedEpisode(guid: "lake-1", title: "Still water", pubTs: 1_788_000_000_000, audioUrl: "https://feeds.example/lake.mp3"),
+            ])
+        }
         guard address.text == SampleLibrary.address else { throw FeedError.unreachable }
         let titles = ["The spring", "Bridges and mills", "A long, slow bend through the water meadows", "Ferries", "The estuary"]
         return ParsedFeed(title: "River Journal", author: "Example Radio", episodes: titles.enumerated().map { index, title in
