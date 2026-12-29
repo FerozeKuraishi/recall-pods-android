@@ -544,11 +544,15 @@ final class AppShellUITests: XCTestCase {
         XCTAssertTrue(lake.label.contains("may be private"), "The reason is missing")
         shot("Export review")
 
-        // Cancelling in the system's file screen saves nothing.
+        // Closing the system's file screen saves nothing.
         tapButton("Save file", in: app, shows: "Save")
         shot("Choose a place")
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(river.waitForExistence(timeout: 5), "The review is gone")
+        // It has no Cancel button. It closes by pulling it down.
+        let top = app.buttons["Save"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: -1.5, dy: 0.5))
+        top.press(forDuration: 0.1, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 700)))
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5), "The file screen is still open")
+        XCTAssertTrue(app.buttons["Save file"].isHittable, "The review is gone")
+        XCTAssertTrue(river.isSelected, "The choice is lost")
         XCTAssertFalse(app.staticTexts["Saved 1 show to a file."].exists, "Nothing was saved")
 
         tapButton("Save file", in: app, shows: "Save")
