@@ -40,7 +40,7 @@ Run these in Git Bash, in a folder outside the repository. Choose a strong passw
 openssl req -new -newkey rsa:2048 -keyout ios.key -out ios.csr -subj "//CN=Recall Pods"
 # On developer.apple.com, create an "Apple Distribution" certificate from ios.csr and download distribution.cer
 openssl x509 -inform DER -in distribution.cer -out ios.pem
-openssl pkcs12 -export -legacy -inkey ios.key -in ios.pem -out ios.p12
+openssl pkcs12 -export -inkey ios.key -in ios.pem -out ios.p12   # if "openssl version" says 3 or later, add -legacy
 ```
 
 Then create an "App Store Connect" distribution profile for `app.recall.pods` with that certificate, and download it. Keep `ios.key` and its password somewhere safe. Both the certificate and the profile expire after a year.

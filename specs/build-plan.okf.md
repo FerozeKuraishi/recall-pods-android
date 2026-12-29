@@ -274,7 +274,7 @@ flowchart LR
   * [x] Failed playback, protection and finished downloads that the listener asked for are announced
   * [x] What only a real iPhone can show is listed as untested
 
-### <a id="wu-33"></a>`POD-WU-33`: Prepare a signed iPhone build
+### <a id="wu-34"></a>`POD-WU-34`: Prepare a signed iPhone build
 * **Status:** `in-progress`
 * **Depends On:** [`POD-WU-31`](#wu-31)
 * **Scope:** The part of [`IOS-WU-11`](./ios/build-plan.okf.md#wu-11) that needs no Apple account, under [`IOS-ADR-018`](./ios/decisions/adr-018-signing-on-request.okf.md). No Android change. Nothing is signed, uploaded or paid for.
