@@ -39,90 +39,72 @@ public struct LibrarySnapshot: Equatable, Sendable {
 
     /// UTF-8 JSON. The same library always gives the same bytes.
     public func json() throws -> Data {
-        let sortedShows = shows.sorted { $0.feed.utf8View.lexicographicallyPrecedes($1.feed.utf8View) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(_SnapshotDocument(
-            settings: settings,
-            shows: sortedShows.map { show in
-                _SnapshotShow(
-                    feed: show.feed,
-                    title: show.title,
-                    keepLatest: show.keepLatest,
-                    autoDelete: show.autoDelete,
-                    episodes: show.episodes.sorted { $0.guid.utf8View.lexicographicallyPrecedes($1.guid.utf8View) }
-                        .map { ep in
-                            _SnapshotEpisode(
-                                guid: ep.guid,
-                                title: ep.title,
-                                positionMs: ep.positionMs,
-                                played: ep.played,
-                                playedAtMs: ep.playedAtMs,
-                                kept: ep.kept,
-                                autoDownloadBlocked: ep.autoDownloadBlocked,
-                                summary: ep.summary,
-                                summaryModel: ep.summaryModel
-                            )
-                        }
-                )
-            }
-        ))
+        return try encoder.encode(self)
     }
 }
 
-// MARK: - Private encoding helpers
+// Written by hand, because Swift's own code leaves nil out. The file always has every key.
 
-private struct _SnapshotDocument: Encodable {
-    let settings: LibrarySnapshot.Settings
-    let shows: [_SnapshotShow]
+extension LibrarySnapshot: Encodable {
+    private enum Key: String, CodingKey { case format, version, settings, shows }
 
-    private enum CodingKeys: String, CodingKey {
-        case format, version, settings, shows
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode("recall-pods-library", forKey: .format)
-        try c.encode(1, forKey: .version)
-        try c.encode(settings, forKey: .settings)
-        try c.encode(shows, forKey: .shows)
+    public func encode(to encoder: Encoder) throws {
+        var file = encoder.container(keyedBy: Key.self)
+        try file.encode("recall-pods-library", forKey: .format)
+        try file.encode(1, forKey: .version)
+        try file.encode(settings, forKey: .settings)
+        try file.encode(shows.sorted { $0.feed.utf8.lexicographicallyPrecedes($1.feed.utf8) }, forKey: .shows)
     }
 }
 
-private struct _SnapshotShow: Encodable {
-    let feed: String
-    let title: String
-    let keepLatest: Int
-    let autoDelete: Bool
-    let episodes: [_SnapshotEpisode]
+extension LibrarySnapshot.Settings: Encodable {
+    private enum Key: String, CodingKey {
+        case wifiOnly, cleanupEnabled, playedAfterDays, deletePlayed, deleteOutsideLatest, downloadedBeforeDays, deleteUnfinished
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var file = encoder.container(keyedBy: Key.self)
+        try file.encode(wifiOnly, forKey: .wifiOnly)
+        try file.encode(cleanupEnabled, forKey: .cleanupEnabled)
+        try file.encode(playedAfterDays, forKey: .playedAfterDays)
+        try file.encode(deletePlayed, forKey: .deletePlayed)
+        try file.encode(deleteOutsideLatest, forKey: .deleteOutsideLatest)
+        try file.encode(downloadedBeforeDays, forKey: .downloadedBeforeDays)
+        try file.encode(deleteUnfinished, forKey: .deleteUnfinished)
+    }
 }
 
-private struct _SnapshotEpisode: Encodable {
-    let guid: String
-    let title: String
-    let positionMs: Int64
-    let played: Bool
-    let playedAtMs: Int64?
-    let kept: Bool
-    let autoDownloadBlocked: Bool
-    let summary: String?
-    let summaryModel: String?
+extension LibrarySnapshot.SavedShow: Encodable {
+    private enum Key: String, CodingKey { case feed, title, keepLatest, autoDelete, episodes }
 
-    private enum CodingKeys: String, CodingKey {
+    public func encode(to encoder: Encoder) throws {
+        var file = encoder.container(keyedBy: Key.self)
+        try file.encode(feed, forKey: .feed)
+        try file.encode(title, forKey: .title)
+        try file.encode(keepLatest, forKey: .keepLatest)
+        try file.encode(autoDelete, forKey: .autoDelete)
+        try file.encode(episodes.sorted { $0.guid.utf8.lexicographicallyPrecedes($1.guid.utf8) }, forKey: .episodes)
+    }
+}
+
+extension LibrarySnapshot.SavedEpisode: Encodable {
+    private enum Key: String, CodingKey {
         case guid, title, positionMs, played, playedAtMs, kept, autoDownloadBlocked, summary, summaryModel
     }
 
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(guid, forKey: .guid)
-        try c.encode(title, forKey: .title)
-        try c.encode(String(positionMs), forKey: .positionMs)
-        try c.encode(played, forKey: .played)
-        try c.encodeIfPresent(playedAtMs.map { String($0) }, forKey: .playedAtMs)
-        try c.encode(kept, forKey: .kept)
-        try c.encode(autoDownloadBlocked, forKey: .autoDownloadBlocked)
-        try c.encode(summary ?? "", forKey: .summary)
-        try c.encode(summaryModel ?? "", forKey: .summaryModel)
+    public func encode(to encoder: Encoder) throws {
+        var file = encoder.container(keyedBy: Key.self)
+        try file.encode(guid, forKey: .guid)
+        try file.encode(title, forKey: .title)
+        try file.encode(String(positionMs), forKey: .positionMs) // many programs round large JSON numbers
+        try file.encode(played, forKey: .played)
+        try file.encode(playedAtMs.map { String($0) }, forKey: .playedAtMs)
+        try file.encode(kept, forKey: .kept)
+        try file.encode(autoDownloadBlocked, forKey: .autoDownloadBlocked)
+        try file.encode(summary, forKey: .summary)
+        try file.encode(summaryModel, forKey: .summaryModel)
     }
 }
 
@@ -135,59 +117,20 @@ public enum ExportCheck: String, Sendable {
     case hasPassword
 
     public static func of(_ address: String) -> ExportCheck {
-        guard let components = URLComponents(string: address),
-              let scheme = components.scheme, !scheme.isEmpty
-        else {
-            return .ready
+        // Read as text, so that a broken address, or one inside another, can't hide a password.
+        for rest in address.components(separatedBy: "//").dropFirst() {
+            let host = rest.prefix { !"/?#".contains($0) }
+            if host.contains("@") { return .hasPassword }
         }
+        guard let parts = URLComponents(string: address), parts.scheme != nil else { return .ready }
+        if let query = parts.query, !query.isEmpty { return .mayBePrivate }
+        return parts.path.split(separator: "/").contains(where: looksLikeAKey) ? .mayBePrivate : .ready
+    }
 
-        // 1. User or password (including empty ones).
-        if components.user != nil || components.password != nil {
-            return .hasPassword
-        }
-
-        // 2. Non-empty query.
-        if let query = components.query, !query.isEmpty {
-            return .mayBePrivate
-        }
-
-        // 3. Check each path segment.
-        guard let path = components.path else {
-            return .ready
-        }
-
-        for part in path.split(separator: "/", omittingEmptySubsequences: true) {
-            let segment = String(part)
-
-            // 16+ consecutive ASCII letters+digits with at least one letter and one digit.
-            var run = 0
-            var hasLetter = false
-            var hasDigit = false
-            for scalar in segment.unicodeScalars {
-                if (scalar >= "0" && scalar <= "9") {
-                    run += 1
-                    hasDigit = true
-                } else if (scalar >= "a" && scalar <= "z") || (scalar >= "A" && scalar <= "Z") {
-                    run += 1
-                    hasLetter = true
-                } else {
-                    if run >= 16 && hasLetter && hasDigit { return .mayBePrivate }
-                    run = 0
-                    hasLetter = false
-                    hasDigit = false
-                }
-            }
-            if run >= 16 && hasLetter && hasDigit { return .mayBePrivate }
-
-            // Part without hyphens is only hex digits, 16 or more.
-            let noHyphens = segment.filter { $0 != "-" }
-            if noHyphens.count >= 16 && !noHyphens.isEmpty
-                && noHyphens.allSatisfy({ $0.isHexDigit })
-            {
-                return .mayBePrivate
-            }
-        }
-
-        return .ready
+    private static func looksLikeAKey(_ part: Substring) -> Bool {
+        let runs = part.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
+        if runs.contains(where: { $0.count >= 16 && $0.contains(where: \.isLetter) && $0.contains(where: \.isNumber) }) { return true }
+        let digits = part.filter { $0 != "-" }
+        return digits.count >= 16 && digits.allSatisfy { $0.isASCII && $0.isHexDigit }
     }
 }
