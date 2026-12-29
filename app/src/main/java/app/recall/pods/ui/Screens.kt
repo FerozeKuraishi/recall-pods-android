@@ -67,6 +67,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -164,18 +165,28 @@ private fun PlayCircle(playing: Boolean, onClick: () -> Unit, size: Int = 42) {
 }
 
 @Composable
-internal fun SkipButton(label: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun SkipButton(
+    label: String,
+    description: String,
+    enabled: Boolean,
+    minTouchDp: Int = 48,
+    outlined: Boolean = false,
+    onClick: () -> Unit,
+) {
     val c = Recall.colors
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        shape = if (outlined) RoundedCornerShape(28.dp) else CircleShape,
+        border = if (outlined) BorderStroke(1.dp, c.border) else null,
+        colors = if (outlined) ButtonDefaults.textButtonColors(containerColor = c.surface) else ButtonDefaults.textButtonColors(),
+        modifier = Modifier.sizeIn(minWidth = minTouchDp.dp, minHeight = minTouchDp.dp)
             .semantics { contentDescription = description },
-        contentPadding = PaddingValues(horizontal = 6.dp)
+        contentPadding = PaddingValues(horizontal = if (outlined) 12.dp else 6.dp)
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = if (outlined) 14.sp else 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (enabled) c.text else c.muted,
             maxLines = 1,
@@ -401,14 +412,25 @@ fun EpisodeDialog(
                         Spacer(Modifier.height(14.dp))
                         val showArt = vm.shows.firstOrNull { it.id == live.showId }?.artUrl
                         if (isCurrent) {
-                            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                SkipButton("−15", "Back 15 seconds", player.durationMs > 0) { player.seekBy(-15_000) }
-                                PlayCircle(player.isPlaying, { player.toggle() }, 48)
-                                SkipButton("+30", "Forward 30 seconds", player.durationMs > 0) { player.seekBy(30_000) }
-                                Text(if (player.durationMs > 0) "${fmtClock(player.positionMs)} / ${fmtClock(player.durationMs)}" else "Loading…",
-                                    fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 8.dp))
-                            }
+                            val transport = PlayerControlsLayout.episodeDetail
+                            val (elapsed, total) = PlayerControlsLayout.sliderTimeLabels(player.positionMs, player.durationMs)
                             PlayerSlider(player)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(elapsed, fontSize = 12.sp, color = c.muted)
+                                if (total.isNotEmpty()) Text(total, fontSize = 12.sp, color = c.muted)
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            FlowRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(transport.buttonSpacingDp.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SkipButton("−15s", "Back 15 seconds", player.durationMs > 0, minTouchDp = transport.skipMinTouchDp, outlined = true) { player.seekBy(-15_000) }
+                                PlayCircle(player.isPlaying, { player.toggle() }, transport.playSizeDp)
+                                SkipButton("+30s", "Forward 30 seconds", player.durationMs > 0, minTouchDp = transport.skipMinTouchDp, outlined = true) { player.seekBy(30_000) }
+                            }
+                            Spacer(Modifier.height(10.dp))
                         } else {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PrimaryButton(if (live.downloaded) "Play" else "Stream", { vm.playLive(live) { player.play(it, showTitle, showArtUrl = showArt) } }, icon = Icons.Default.PlayArrow)
@@ -1088,6 +1110,7 @@ fun MiniPlayer(player: PlayerState, artUrl: String? = null, onOpen: () -> Unit =
                             }
                         }
                     }
+                    val miniTransport = PlayerControlsLayout.miniPlayerWide
                     if (!compact) {
                         IconButton(onClick = { player.openOutputSwitcher() }) {
                             Icon(
@@ -1097,11 +1120,13 @@ fun MiniPlayer(player: PlayerState, artUrl: String? = null, onOpen: () -> Unit =
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        SkipButton("−15", "Back 15 seconds", player.durationMs > 0) { player.seekBy(-15_000) }
+                        SkipButton("−15", "Back 15 seconds", player.durationMs > 0, minTouchDp = miniTransport.skipMinTouchDp) { player.seekBy(-15_000) }
+                        Spacer(Modifier.width(miniTransport.buttonSpacingDp.dp))
                     }
-                    PlayCircle(player.isPlaying, { player.toggle() }, 40)
+                    PlayCircle(player.isPlaying, { player.toggle() }, miniTransport.playSizeDp)
                     if (!compact) {
-                        SkipButton("+30", "Forward 30 seconds", player.durationMs > 0) { player.seekBy(30_000) }
+                        Spacer(Modifier.width(miniTransport.buttonSpacingDp.dp))
+                        SkipButton("+30", "Forward 30 seconds", player.durationMs > 0, minTouchDp = miniTransport.skipMinTouchDp) { player.seekBy(30_000) }
                     }
                 }
                 if (player.durationMs > 0) {
