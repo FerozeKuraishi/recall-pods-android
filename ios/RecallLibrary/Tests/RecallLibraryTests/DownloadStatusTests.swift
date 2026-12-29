@@ -23,6 +23,20 @@ final class DownloadStatusTests: XCTestCase {
         XCTAssertEqual(DownloadStatus(transfer: transfer(.waiting, wait: nil), isSaved: false, problem: nil), .paused)
     }
 
+    func testOnlyTheEndOfADownloadIsAnnounced() {
+        func said(_ old: DownloadStatus, _ new: DownloadStatus) -> String? { DownloadStatus.announcement(from: old, to: new) }
+        XCTAssertEqual(said(.downloading, .saved), "Downloaded")
+        XCTAssertEqual(said(.saving, .saved), "Downloaded")
+        XCTAssertEqual(said(.downloading, .failed(.status(404))), "The audio is no longer at this address (HTTP 404).")
+        XCTAssertEqual(said(.downloading, .waitingForWifi), "Waiting for Wi-Fi")
+        XCTAssertEqual(said(.queued, .waitingForConnection), "Waiting for a connection")
+        XCTAssertNil(said(.queued, .downloading), "Progress would interrupt all the time")
+        XCTAssertNil(said(.downloading, .saving))
+        XCTAssertNil(said(.saved, .saved))
+        XCTAssertNil(said(.saved, .notDownloaded), "The listener just did that")
+        XCTAssertNil(said(.downloading, .cancelled), "The listener just did that")
+    }
+
     func testEveryStatusSaysWhatHappens() {
         XCTAssertEqual(DownloadStatus(transfer: nil, isSaved: false, problem: nil).text, "Not downloaded")
         XCTAssertEqual(DownloadStatus(transfer: transfer(.queued), isSaved: false, problem: nil).text, "Waiting its turn")

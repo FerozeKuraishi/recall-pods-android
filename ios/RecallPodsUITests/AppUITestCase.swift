@@ -3,8 +3,9 @@ import XCTest
 /// What every app test needs. Has no tests of its own.
 @MainActor
 class AppUITestCase: XCTestCase {
-    func launch(_ mode: String, network: String = "wifi", largestText: Bool = false) -> XCUIApplication {
+    func launch(_ mode: String, network: String = "wifi", largestText: Bool = false, dark: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
+        if dark { app.launchEnvironment["RECALL_SAMPLE_APPEARANCE"] = "dark" }
         if largestText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launchEnvironment["RECALL_SAMPLE_LIBRARY"] = mode
         app.launchEnvironment["RECALL_SAMPLE_NETWORK"] = network

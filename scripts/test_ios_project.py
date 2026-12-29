@@ -2,7 +2,7 @@
 
 Usage: python -m unittest discover -s scripts -p "test_ios*.py"
 """
-import plistlib, re, unittest
+import json, plistlib, re, unittest
 from pathlib import Path
 
 IOS = Path(__file__).resolve().parents[1] / "ios"
@@ -45,6 +45,31 @@ class IosProjectTest(unittest.TestCase):
         policy = (IOS.parent / "docs/legal/privacy-policy.md").read_text(encoding="utf-8")
         address = re.search(r"^Contact: (\S+)$", policy, re.M).group(1)
         self.assertEqual([address] * 2, re.findall(r'RECALL_SUPPORT_EMAIL = "([^"]*)";', self.project()))
+
+    def test_text_colours_are_easy_to_read(self):
+        """WCAG AA for small text, on every background the app uses, in light and dark."""
+        def light(channels):
+            r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        def hexes(text): return [int(text[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        # Page, grouped page, and a grey button on them. Dark: page, card, raised card, and a grey button on that.
+        backgrounds = {"light": ["FFFFFF", "F2F2F7", "E5E5EA"], "dark": ["000000", "1C1C1E", "2C2C2E", "3A3A3C"]}
+        for name in ("AccentColor", "Quiet", "Warning"):
+            colours = json.loads((IOS / f"RecallPods/Assets.xcassets/{name}.colorset/Contents.json").read_text(encoding="utf-8"))["colors"]
+            self.assertEqual(2, len(colours), name)
+            for colour in colours:
+                mode = "dark" if "appearances" in colour else "light"
+                parts = colour["color"]["components"]
+                text = light([int(parts[c], 16) / 255 for c in ("red", "green", "blue")])
+                for background in backgrounds[mode]:
+                    behind = light(hexes(background))
+                    ratio = (max(text, behind) + 0.05) / (min(text, behind) + 0.05)
+                    self.assertGreaterEqual(ratio, 4.5, f"{name} on {background}, {mode}")
+
+    def test_the_screens_use_the_readable_colours(self):
+        for source in (IOS / "RecallPods").glob("*.swift"):
+            self.assertNotRegex(source.read_text(encoding="utf-8"), r"foregroundStyle\(\.(secondary|red)\)|Color\.(red|secondary)\b", source.name)
 
     def test_ci_still_checks_both_apps_and_the_specs(self):
         ci = (IOS.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")

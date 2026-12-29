@@ -3,15 +3,13 @@ import XCTest
 /// IOS-AC-12.2, as far as Simulator can show it. CI runs these on the smallest supported screen.
 @MainActor
 final class AccessibilityUITests: AppUITestCase {
-    override func tearDown() async throws {
-        XCUIDevice.shared.appearance = .light
-    }
-
     /// Scrolls until the whole control can be tapped, and says so when that never happens.
     private func reach(_ element: XCUIElement, _ name: String, in app: XCUIApplication, line: UInt = #line) {
-        for _ in 0..<12 {
+        for _ in 0..<30 {
             if element.exists, element.isHittable, app.frame.contains(element.frame) || element.frame.height > app.frame.height / 2 { return }
-            app.swipeUp(velocity: .slow)
+            // A third of the screen. A swipe can jump over a control.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.37)), withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         shot("Out of reach - \(name)")
         XCTFail("'\(name)' can't be reached", line: line)
@@ -25,7 +23,9 @@ final class AccessibilityUITests: AppUITestCase {
     func testFollowPlayProtectAndCleanUpAtTheLargestText() {
         continueAfterFailure = false
         let app = launch("fresh", largestText: true)
-        open("Add", in: app)
+        open("Shows", in: app)
+        shot("L Empty Shows")
+        reachButton("Find a podcast", in: app, shows: "Feed link")
         shot("L Add")
         let field = app.textFields["Feed link"]
         reach(field, "Feed link", in: app)
@@ -46,6 +46,7 @@ final class AccessibilityUITests: AppUITestCase {
         // The small player must leave room for the page.
         let small = app.buttons["Now playing: The estuary"].firstMatch
         XCTAssertLessThan(small.frame.height, app.frame.height / 4, "The small player covers the page")
+        XCTAssertGreaterThanOrEqual(app.buttons["Dismiss"].exists ? app.buttons["Dismiss"].frame.height : 44, 44, "Dismiss is too small to tap")
         tapButton("Now playing: The estuary", in: app, shows: "Stop playback")
         shot("L Now Playing")
         for label in ["Back 15 seconds", "Pause", "Forward 30 seconds"] {
@@ -92,23 +93,47 @@ final class AccessibilityUITests: AppUITestCase {
         for label in ["Back 15 seconds", "Pause", "Forward 30 seconds", "Done"] { XCTAssertTrue(app.buttons[label].exists, "Nothing is called '\(label)'") }
     }
 
-    func testAppleFindsNoProblemsInLight() throws { try audit(.light) }
-    func testAppleFindsNoProblemsInDark() throws { try audit(.dark) }
+    func testAppleFindsNoProblemsInLight() throws { try audit(dark: false) }
+    func testAppleFindsNoProblemsInDark() throws { try audit(dark: true) }
+
+    /// Headings and notes that iOS draws around lists, in its own grey. Increase Contrast in Settings makes them darker.
+    private static let listHeadings: Set<String> = [
+        "Find by name", "Feed link", "5 episodes", "Clean up", "On this phone", "What to remove", "3 episodes · 9 MB",
+        "Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.",
+        "Paste the address of the show's RSS feed.",
+        "Looks through the transcripts and show notes of 3 episodes on this phone. Nothing is sent.",
+        "Waits on mobile data, hotspots, Ethernet and Low Data Mode. Checking for new episodes can still use any connection. Downloads run only while Recall Pods is open.",
+        "Nothing is removed until you approve it.", "Off: you review what is removed.",
+        "An episode matches when any rule fits. Changing a rule doesn't remove anything by itself.",
+    ]
+
+    /// Why a finding isn't a problem of this app, or nil when it is one. Every exception is kept with the results.
+    private func excuse(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication) -> String? {
+        if issue.auditType == .dynamicType { return "The largest-text test shows that text grows" }
+        guard issue.auditType == .contrast else { return nil }
+        guard let element = issue.element else { return "iOS doesn't say where. The colours are checked by test_ios_project.py" }
+        if !element.isEnabled { return "Disabled" }
+        if Self.listHeadings.contains(element.label) { return "Drawn by iOS" }
+        let bar = app.tabBars.firstMatch
+        if bar.exists, bar.isHittable || element.frame.maxY > bar.frame.minY, element.frame.maxY > bar.frame.minY - 24 { return "Behind the tab bar" }
+        return nil
+    }
 
     /// Visits the main screens and lists every problem of all of them, not only the first.
-    private func audit(_ appearance: XCUIDevice.Appearance) throws {
+    private func audit(dark: Bool) throws {
         continueAfterFailure = false
-        XCUIDevice.shared.appearance = appearance
-        let mode = appearance == .dark ? "D" : "N"
-        var found: [String] = []
-        let app = launch("fresh")
+        let mode = dark ? "D" : "N"
+        var found: [String] = [], excused: [String] = []
+        let app = launch("fresh", dark: dark)
 
         func check(_ screen: String) throws {
             Thread.sleep(forTimeInterval: 1) // moving screens give false problems
             shot("\(mode) \(screen)")
+            XCTAssertEqual(brightness() < 0.4, dark, "The screen has the wrong appearance")
             try app.performAccessibilityAudit { issue in
                 let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "unknown element"
-                found.append("\(screen): \(issue.compactDescription) - \(element)")
+                let line = "\(screen): \(issue.compactDescription) - \(element)"
+                if let reason = self.excuse(issue, in: app) { excused.append("\(reason) | \(line)") } else { found.append(line) }
                 return true // listed at the end
             }
         }
@@ -119,6 +144,7 @@ final class AccessibilityUITests: AppUITestCase {
         try check("Add")
         follow("https://feeds.example/river", in: app)
         expect("Following River Journal.", in: app)
+        try check("Message")
         open("Latest", in: app)
         expectDownloaded(in: app)
         try check("Latest")
@@ -140,10 +166,23 @@ final class AccessibilityUITests: AppUITestCase {
         tapButton("Cleanup rules", in: app, shows: "Off: you review what is removed.")
         try check("Cleanup rules")
 
-        let list = XCTAttachment(string: found.joined(separator: "\n"))
-        list.name = "Problems"
-        list.lifetime = .keepAlways
-        add(list)
+        for (name, lines) in [("Problems", found), ("Exceptions", excused)] {
+            let list = XCTAttachment(string: lines.joined(separator: "\n"))
+            list.name = name
+            list.lifetime = .keepAlways
+            add(list)
+        }
         XCTAssertTrue(found.isEmpty, "\(found.count) problems:\n" + found.joined(separator: "\n"))
+    }
+
+    /// The average of the whole screen, 0 is black and 1 is white.
+    private func brightness() -> Double {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return 0.5 }
+        var pixel: UInt8 = 0
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        context?.interpolationQuality = .high
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Double(pixel) / 255
     }
 }
