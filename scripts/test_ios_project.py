@@ -49,7 +49,7 @@ class IosProjectTest(unittest.TestCase):
     def test_ci_still_checks_both_apps_and_the_specs(self):
         ci = (IOS.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         jobs = set(re.findall(r"^  ([\w-]+):$", ci.split("\njobs:\n")[1], re.M))
-        self.assertLessEqual({"specs", "android", "ios-rules-linux", "ios-build-mac", "ios-simulator"}, jobs)
+        self.assertLessEqual({"specs", "android", "ios-rules-linux", "ios-build-mac", "ios-simulator", "ios-small-phone"}, jobs)
 
     def test_the_library_has_no_screens_and_sample_data_is_debug_only(self):
         sources = list((IOS / "RecallLibrary/Sources/RecallLibrary").rglob("*.swift"))
