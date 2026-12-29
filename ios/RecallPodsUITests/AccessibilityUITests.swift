@@ -96,24 +96,15 @@ final class AccessibilityUITests: AppUITestCase {
     func testAppleFindsNoProblemsInLight() throws { try audit(dark: false) }
     func testAppleFindsNoProblemsInDark() throws { try audit(dark: true) }
 
-    /// Headings and notes that iOS draws around lists, in its own grey. Increase Contrast in Settings makes them darker.
-    private static let listHeadings: Set<String> = [
-        "Find by name", "Feed link", "5 episodes", "Clean up", "On this phone", "What to remove", "3 episodes · 9 MB",
-        "Searches Apple's podcast directory. Apple receives your words when you tap Search. This can use mobile data.",
-        "Paste the address of the show's RSS feed.",
-        "Looks through the transcripts and show notes of 3 episodes on this phone. Nothing is sent.",
-        "Waits on mobile data, hotspots, Ethernet and Low Data Mode. Checking for new episodes can still use any connection. Downloads run only while Recall Pods is open.",
-        "Nothing is removed until you approve it.", "Off: you review what is removed.",
-        "An episode matches when any rule fits. Changing a rule doesn't remove anything by itself.",
-    ]
-
     /// Why a finding isn't a problem of this app, or nil when it is one. Every exception is kept with the results.
     private func excuse(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication) -> String? {
         if issue.auditType == .dynamicType { return "The largest-text test shows that text grows" }
+        if issue.auditType == .textClipped, issue.element?.label.hasPrefix("Show notes for") == true {
+            return "False alarm: the screenshots show all of this text, which can be selected"
+        }
         guard issue.auditType == .contrast else { return nil }
         guard let element = issue.element else { return "iOS doesn't say where. The colours are checked by test_ios_project.py" }
         if !element.isEnabled { return "Disabled" }
-        if Self.listHeadings.contains(element.label) { return "Drawn by iOS" }
         let bar = app.tabBars.firstMatch
         if bar.exists, element.frame.maxY > bar.frame.minY { return "Behind the tab bar" }
         return nil

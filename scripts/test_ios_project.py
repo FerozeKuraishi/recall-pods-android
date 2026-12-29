@@ -67,6 +67,17 @@ class IosProjectTest(unittest.TestCase):
                     ratio = (max(text, behind) + 0.05) / (min(text, behind) + 0.05)
                     self.assertGreaterEqual(ratio, 4.5, f"{name} on {background}, {mode}")
 
+    def test_headings_notes_and_main_buttons_use_the_readable_colours(self):
+        """iOS draws list headings and notes in a pale grey, and white on the pale green of dark mode."""
+        for path in sorted((IOS / "RecallPods").glob("*.swift")):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(path.name):
+                self.assertNotIn('Section("', text)
+                for part in re.findall(r"(?:header|footer|description): (?:\{\s*)?Text\(.*?(?=\n\s*[}),])", text, re.S):
+                    self.assertIn("Color.quietText", part)
+                if path.name != "Readable.swift":
+                    self.assertNotIn(".borderedProminent", text)
+
     def test_the_screens_use_the_readable_colours(self):
         for source in (IOS / "RecallPods").glob("*.swift"):
             self.assertNotRegex(source.read_text(encoding="utf-8"), r"foregroundStyle\(\.(secondary|red)\)|Color\.(red|secondary)\b", source.name)
