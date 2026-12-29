@@ -17,7 +17,7 @@ struct AnswerSection: View {
         case .keyMissing(let choice):
             Section("Answer") {
                 Text(AnswerWording.message(.keyMissing, server: choice.address.label))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             }
         case .on(let choice):
             Section {
@@ -50,11 +50,11 @@ struct AnswerSection: View {
             Button("Report this answer") { report = ReportDraft(kind: .answer, output: text, model: answers.model) }
         case .stopped:
             Text("Stopped. Nothing was kept.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quietText)
             Button("Try again") { write() }
         case .failed(let problem):
             Text(AnswerWording.message(problem, server: server))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quietText)
             Button("Try again") { write() }
         }
     }
@@ -97,9 +97,10 @@ struct AnswerSettingsView: View {
                     LabeledContent("Model", value: choice.model)
                     if case .keyMissing = connection.state {
                         Text(AnswerWording.message(.keyMissing, server: choice.address.label))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quietText)
                     }
                     Button("Turn off AI answers", role: .destructive) { change { await connection.turnOff() } }
+                        .foregroundStyle(Color.warningText)
                         .disabled(isWorking)
                 }
             } footer: {
@@ -175,7 +176,7 @@ struct AnswerSettingsView: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).foregroundStyle(.secondary)
+        Text(text).foregroundStyle(Color.quietText)
     }
 
     private func check() {

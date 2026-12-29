@@ -51,7 +51,7 @@ struct StorageView: View {
                     Text(AppTab.storage.emptyTitle)
                         .font(.headline)
                     Text(AppTab.storage.emptyMessage)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
             }
 

@@ -23,7 +23,7 @@ struct ShowDetailView: View {
                 if !show.author.isEmpty {
                     Text(show.author)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
 
                 Picker("In Latest", selection: Binding(
@@ -53,6 +53,7 @@ struct ShowDetailView: View {
                     Button("Unfollow", role: .destructive) {
                         isConfirming = true
                     }
+                    .foregroundStyle(Color.warningText)
                 }
 
                 Section(episodeSectionTitle) {

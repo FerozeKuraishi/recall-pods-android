@@ -16,7 +16,7 @@ struct CleanupSection: View {
         Section {
             if cleanup.candidates.isEmpty {
                 Text("Nothing to clean up.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             } else {
                 Button {
                     review = Review(files: cleanup.candidates)
@@ -25,7 +25,7 @@ struct CleanupSection: View {
                         Text("Review \(cleanup.candidates.count) download\(cleanup.candidates.count == 1 ? "" : "s")")
                         Text("\(totalBytes.formatted(.byteCount(style: .file))) can be freed")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quietText)
                     }
                 }
                 .disabled(cleanup.isBusy)
@@ -72,7 +72,7 @@ struct CleanupReview: View {
                                         .font(.headline)
                                     Text("\(file.showTitle) · \(file.reason) · \(file.bytes.formatted(.byteCount(style: .file)))")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quietText)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -177,7 +177,7 @@ struct CleanupRules: View {
                     ))
                     Text("Also removes older episodes you downloaded yourself.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
 
                 Picker("Downloaded long ago", selection: Binding(

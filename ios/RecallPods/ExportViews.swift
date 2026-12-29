@@ -96,7 +96,7 @@ struct ExportView: View {
                         .font(.headline)
                     Text(details(show))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                     if let warning = warning(show) {
                         Text(warning)
                             .font(.caption)

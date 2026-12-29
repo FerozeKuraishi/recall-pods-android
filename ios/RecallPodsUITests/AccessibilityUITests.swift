@@ -115,7 +115,7 @@ final class AccessibilityUITests: AppUITestCase {
         if !element.isEnabled { return "Disabled" }
         if Self.listHeadings.contains(element.label) { return "Drawn by iOS" }
         let bar = app.tabBars.firstMatch
-        if bar.exists, bar.isHittable || element.frame.maxY > bar.frame.minY, element.frame.maxY > bar.frame.minY - 24 { return "Behind the tab bar" }
+        if bar.exists, element.frame.maxY > bar.frame.minY { return "Behind the tab bar" }
         return nil
     }
 

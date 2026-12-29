@@ -41,16 +41,16 @@ struct AddView: View {
                     }
                 case .nothing:
                     Text("No open feed found. Some shows are exclusive to one app. Try another name, or paste the feed link.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 case .isLink:
                     Text("That is a link, so it wasn't sent. Paste it under Feed link.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 case .busy:
                     Text("Apple's directory is busy. Try again in a minute.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 case .failed:
                     Text("Apple's directory couldn't be reached. You can still paste a feed link.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
             }
 
@@ -91,13 +91,13 @@ struct AddView: View {
                 if !show.author.isEmpty {
                     Text(show.author)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
             }
             Spacer()
             if model.shows.contains(where: { $0.feedUrl == show.feedUrl }) {
                 Label("Following", systemImage: "checkmark")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             } else {
                 Button("Follow") {
                     Task { await model.follow(show.feedUrl) }

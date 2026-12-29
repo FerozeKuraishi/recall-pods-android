@@ -56,7 +56,7 @@ struct ReportView: View {
                     actions(report)
                 } else {
                     Text("Choose a reason to see the report.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
             }
             .scrollDismissesKeyboard(.immediately)
@@ -102,7 +102,7 @@ struct ReportView: View {
             }
             if let result {
                 Text(result)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             }
         } footer: {
             if report.mailto(Self.supportAddress) != nil {

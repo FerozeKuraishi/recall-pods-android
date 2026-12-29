@@ -5,6 +5,7 @@ struct RootView: View {
     let model: LibraryModel
     let queue: DownloadQueue
     @State private var selection: AppTab = .latest
+    @Environment(Player.self) private var player
 
     var body: some View {
         TabView(selection: $selection) {
@@ -17,6 +18,9 @@ struct RootView: View {
             }
         }
         .onChange(of: selection) { model.message = nil }
+        .onChange(of: player.problem) { _, problem in
+            if let problem { AccessibilityNotification.Announcement(problem).post() }
+        }
         .onChange(of: model.message, initial: true) { _, newValue in
             if let newValue {
                 AccessibilityNotification.Announcement(newValue.text).post()
@@ -58,5 +62,6 @@ struct EmptyTab: View {
                     .buttonStyle(.borderedProminent)
             }
         }
+        .scrollsWhenTooTall()
     }
 }

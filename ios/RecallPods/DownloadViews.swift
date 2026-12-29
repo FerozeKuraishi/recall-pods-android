@@ -12,7 +12,7 @@ struct DownloadLine: View {
             Text(text)
         }
         .font(.caption)
-        .foregroundStyle(isFailed ? Color.red : Color.secondary)
+        .foregroundStyle(isFailed ? Color.warningText : Color.quietText)
     }
 
     private var isFailed: Bool {
@@ -68,6 +68,9 @@ struct DownloadControl: View {
                 }
                 .buttonStyle(.bordered)
             }
+        }
+        .onChange(of: status) { old, new in
+            if let text = DownloadStatus.announcement(from: old, to: new) { AccessibilityNotification.Announcement(text).post() }
         }
         .confirmationDialog("Remove this download?", isPresented: $isConfirming, titleVisibility: .visible) {
             Button("Remove from this phone", role: .destructive) {

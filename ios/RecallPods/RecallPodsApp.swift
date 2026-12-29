@@ -19,6 +19,9 @@ struct RecallPodsApp: App {
                     .environment(library.answers)
                     .environment(library.summaries)
                     .environment(library.export)
+                    #if DEBUG
+                    .preferredColorScheme(SampleLibrary.colorScheme)
+                    #endif
                     .task { await library.model.load() }
                     .task { await library.connection.load() }
                     .task { await library.watchNetwork() }

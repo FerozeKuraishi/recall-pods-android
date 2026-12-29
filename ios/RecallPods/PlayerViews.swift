@@ -47,7 +47,7 @@ struct PlayControl: View {
                 .buttonStyle(.bordered)
                 Text("Uses your current connection, including mobile data.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             }
         }
     }
@@ -56,6 +56,7 @@ struct PlayControl: View {
 struct MiniPlayer: View {
     @Environment(Player.self) private var player
     @State private var showNowPlaying = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         if let current = player.current {
@@ -67,16 +68,15 @@ struct MiniPlayer: View {
                         Text(current.episode.title)
                             .font(.subheadline)
                             .fontWeight(.bold)
-                            .lineLimit(1)
+                            .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                         if let problem = player.problem {
                             Text(problem)
                                 .font(.caption)
-                                .foregroundStyle(.red)
-                                .lineLimit(1)
-                        } else {
+                                .foregroundStyle(Color.warningText)
+                        } else if !textSize.isAccessibilitySize { // leaves room for the page
                             Text(current.showTitle)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quietText)
                                 .lineLimit(1)
                         }
                     }
@@ -84,6 +84,7 @@ struct MiniPlayer: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Now playing: \(current.episode.title)")
+                .accessibilityValue(player.problem ?? "")
 
                 Button {
                     player.toggle()
@@ -92,6 +93,7 @@ struct MiniPlayer: View {
                           systemImage: player.isPlaying ? "pause.fill" : "play.fill")
                         .labelStyle(.iconOnly)
                         .font(.title2)
+                        .easyToTap()
                 }
                 .buttonStyle(.borderless)
             }
@@ -119,10 +121,10 @@ struct NowPlayingView: View {
                             .font(.title2)
                             .fontWeight(.bold)
                         Text(current.showTitle)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quietText)
                         if let problem = player.problem {
                             Text(problem)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Color.warningText)
                         }
 
                         scrubber
@@ -133,6 +135,7 @@ struct NowPlayingView: View {
                             } label: {
                                 Label("Back 15 seconds", systemImage: "gobackward.15")
                                     .labelStyle(.iconOnly)
+                                    .easyToTap()
                             }
 
                             Button {
@@ -143,6 +146,7 @@ struct NowPlayingView: View {
                                     .labelStyle(.iconOnly)
                                     .font(.system(.largeTitle).weight(.bold))
                                     .imageScale(.large)
+                                    .easyToTap()
                             }
 
                             Button {
@@ -150,6 +154,7 @@ struct NowPlayingView: View {
                             } label: {
                                 Label("Forward 30 seconds", systemImage: "goforward.30")
                                     .labelStyle(.iconOnly)
+                                    .easyToTap()
                             }
                         }
                         .font(.title)
@@ -164,7 +169,7 @@ struct NowPlayingView: View {
                             player.stop()
                             dismiss()
                         } label: {
-                            Text("Stop playback")
+                            Text("Stop playback").foregroundStyle(Color.warningText)
                         }
                         .buttonStyle(.bordered)
                     }
