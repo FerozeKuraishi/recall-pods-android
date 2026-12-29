@@ -106,7 +106,8 @@ final class AccessibilityUITests: AppUITestCase {
         guard let element = issue.element else { return "iOS doesn't say where. The colours are checked by test_ios_project.py" }
         if !element.isEnabled { return "Disabled" }
         let bar = app.tabBars.firstMatch
-        if bar.exists, element.frame.maxY > bar.frame.minY { return "Behind the tab bar" }
+        // iOS fades a page just above the tab bar. The listener can scroll the text out of it.
+        if bar.exists, element.frame.maxY > bar.frame.minY - 24 { return "Behind the tab bar, or in the fade above it" }
         return nil
     }
 
