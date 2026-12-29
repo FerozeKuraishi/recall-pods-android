@@ -38,15 +38,15 @@ flowchart LR
     U10 --> U15["15 One-way packages"]
     U10 --> U16["16 R8 release"]
     U15 --> U17["17 iOS feasibility and reuse plan"] --> U18["18 iPhone rules"] --> U19["19 iPhone app shell"]
-    U16 --> U25["25 Easy show removal"] --> U26["26 Pick specific episodes"]
+    U16 --> U25["25 Easy show removal"] --> U26["26 Pick specific episodes"] --> U32["32 Spacious player controls"] --> U33["33 Android Auto (post-Production)"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
     U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19,U25,U26 done
-    class U11,U12,U14,U18,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19,U25,U26,U32 done
+    class U11,U12,U14,U18,U33,G1,G2 open
 ```
 
 ## 2. Work units
@@ -304,6 +304,25 @@ flowchart LR
   * [x] `EpisodePickerTest` committed failing first, then passes without being modified by the code round
   * [x] Signed R8 `7 (0.1.5)` smoke-tested on API 36 emulator (search filter, manual download, auto-protected `Protected` tag)
 
+### <a id="wu-32"></a>`POD-WU-32`: Spacious playback controls on Android
+* **Status:** `completed`
+* **Depends On:** [`POD-WU-26`](#wu-26)
+* **Evidence:** [`POD-AC-03.4`](./product-spec.okf.md#ac-03-4), `d77aa5f` (Red), `e917613` (Green), [`PlayerControlsLayoutTest`](../app/src/test/java/app/recall/pods/PlayerControlsLayoutTest.kt), briefs [U3 test](./briefs/U3/brief-test.md) and [U3 code](./briefs/U3/brief.md)
+  * [x] `ui/PlayerControlsLayout.kt` defines `TransportLayoutSpec` and `PlayerControlsLayout` (`episodeDetail`, `miniPlayerWide`, `sliderTimeLabels`)
+  * [x] `EpisodeDetail` shows the slider with elapsed/total timestamps underneath, above centered `−15s`, Play/Pause (`60dp`), and `+30s` controls with `28dp` spacing and outlined `56dp` skip targets
+  * [x] Wide `MiniPlayer` separates skip buttons from Play/Pause with `8dp` spacing
+  * [x] `PlayerControlsLayoutTest` committed failing first, then passes without being modified by the code round (`269/269` tests across `36` suites, `lintDebug` and `assembleDebug` passing)
+  * [x] Verified on `RecallPods_API36` emulator and Pixel 11 Pro (`app.recall.pods.debug`, synthetic feed): `−15s`/`+30s` `56×56 dp`, Play/Pause `60.2×60.2 dp`, `28.2 dp` symmetric gaps, `+30s`/`−15s`/Pause seeks OK, Gemini Nano ready, `CRASH_COUNT=0`, light/dark screenshots inspected
+  * [x] Signed R8 `8 (0.1.6)` release build verified (`29.7 MB` AAB, `jar verified.`, `proguard.map` embedded) and smoke-tested on `RecallPods_API36` emulator (`3/3 PASS`, `CRASH_COUNT=0`)
+
+### <a id="wu-33"></a>`POD-WU-33`: Android Auto media browsing (deferred post-Production)
+* **Status:** `pending`
+* **Depends On:** [`POD-WU-32`](#wu-32)
+* **Notes:** Bluetooth and steering-wheel Play/Pause/Skip controls already work via `PlaybackService` (`MediaSessionService`). Native Android Auto dashboard browsing (`automotive_app_desc.xml` + `MediaLibraryService`) is deferred until after Google Play Production approval because it triggers a separate Android Auto quality review and requires updating [`POD-AC-03.3`](./product-spec.okf.md#ac-03-3) to permit trusted Android Auto library selection only.
+  * [ ] Declare `automotive_app_desc.xml` and migrate `PlaybackService` to `MediaLibraryService`
+  * [ ] Allow trusted Android Auto controller library browsing/selection while keeping arbitrary external controllers blocked (`POD-AC-03.3`)
+  * [ ] Test with Android Auto Desktop Head Unit before submitting for Play Auto review
+
 ## 3. Gates
 
 | ID | Decision | Who | Status |
@@ -326,3 +345,4 @@ flowchart LR
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 20 | iPhone follows a feed and saves the library | [Download and recover](./ios/build-plan.okf.md#wu-06) |
 | 2026-12-27 | `qwen4` (Basalt), Antigravity | 25–26 | Added `--engine basalt` (`d92368c`), `POD-WU-25` (`05c129c`, `cdf1a39`) and `POD-WU-26` (`5f82ed4`, `a085bd3`); bumped to `7 (0.1.5)`, signed R8 `.aab` (`29.7 MB`, `proguard.map` embedded), API 36 emulator 4/4 PASS (`CRASH_COUNT=0`) | Merge PR and upload `7 (0.1.5)` `.aab` to Closed testing (`alpha` + `community`) |
+| 2026-12-28 | `qwen4` (Basalt), Antigravity | 32 | `POD-WU-32` (`d77aa5f` Red `3.1s`/`204.7 tok/s`, `e917613` Green `5.8s`/`339.7 tok/s`, both raw compile PASS); `269/269` unit tests (`36` suites), `lintDebug`, `lintRelease`, `assembleDebug`, OKF `134` files 0 issues; Pixel 11 Pro debug `6/6 PASS` & signed R8 `8 (0.1.6)` (`29.7 MB` AAB, `jar verified.`, `proguard.map` embedded) API 36 emulator `3/3 PASS` (`CRASH_COUNT=0`) | Merge PR #33 and upload `8 (0.1.6)` `.aab` to Closed testing (`alpha` + `community`); Android Auto deferred to `POD-WU-33` post-Production |

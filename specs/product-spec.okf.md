@@ -82,6 +82,7 @@ flowchart LR
 - <a id="ac-03-1"></a>**`POD-AC-03.1`** GIVEN an episode is playing, WHEN the app goes to the background, THEN audio continues with system media controls.
 - <a id="ac-03-2"></a>**`POD-AC-03.2`** GIVEN audio longer than the feed says, WHEN playback stops, THEN the position is saved against the real length. A finished episode starts from the beginning.
 - <a id="ac-03-3"></a>**`POD-AC-03.3`** GIVEN another app controls the media session, WHEN it tries to load audio, THEN that is refused. Play, pause and seek still work.
+- <a id="ac-03-4"></a>**`POD-AC-03.4`** GIVEN an episode is loaded in the episode player or wide mini-player, WHEN transport controls (`−15s`, Play/Pause, `+30s`) are displayed, THEN the episode player separates the progress slider and elapsed/total time from a centered transport row with wide spacing (`>= 24dp`) and distinct touch targets (`>= 52dp` skip, `>= 56dp` play), and the wide mini-player separates skip buttons from Play/Pause (`>= 8dp`).
 
 ### <a id="req-04"></a>`POD-REQ-04`: Summarize an episode without losing the saved summary
 - <a id="ac-04-1"></a>**`POD-AC-04.1`** GIVEN a transcript, or show notes when there is none, WHEN the listener asks for a summary, THEN it is written from that text and saved once, after the model finishes.

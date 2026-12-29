@@ -60,7 +60,7 @@ Each rule sits in a function without Android types, so a JVM test can state it d
 | :--- | :--- | :--- | :--- |
 | `POD-REQ-01` Latest episodes | [`AC-01.1`](./product-spec.okf.md#ac-01-1) | `Retention.plan` | `downloadsNewestUnplayedOnly` |
 | `POD-REQ-02` Cleanup | [`AC-02.2`](./product-spec.okf.md#ac-02-2) | `Retention.plan` | `keptEpisodesAreNeverDeleted` |
-| `POD-REQ-03` Resume | [`AC-03.2`](./product-spec.okf.md#ac-03-2) | `positionToSave` | `audio longer than the feed says keeps its place` |
+| `POD-REQ-03` Resume | [`AC-03.2`](./product-spec.okf.md#ac-03-2), [`AC-03.4`](./product-spec.okf.md#ac-03-4) | `positionToSave`, `PlayerControlsLayout` | `audio longer than the feed says keeps its place`, `PlayerControlsLayoutTest` |
 | `POD-REQ-04` Summaries | [`AC-04.2`](./product-spec.okf.md#ac-04-2) | `Summarizer.summaryToSave` | `onlyNonBlankSummariesAreSaved` |
 | `POD-REQ-05` Ask | [`AC-05.1`](./product-spec.okf.md#ac-05-1) | `Ask.planPrompt`, `Ask.buildPrompt` | `ask_buildPromptFitsAndCitationsCorrect` |
 | `POD-REQ-06` Choice of AI | [`AC-06.2`](./product-spec.okf.md#ac-06-2) | `switchAfterDownload` | `a working model is never replaced after a download` |
@@ -119,6 +119,7 @@ This covers one rule per requirement, not every line.
 | [`POD-WU-13`](./build-plan.okf.md#wu-13) | Before the code, in this plan | [Failing tests](../app/src/test/java/app/recall/pods/PrivacyPolicyTest.kt) in `0342403`, policy in `12709df` | Yes. Both failed on the old wording |
 | [`POD-WU-25`](./build-plan.okf.md#wu-25) | Before the code, in [U1 brief](./briefs/U1/brief-test.md) | [Failing test](../app/src/test/java/app/recall/pods/ShowRemovalTest.kt) in `05c129c`, code in `cdf1a39` | Yes. Failed on missing `ShowRemoval` types |
 | [`POD-WU-26`](./build-plan.okf.md#wu-26) | Before the code, in [U2 brief](./briefs/U2/brief-test.md) | [Failing test](../app/src/test/java/app/recall/pods/EpisodePickerTest.kt) in `5f82ed4`, code in `a085bd3` | Yes. Failed on missing `EpisodePicker` types |
+| [`POD-WU-32`](./build-plan.okf.md#wu-32) | Before the code, in [U3 brief](./briefs/U3/brief-test.md) | [Failing test](../app/src/test/java/app/recall/pods/PlayerControlsLayoutTest.kt) in `d77aa5f`, code in `e917613` | Yes. Failed on missing `PlayerControlsLayout` |
 
 The order for L, N and G tickets comes from the saved model answers, which aren't in git.
 
