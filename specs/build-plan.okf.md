@@ -283,6 +283,7 @@ flowchart LR
   * [ ] The App Store privacy answers and the iPhone wording for the privacy policy are drafted for the owner
   * [ ] Testers have a checklist that covers what [Gate 02](./ios/build-plan.okf.md#gate-02) needs from a real iPhone
   * [ ] A signing job exists that pull requests can't start. It is off until the owner turns it on, and uploads only when asked
+  * [ ] The accessibility audit measures text that Apple reports as too pale, and excuses it only at 4.5:1 or better. Apple named the same text in one run and not in another, on identical screens
 
 ### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
 * **Status:** `completed`
