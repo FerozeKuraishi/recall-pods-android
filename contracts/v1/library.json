@@ -295,6 +295,18 @@
     {
       "address": "https://:@feeds.example/river",
       "check": "hasPassword"
+    },
+    {
+      "address": "https://me:se cret@feeds.example/river",
+      "check": "hasPassword"
+    },
+    {
+      "address": "https://count.example/https://me:secret@feeds.example/1.mp3",
+      "check": "hasPassword"
+    },
+    {
+      "address": "https://feeds.example/@river/feed",
+      "check": "ready"
     }
   ]
 }
