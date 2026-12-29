@@ -247,14 +247,23 @@ flowchart LR
   * [x] The episode page passes in Simulator with a made-up server
 
 ### <a id="wu-29"></a>`POD-WU-29`: Reports of bad AI answers on iPhone
-* **Status:** `in-progress`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-27`](#wu-27)
 * **Scope:** Ticket 09F of [`IOS-WU-09`](./ios/build-plan.okf.md#wu-09). The Android app gets shared tests, no code change.
-  * [ ] Both apps write the same six fields, subject and text
-  * [ ] What the listener reviews is what is emailed, shared or copied, and nothing is sent by the app
-  * [ ] A report names the model that wrote the text, also for a saved summary
-  * [ ] The screens pass in Simulator, also without an email app
-  * [ ] A UI test repeats an ignored tap once and records it. More than one in a run fails ([IOS-TD-11](./ios/tech-debt.okf.md#ignored-taps))
+  * [x] Both apps write the same six fields, subject and text
+  * [x] What the listener reviews is what is emailed, shared or copied, and nothing is sent by the app
+  * [x] A report names the model that wrote the text, also for a saved summary
+  * [x] The screens pass in Simulator, also without an email app
+  * [x] A UI test repeats an ignored tap once and records it. More than one in a run fails ([IOS-TD-11](./ios/tech-debt.okf.md#ignored-taps))
+
+### <a id="wu-30"></a>`POD-WU-30`: Export the library on iPhone
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-29`](#wu-29)
+* **Scope:** Ticket 10A of [`IOS-WU-10`](./ios/build-plan.okf.md#wu-10). No Android change.
+  * [ ] An independent reader rebuilds the made-up library from the file, and refuses damaged ones
+  * [ ] Keys, the AI server, paths, transcripts and addresses with a password are never in the file
+  * [ ] Possibly private feeds start left out, and the listener sees what the file holds before saving
+  * [ ] The screen passes in Simulator, and cancelling saves nothing
 
 ### <a id="wu-25"></a>`POD-WU-25`: Easy show removal on Android
 * **Status:** `completed`
