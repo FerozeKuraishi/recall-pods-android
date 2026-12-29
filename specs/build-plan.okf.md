@@ -38,7 +38,7 @@ flowchart LR
     U10 --> U15["15 One-way packages"]
     U10 --> U16["16 R8 release"]
     U15 --> U17["17 iOS feasibility and reuse plan"] --> U18["18 iPhone rules"] --> U19["19 iPhone app shell"]
-    U16 --> U25["25 Easy show removal"] --> U26["26 Pick specific episodes"]
+    U16 --> U25["25 Easy show removal"] --> U26["26 Pick specific episodes"] --> U30["30 Spacious player controls"] --> U31["31 Android Auto (post-Production)"]
     U10 --> U11["11 G3 runtime"]
     U10 --> U12["12 G5 real files"]
     U10 --> U13["13 D1 policy"] --> U14["14 V1 checks"] --> G2{"Gate 02<br/>release"}
@@ -46,7 +46,7 @@ flowchart LR
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
     class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19,U25,U26 done
-    class U11,U12,U14,U18,G1,G2 open
+    class U11,U12,U14,U18,U30,U31,G1,G2 open
 ```
 
 ## 2. Work units
@@ -275,6 +275,23 @@ flowchart LR
   * [x] `SpecificEpisodesDialog` lets listeners search, pick specific episodes or `+3/+5 more`, and download them from `ShowDetail` or the `Shows` card `⋮` menu
   * [x] `EpisodePickerTest` committed failing first, then passes without being modified by the code round
   * [x] Signed R8 `7 (0.1.5)` smoke-tested on API 36 emulator (search filter, manual download, auto-protected `Protected` tag)
+
+### <a id="wu-30"></a>`POD-WU-30`: Spacious playback controls on Android
+* **Status:** `in-progress`
+* **Depends On:** [`POD-WU-26`](#wu-26)
+* **Evidence:** [`POD-AC-03.4`](./product-spec.okf.md#ac-03-4)
+  * [ ] `ui/PlayerControlsLayout.kt` defines `TransportLayoutSpec` and `PlayerControlsLayout` (`episodeDetail`, `miniPlayerWide`, `sliderTimeLabels`)
+  * [ ] `EpisodeDetail` shows the slider with elapsed/total timestamps underneath, above centered `−15s`, Play/Pause (`60dp`), and `+30s` controls with `28dp` spacing and outlined `56dp` skip targets
+  * [ ] Wide `MiniPlayer` separates skip buttons from Play/Pause with `8dp` spacing
+  * [ ] `PlayerControlsLayoutTest` committed failing first, then passes without being modified by the code round
+
+### <a id="wu-31"></a>`POD-WU-31`: Android Auto media browsing (deferred post-Production)
+* **Status:** `pending`
+* **Depends On:** [`POD-WU-30`](#wu-30)
+* **Notes:** Bluetooth and steering-wheel Play/Pause/Skip controls already work via `PlaybackService` (`MediaSessionService`). Native Android Auto dashboard browsing (`automotive_app_desc.xml` + `MediaLibraryService`) is deferred until after Google Play Production approval because it triggers a separate Android Auto quality review and requires updating [`POD-AC-03.3`](./product-spec.okf.md#ac-03-3) to permit trusted Android Auto library selection only.
+  * [ ] Declare `automotive_app_desc.xml` and migrate `PlaybackService` to `MediaLibraryService`
+  * [ ] Allow trusted Android Auto controller library browsing/selection while keeping arbitrary external controllers blocked (`POD-AC-03.3`)
+  * [ ] Test with Android Auto Desktop Head Unit before submitting for Play Auto review
 
 ## 3. Gates
 

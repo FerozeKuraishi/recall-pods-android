@@ -49,7 +49,7 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | :--- | :--- | :--- | :--- | :--- |
 | `POD-REQ-01` | Follow shows and keep the latest episodes on the phone | `data/Sync.kt`, `policy/Retention.kt`, `feed/FeedParser.kt`, `work/RefreshWorker.kt` | `RetentionTest`, `FeedParserTest` | `237e881`, `a3dd558` |
 | `POD-REQ-02` | Clean up storage without touching protected or loaded episodes | `data/MemorySaver.kt`, `policy/Retention.kt`, `policy/PlaybackFiles.kt`, `work/CleanupWorker.kt` | `RetentionTest`, `UxHelpersTest` | `a3dd558` / #1 |
-| `POD-REQ-03` | Play in the background and resume in the right place | `play/PlaybackService.kt`, `play/PlaybackRules.kt`, `ui/Player.kt` | `UxHelpersTest`, `KaiFindingsTest` | `2c387ae` / #2, `cf7ac78` / #3 |
+| `POD-REQ-03` | Play in the background and resume in the right place | `play/PlaybackService.kt`, `play/PlaybackRules.kt`, `ui/Player.kt`, `ui/PlayerControlsLayout.kt`, `ui/Screens.kt` | `UxHelpersTest`, `KaiFindingsTest`, `PlayerControlsLayoutTest` | `2c387ae` / #2, `cf7ac78` / #3, `POD-WU-30` |
 | `POD-REQ-04` | Summarize an episode without losing the saved summary | `ai/Features.kt` (`Summarizer`), `ai/PromptBudget.kt` | `AiUtilsTest`, `PromptBudgetTest` | `8ee2d36` / #3, `798e9ff` / #12 |
 | `POD-REQ-05` | Answer questions from episodes on the phone, with sources | `ai/Features.kt` (`Ask`), `ai/Bm25.kt` | `TranscriptsTest`, `FollowUpTest`, `PromptBudgetTest` | `8366d61` / #4, `798e9ff` / #12 |
 | `POD-REQ-06` | Let the listener choose where AI runs | `ai/LlmBackend.kt`, `ai/AiRuntime.kt`, `ai/DeviceProfiler.kt`, `ui/ModelActions.kt` | `DeviceProfilerTest`, `DefaultModelTest`, `ModelActionsTest`, `SystemModelWaitTest` | `a3dd558` / #1, `90bb56d` / #6, `26ca6d8` / #13 |

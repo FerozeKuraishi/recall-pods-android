@@ -60,7 +60,7 @@ Each rule sits in a function without Android types, so a JVM test can state it d
 | :--- | :--- | :--- | :--- |
 | `POD-REQ-01` Latest episodes | [`AC-01.1`](./product-spec.okf.md#ac-01-1) | `Retention.plan` | `downloadsNewestUnplayedOnly` |
 | `POD-REQ-02` Cleanup | [`AC-02.2`](./product-spec.okf.md#ac-02-2) | `Retention.plan` | `keptEpisodesAreNeverDeleted` |
-| `POD-REQ-03` Resume | [`AC-03.2`](./product-spec.okf.md#ac-03-2) | `positionToSave` | `audio longer than the feed says keeps its place` |
+| `POD-REQ-03` Resume | [`AC-03.2`](./product-spec.okf.md#ac-03-2), [`AC-03.4`](./product-spec.okf.md#ac-03-4) | `positionToSave`, `PlayerControlsLayout` | `audio longer than the feed says keeps its place`, `PlayerControlsLayoutTest` |
 | `POD-REQ-04` Summaries | [`AC-04.2`](./product-spec.okf.md#ac-04-2) | `Summarizer.summaryToSave` | `onlyNonBlankSummariesAreSaved` |
 | `POD-REQ-05` Ask | [`AC-05.1`](./product-spec.okf.md#ac-05-1) | `Ask.planPrompt`, `Ask.buildPrompt` | `ask_buildPromptFitsAndCitationsCorrect` |
 | `POD-REQ-06` Choice of AI | [`AC-06.2`](./product-spec.okf.md#ac-06-2) | `switchAfterDownload` | `a working model is never replaced after a download` |
