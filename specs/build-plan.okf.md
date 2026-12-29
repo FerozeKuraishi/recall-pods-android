@@ -284,6 +284,7 @@ flowchart LR
   * [x] `EpisodeDetail` shows the slider with elapsed/total timestamps underneath, above centered `−15s`, Play/Pause (`60dp`), and `+30s` controls with `28dp` spacing and outlined `56dp` skip targets
   * [x] Wide `MiniPlayer` separates skip buttons from Play/Pause with `8dp` spacing
   * [x] `PlayerControlsLayoutTest` committed failing first, then passes without being modified by the code round (`269/269` tests across `36` suites, `lintDebug` and `assembleDebug` passing)
+  * [x] Verified on `RecallPods_API36` emulator and Pixel 11 Pro (`app.recall.pods.debug`, synthetic feed): `−15s`/`+30s` `56×56 dp`, Play/Pause `60.2×60.2 dp`, `28.2 dp` symmetric gaps, `+30s`/`−15s`/Pause seeks OK, Gemini Nano ready, `CRASH_COUNT=0`, light/dark screenshots inspected
 
 ### <a id="wu-31"></a>`POD-WU-31`: Android Auto media browsing (deferred post-Production)
 * **Status:** `pending`
@@ -315,4 +316,4 @@ flowchart LR
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 20 | iPhone follows a feed and saves the library | [Download and recover](./ios/build-plan.okf.md#wu-06) |
 | 2026-12-27 | `qwen4` (Basalt), Antigravity | 25–26 | Added `--engine basalt` (`d92368c`), `POD-WU-25` (`05c129c`, `cdf1a39`) and `POD-WU-26` (`5f82ed4`, `a085bd3`); bumped to `7 (0.1.5)`, signed R8 `.aab` (`29.7 MB`, `proguard.map` embedded), API 36 emulator 4/4 PASS (`CRASH_COUNT=0`) | Merge PR and upload `7 (0.1.5)` `.aab` to Closed testing (`alpha` + `community`) |
-| 2026-12-28 | `qwen4` (Basalt), Antigravity | 30 | `POD-WU-30` (`d77aa5f` Red `3.1s`/`204.7 tok/s`, `e917613` Green `5.8s`/`339.7 tok/s`, both raw compile PASS); `269/269` unit tests (`36` suites), `lintDebug`, `assembleDebug`, OKF `132` files 0 issues | Visual preview on emulator/Pixel; open PR when ready; Android Auto deferred to `POD-WU-31` post-Production |
+| 2026-12-28 | `qwen4` (Basalt), Antigravity | 30 | `POD-WU-30` (`d77aa5f` Red `3.1s`/`204.7 tok/s`, `e917613` Green `5.8s`/`339.7 tok/s`, both raw compile PASS); `269/269` unit tests (`36` suites), `lintDebug`, `assembleDebug`, OKF `132` files 0 issues; `RecallPods_API36` emulator & Pixel 11 Pro `6/6` PASS (`56×56 dp` skip, `60.2×60.2 dp` play, `28.2 dp` gaps, `CRASH_COUNT=0`) | Open PR; batch or bump to `8 (0.1.6)` when ready; Android Auto deferred to `POD-WU-31` post-Production |
