@@ -1,0 +1,6 @@
+// Only for .github/workflows/ios-release.yml. The names come from the profile at run time (IOS-ADR-018).
+// Swift packages can't have a profile, so each target looks up its own and only the app finds one.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Apple Distribution
+DEVELOPMENT_TEAM = $(RECALL_TEAM)
+PROVISIONING_PROFILE_SPECIFIER = $(RECALL_PROFILE_$(TARGET_NAME))

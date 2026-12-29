@@ -35,6 +35,7 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [Solution design and reuse inventory](./solution-design.okf.md) · [Interfaces and outbound data](./interface-contract.okf.md) · [Storage and export](./data-schema.okf.md)
 - [Work units and gates](./build-plan.okf.md) · [Test-first plan](./tdd-plan.okf.md) · [Test cases](./test-spec.okf.md)
 - [Risks and exit conditions](./tech-debt.okf.md) · [Build, release and incident response](./live-ops.okf.md)
+- Preparing a signed build: [setup steps](./release/signing-setup.okf.md) · [privacy answers and policy text](./release/privacy-answers.okf.md) · [checklist for testers](./release/tester-checklist.okf.md)
 
 ## Decisions
 

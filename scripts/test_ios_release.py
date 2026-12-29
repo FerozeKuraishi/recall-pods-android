@@ -43,7 +43,7 @@ class IosReleaseTest(unittest.TestCase):
 
     def test_ci_finds_the_icon_and_the_privacy_file_in_the_built_app(self):
         ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        self.assertIn("RecallPods.app/PrivacyInfo.xcprivacy", ci)
+        self.assertIn("$app/PrivacyInfo.xcprivacy", ci)
         self.assertIn("CFBundleIcons", ci)
 
     def test_signing_starts_by_hand_on_main_and_is_off_by_default(self):
@@ -61,7 +61,7 @@ class IosReleaseTest(unittest.TestCase):
         text = (WORKFLOWS / "ios-release.yml").read_text(encoding="utf-8")
         for line in text.splitlines():
             if "secrets." in line:  # only as an environment value, never inside a command
-                self.assertRegex(line, r"^ {10}[A-Z_]+: \$\{\{ secrets\.IOS_[A-Z_]+ \}\}$")
+                self.assertRegex(line, r"^ {10}[A-Z_]+: \$\{\{ secrets\.IOS_[A-Z0-9_]+ \}\}$")
         self.assertNotIn("upload-artifact", text)
         self.assertNotIn("actions/cache", text)
         self.assertNotIn("set -x", text)

@@ -24,7 +24,7 @@ sources:
 
 # Build, test and release operations
 
-**Mostly proposed.** The Swift rules build today with [the container command in ADR-007](./decisions/adr-007-build-without-a-mac.okf.md#decision). [CI](../../.github/workflows/ci.yml) has the working Mac commands for `ios/RecallPods.xcodeproj`. There is no Apple distribution configuration.
+**Mostly proposed.** The Swift rules build today with [the container command in ADR-007](./decisions/adr-007-build-without-a-mac.okf.md#decision). [CI](../../.github/workflows/ci.yml) has the working Mac commands for `ios/RecallPods.xcodeproj`. A [signing job](../../.github/workflows/ios-release.yml) exists but is off and has never run ([setup steps](./release/signing-setup.okf.md)).
 Keep [the existing Android checks](./module-context.okf.md#checks-available-today) throughout the work.
 
 ## <a id="build"></a>Host setup and build matrix

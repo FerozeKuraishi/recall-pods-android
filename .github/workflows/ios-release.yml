@@ -1,0 +1,109 @@
+name: Signed iPhone build
+
+# Off until the owner sets the repository variable IOS_SIGNING to "on".
+# First create the protected environment "ios-release": see specs/ios/release/signing-setup.okf.md and IOS-ADR-018.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Send this build to TestFlight. Only for a build that Gate 03 approves.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+
+jobs:
+  signed-build:
+    if: vars.IOS_SIGNING == 'on' && github.ref == 'refs/heads/main'
+    environment: ios-release
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Put the certificate and profile in a temporary keychain
+        env:
+          CERTIFICATE: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE }}
+        run: |
+          umask 077
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf %s "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          printf %s "$PROFILE" | base64 --decode > "$RUNNER_TEMP/app.mobileprovision"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+          security cms -D -i "$RUNNER_TEMP/app.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$folder"
+          cp "$RUNNER_TEMP/app.mobileprovision" "$folder/$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist").mobileprovision"
+      - name: Build and sign
+        run: |
+          team="$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/profile.plist")"
+          profile="$(plutil -extract Name raw "$RUNNER_TEMP/profile.plist")"
+          xcodebuild archive -project ios/RecallPods.xcodeproj -scheme RecallPods -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/RecallPods.xcarchive" -xcconfig ios/signing.xcconfig \
+            RECALL_TEAM="$team" RECALL_PROFILE_RecallPods="$profile" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" -quiet
+          options="$RUNNER_TEMP/options.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert signingStyle -string manual "$options"
+          plutil -insert teamID -string "$team" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" -c "Add :provisioningProfiles:app.recall.pods string $profile" "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/RecallPods.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" -quiet
+      - name: Check the signed app
+        run: |
+          mkdir "$RUNNER_TEMP/opened"
+          unzip -q "$RUNNER_TEMP/export/RecallPods.ipa" -d "$RUNNER_TEMP/opened"
+          app="$RUNNER_TEMP/opened/Payload/RecallPods.app"
+          codesign --verify --strict "$app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.recall.pods
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$BUILD_NUMBER"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          strings - "$app/RecallPods" > "$RUNNER_TEMP/strings.txt"
+          grep -q "Your library couldn't be opened" "$RUNNER_TEMP/strings.txt" # proves that the search works
+          ! grep -E "RECALL_SAMPLE_|feeds\.example" "$RUNNER_TEMP/strings.txt"
+          {
+            echo "Commit $GITHUB_SHA, build $BUILD_NUMBER"
+            echo "SHA-256 $(shasum -a 256 "$RUNNER_TEMP/export/RecallPods.ipa" | cut -d ' ' -f 1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Ask Apple to check it, without sending it
+        env:
+          API_KEY: ${{ secrets.IOS_API_KEY }}
+          API_KEY_ID: ${{ secrets.IOS_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.IOS_API_ISSUER_ID }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s\n' "$API_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_$API_KEY_ID.p8"
+          xcrun altool --validate-app "$RUNNER_TEMP/export/RecallPods.ipa" --api-key "$API_KEY_ID" --api-issuer "$API_ISSUER_ID"
+      - name: Send it to TestFlight
+        if: inputs.upload
+        env:
+          API_KEY_ID: ${{ secrets.IOS_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.IOS_API_ISSUER_ID }}
+        run: |
+          xcrun altool --upload-package "$RUNNER_TEMP/export/RecallPods.ipa" --api-key "$API_KEY_ID" --api-issuer "$API_ISSUER_ID" --wait
+          echo "Sent to TestFlight" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove the keys
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -rf "$HOME/.appstoreconnect" "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/app.mobileprovision"
