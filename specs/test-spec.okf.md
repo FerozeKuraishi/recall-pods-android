@@ -70,7 +70,7 @@ Acceptance criteria and the test-first plan are in [tdd-plan.okf.md](./tdd-plan.
 | Full Gemma 4 E2B download, resumed and checked | Emulator | #1 |
 | Gemini Nano set up and answering a question | Pixel 11 Pro | #5 |
 | Easy show removal (`⋮` menu, `Remove show`, playback guard) and **Pick episodes** (filter, download, auto-protect) | API 36 emulator, signed R8 `7 (0.1.5)` APK, made-up feed | `POD-WU-25`, `POD-WU-26` |
-| Spacious playback controls (`EpisodeDetail` slider + centered `56×56 dp` skip / `60.2×60.2 dp` play, `28.2 dp` gaps; wide `MiniPlayer` spacing) | `RecallPods_API36` emulator (light & dark) and Pixel 11 Pro (`app.recall.pods.debug`), made-up feed | `POD-WU-32` |
+| Spacious playback controls (`EpisodeDetail` slider + centered `56×56 dp` skip / `60.2×60.2 dp` play, `28.2 dp` gaps; wide `MiniPlayer` spacing) | `RecallPods_API36` emulator (debug light/dark + signed R8 `8 / 0.1.6` APK) and Pixel 11 Pro (`app.recall.pods.debug`), made-up feed | `POD-WU-32` |
 
 A local model drove many of the emulator checks. It sometimes reported a pass that was wrong, so its results
 were compared with logs and screenshots.
