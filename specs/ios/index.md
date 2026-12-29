@@ -55,5 +55,6 @@ The [Kotlin and Swift Qwen 4 briefs](../briefs/README.md#proposed-ios-tickets) a
 - [015 · Summaries from the chosen server](./decisions/adr-015-saved-summaries.okf.md)
 - [016 · Reports the listener sends](./decisions/adr-016-reviewed-reports.okf.md)
 - [017 · Export the listener reviews](./decisions/adr-017-reviewed-export.okf.md)
+- [018 · Signing only on request](./decisions/adr-018-signing-on-request.okf.md) (proposed)
 
 Return to the [repository specs](../index.md).
