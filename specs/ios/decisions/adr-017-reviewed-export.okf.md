@@ -9,7 +9,7 @@ tags:
 aidlc:
   module_code: "IOS"
   phase: "architecture"
-  status: "proposed"
+  status: "accepted"
   decision_id: "IOS-ADR-017"
   date: "2026-12-28"
 generated:
@@ -24,7 +24,7 @@ sources:
 
 # IOS-ADR-017 · Export the listener reviews
 
-**Proposed** on 28 December 2026 for ticket 10A of [IOS-WU-10](../build-plan.okf.md#wu-10). Not accepted yet.
+**Accepted** by the owner. Proposed on 28 December 2026 for ticket 10A of [IOS-WU-10](../build-plan.okf.md#wu-10).
 
 ## Decision
 
