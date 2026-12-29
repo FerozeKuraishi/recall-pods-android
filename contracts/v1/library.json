@@ -1,0 +1,312 @@
+{
+  "about": "The portable library file, IOS-ADR-017. 'document' is a whole export. Each 'invalid' case changes it once and must be refused. 'addresses' are for the check before an export.",
+  "document": {
+    "format": "recall-pods-library",
+    "version": 1,
+    "settings": {
+      "wifiOnly": false,
+      "cleanupEnabled": true,
+      "playedAfterDays": 7,
+      "deletePlayed": true,
+      "deleteOutsideLatest": false,
+      "downloadedBeforeDays": null,
+      "deleteUnfinished": false
+    },
+    "shows": [
+      {
+        "feed": "https://feeds.example/a",
+        "title": "Älvar & \"floods\"",
+        "keepLatest": -1,
+        "autoDelete": false,
+        "episodes": [
+          {
+            "guid": "Z-last-in-capitals",
+            "title": "Capitals sort before small letters",
+            "positionMs": "9007199254740993",
+            "played": false,
+            "playedAtMs": null,
+            "kept": true,
+            "autoDownloadBlocked": false,
+            "summary": null,
+            "summaryModel": null
+          },
+          {
+            "guid": "a-1",
+            "title": "Played",
+            "positionMs": "0",
+            "played": true,
+            "playedAtMs": "1798480000000",
+            "kept": false,
+            "autoDownloadBlocked": true,
+            "summary": "Two lines\nand a 🦦.",
+            "summaryModel": "river-small"
+          },
+          {
+            "guid": "é-2",
+            "title": "Accents sort last",
+            "positionMs": "0",
+            "played": false,
+            "playedAtMs": null,
+            "kept": false,
+            "autoDownloadBlocked": false,
+            "summary": "Written before models were saved.",
+            "summaryModel": null
+          }
+        ]
+      },
+      {
+        "feed": "https://feeds.example/b",
+        "title": "Empty show",
+        "keepLatest": 3,
+        "autoDelete": true,
+        "episodes": []
+      }
+    ]
+  },
+  "invalid": [
+    {
+      "name": "another format",
+      "path": [
+        "format"
+      ],
+      "value": "opml"
+    },
+    {
+      "name": "a newer version",
+      "path": [
+        "version"
+      ],
+      "value": 2
+    },
+    {
+      "name": "version as text",
+      "path": [
+        "version"
+      ],
+      "value": "1"
+    },
+    {
+      "name": "version as true",
+      "path": [
+        "version"
+      ],
+      "value": true
+    },
+    {
+      "name": "the same feed twice",
+      "duplicate": [
+        "shows",
+        0
+      ]
+    },
+    {
+      "name": "the same episode twice",
+      "duplicate": [
+        "shows",
+        0,
+        "episodes",
+        0
+      ]
+    },
+    {
+      "name": "position beyond 64 bits",
+      "path": [
+        "shows",
+        0,
+        "episodes",
+        0,
+        "positionMs"
+      ],
+      "value": "9223372036854775808"
+    },
+    {
+      "name": "negative position",
+      "path": [
+        "shows",
+        0,
+        "episodes",
+        0,
+        "positionMs"
+      ],
+      "value": "-1"
+    },
+    {
+      "name": "position as a number",
+      "path": [
+        "shows",
+        0,
+        "episodes",
+        0,
+        "positionMs"
+      ],
+      "value": 5
+    },
+    {
+      "name": "position with a space",
+      "path": [
+        "shows",
+        0,
+        "episodes",
+        0,
+        "positionMs"
+      ],
+      "value": " 5"
+    },
+    {
+      "name": "episode limit below all",
+      "path": [
+        "shows",
+        0,
+        "keepLatest"
+      ],
+      "value": -2
+    },
+    {
+      "name": "episode limit as a fraction",
+      "path": [
+        "shows",
+        0,
+        "keepLatest"
+      ],
+      "value": 1.5
+    },
+    {
+      "name": "negative cleanup age",
+      "path": [
+        "settings",
+        "playedAfterDays"
+      ],
+      "value": -1
+    },
+    {
+      "name": "flag as a number",
+      "path": [
+        "shows",
+        0,
+        "episodes",
+        0,
+        "kept"
+      ],
+      "value": 1
+    },
+    {
+      "name": "no episode ID",
+      "path": [
+        "shows",
+        0,
+        "episodes",
+        0,
+        "guid"
+      ],
+      "value": ""
+    },
+    {
+      "name": "feed over an open connection",
+      "path": [
+        "shows",
+        0,
+        "feed"
+      ],
+      "value": "http://feeds.example/a"
+    },
+    {
+      "name": "feed with a password",
+      "path": [
+        "shows",
+        0,
+        "feed"
+      ],
+      "value": "https://me:secret@feeds.example/a"
+    },
+    {
+      "name": "shows missing",
+      "remove": [
+        "shows"
+      ]
+    },
+    {
+      "name": "position missing",
+      "remove": [
+        "shows",
+        0,
+        "episodes",
+        0,
+        "positionMs"
+      ]
+    }
+  ],
+  "addresses": [
+    {
+      "address": "https://feeds.example/river",
+      "check": "ready"
+    },
+    {
+      "address": "https://feeds.example/shows/river-journal-2026-episodes.xml",
+      "check": "ready"
+    },
+    {
+      "address": "https://feeds.example/12345678901234567890",
+      "check": "mayBePrivate"
+    },
+    {
+      "address": "https://feeds.example/averyveryverylongshowname",
+      "check": "ready"
+    },
+    {
+      "address": "https://feeds.example/river?",
+      "check": "ready"
+    },
+    {
+      "address": "episode 12",
+      "check": "ready"
+    },
+    {
+      "address": "tag:feeds.example,2026:12",
+      "check": "ready"
+    },
+    {
+      "address": "https://feeds.example/river?key=1",
+      "check": "mayBePrivate"
+    },
+    {
+      "address": "https://feeds.example/rss/a1b2c3d4e5f6g7h8",
+      "check": "mayBePrivate"
+    },
+    {
+      "address": "https://feeds.example/a1b2c3d4e5f6g7h8.mp3",
+      "check": "mayBePrivate"
+    },
+    {
+      "address": "https://feeds.example/a1b2c3d4e5f6g7h",
+      "check": "ready"
+    },
+    {
+      "address": "https://feeds.example/0b9f3c1e-77aa-4d52-9c1b-2f6d1e0a8c55/rss",
+      "check": "mayBePrivate"
+    },
+    {
+      "address": "https://me:secret@feeds.example/river",
+      "check": "hasPassword"
+    },
+    {
+      "address": "https://me@feeds.example/river",
+      "check": "hasPassword"
+    },
+    {
+      "address": "https://:@feeds.example/river",
+      "check": "hasPassword"
+    },
+    {
+      "address": "https://me:se cret@feeds.example/river",
+      "check": "hasPassword"
+    },
+    {
+      "address": "https://count.example/https://me:secret@feeds.example/1.mp3",
+      "check": "hasPassword"
+    },
+    {
+      "address": "https://feeds.example/@river/feed",
+      "check": "ready"
+    }
+  ]
+}

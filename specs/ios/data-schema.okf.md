@@ -88,12 +88,13 @@ Use exact feed address as show identity, scoped GUID as episode identity and dec
     "episodes": [{
       "guid": "fixture-1", "title": "Sample", "positionMs": "12000",
       "played": false, "playedAtMs": null, "kept": true,
-      "autoDownloadBlocked": false, "summary": null
+      "autoDownloadBlocked": false, "summary": null, "summaryModel": null
     }]
   }]
 }
 ```
 
+- `summaryModel` is optional. The listener picks the shows and sees flagged addresses first ([ADR-017](./decisions/adr-017-reviewed-export.okf.md)).
 - Include all tracked episodes, even ones no longer published. Sort by feed then GUID for comparisons. `null` age disables that cleanup rule.
   A missing feed GUID uses the Android fallback enclosure address. Warn that private feed URLs, fallback IDs and summaries can contain sensitive information.
 - Exclude keys, server settings, credentials stores, consent, local IDs, job state, paths, media, model files, transcripts, queries, answers and logs.

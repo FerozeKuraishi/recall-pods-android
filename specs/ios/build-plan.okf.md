@@ -153,7 +153,10 @@ flowchart LR
 - **Exit** — TC-04–06 and TC-09–11 pass, a second fake server receives zero old data, no partial summary replaces a saved one, no weights ship.
 
 ### <a id="wu-10"></a>IOS-WU-10 · Prove portability and accessibility
-**Depends on** 07 and Gate 02. **Criteria** 12.1–2. **Decision** ADR-003.
+**Status** in progress. **Depends on** 07 and Gate 02. **Criteria** 12.1–2. **Decisions** ADR-003 and [ADR-017](./decisions/adr-017-reviewed-export.okf.md).
+
+- Tickets: 10A export ([file and address check](../briefs/IOS-10A/) by Qwen, reader, store and screen by frontier), 10B largest text and VoiceOver labels.
+- On 28 December 2026 the owner asked to start this before Gate 02, which needs a real iPhone. The gate stays open.
 
 - Qwen drafts the versioned fixture, export mapping and an independent reader in distinct tickets. Frontier reviews exclusions, warnings, accessibility and release data handling.
 - **Exit** — normalized offline round trip succeeds, keys and paths are absent, VoiceOver and largest text complete the player journey. Repeat on AI screens in 11.

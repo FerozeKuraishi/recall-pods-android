@@ -18,6 +18,7 @@ struct RecallPodsApp: App {
                     .environment(library.connection)
                     .environment(library.answers)
                     .environment(library.summaries)
+                    .environment(library.export)
                     .task { await library.model.load() }
                     .task { await library.connection.load() }
                     .task { await library.watchNetwork() }

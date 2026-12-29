@@ -2,7 +2,7 @@ import RecallLibrary
 import RecallRules
 import UIKit
 
-/// The open library with its downloads, player, cleanup, searches, answers and summaries, and how the app coming and going starts and pauses them (IOS-ADR-009).
+/// The open library with its downloads, player, cleanup, searches, answers, summaries and export, and how the app coming and going starts and pauses them (IOS-ADR-009).
 @MainActor
 final class AppLibrary {
     let model: LibraryModel
@@ -14,6 +14,7 @@ final class AppLibrary {
     let connection: AnswerConnection
     let answers: Answers
     let summaries: Summaries
+    let export: LibraryExport
     private let indexer: TextIndexer
     private let lockScreen: LockScreen
     private let network: @MainActor () -> AsyncStream<NetworkFacts>
@@ -66,6 +67,7 @@ final class AppLibrary {
         self.connection = connection
         self.answers = answers
         self.summaries = summaries
+        export = LibraryExport(store: store)
         self.indexer = indexer
         self.network = network
     }
