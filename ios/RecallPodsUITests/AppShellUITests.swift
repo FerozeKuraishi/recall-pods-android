@@ -522,6 +522,41 @@ final class AppShellUITests: XCTestCase {
         XCTAssertFalse(again.buttons["Write it again"].exists, "AI is off")
     }
 
+    func testTheLibraryIsReviewedAndExported() {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        open("Storage", in: app)
+        expect("Nothing stored yet", in: app)
+        XCTAssertFalse(app.buttons["Export library"].exists, "There is nothing to export yet")
+        follow("https://feeds.example/river", in: app)
+        expect("Following River Journal.", in: app)
+        follow("https://feeds.example/lake?key=sample", in: app)
+        expect("Following Lake Letters.", in: app)
+
+        open("Storage", in: app)
+        app.swipeUp()
+        tapButton("Export library", in: app, shows: "Choose what to export")
+        let river = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "River Journal")).firstMatch
+        let lake = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lake Letters")).firstMatch
+        XCTAssertTrue(river.waitForExistence(timeout: 5), "The shows did not appear")
+        XCTAssertTrue(river.isSelected, "A public show is ticked at first")
+        XCTAssertFalse(lake.isSelected, "A show that may be private must not be ticked")
+        XCTAssertTrue(lake.label.contains("may be private"), "The reason is missing")
+        shot("Export review")
+
+        // Cancelling in the system's file screen saves nothing.
+        tapButton("Save file", in: app, shows: "Save")
+        shot("Choose a place")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(river.waitForExistence(timeout: 5), "The review is gone")
+        XCTAssertFalse(app.staticTexts["Saved 1 show to a file."].exists, "Nothing was saved")
+
+        tapButton("Save file", in: app, shows: "Save")
+        tapButton("Save", in: app)
+        expect("Saved 1 show to a file.", in: app)
+        shot("Exported")
+    }
+
     func testABadSummaryAndAnswerCanBeReported() {
         continueAfterFailure = false
         let app = launch("fresh")
