@@ -19,7 +19,7 @@ struct ShowsView: View {
                             if !show.author.isEmpty {
                                 Text(show.author)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quietText)
                             }
                         }
                     }

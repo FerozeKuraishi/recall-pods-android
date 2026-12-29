@@ -5,6 +5,7 @@ struct StorageView: View {
     let model: LibraryModel
     let queue: DownloadQueue
     @Environment(Cleanup.self) private var cleanup
+    @State private var isExporting = false
 
     var body: some View {
         List {
@@ -16,13 +17,13 @@ struct StorageView: View {
                     }
                 ))
             } footer: {
-                Text("Waits on mobile data, hotspots, Ethernet and Low Data Mode. Checking for new episodes can still use any connection. Downloads run only while Recall Pods is open.")
+                Text("Waits on mobile data, hotspots, Ethernet and Low Data Mode. Checking for new episodes can still use any connection. Downloads run only while Recall Pods is open.").foregroundStyle(Color.quietText)
             }
 
             CleanupSection(model: model)
 
             if !queue.unfinished.isEmpty {
-                Section("Not finished yet") {
+                Section(header: Text("Not finished yet").foregroundStyle(Color.quietText)) {
                     ForEach(queue.unfinished) { item in
                         NavigationLink(value: item.episode) {
                             EpisodeRow(episode: item.episode, showTitle: item.showTitle, queue: queue)
@@ -39,9 +40,9 @@ struct StorageView: View {
                         }
                     }
                 } header: {
-                    Text("On this phone")
+                    Text("On this phone").foregroundStyle(Color.quietText)
                 } footer: {
-                    Text(total)
+                    Text(total).foregroundStyle(Color.quietText)
                 }
             }
 
@@ -50,10 +51,19 @@ struct StorageView: View {
                     Text(AppTab.storage.emptyTitle)
                         .font(.headline)
                     Text(AppTab.storage.emptyMessage)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
+                }
+            }
+
+            if !model.shows.isEmpty {
+                Section {
+                    Button("Export library") { isExporting = true }
+                } footer: {
+                    Text("Saves your shows, places and summaries to a file that you keep. You choose what goes in it.").foregroundStyle(Color.quietText)
                 }
             }
         }
+        .sheet(isPresented: $isExporting) { ExportView(model: model) }
         .navigationTitle(AppTab.storage.title)
         .task { await cleanup.refresh() }
         .navigationDestination(for: Episode.self) { episode in

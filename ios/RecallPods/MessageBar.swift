@@ -15,7 +15,7 @@ struct MessageBar: View {
                     Button {
                         model.message = nil
                     } label: {
-                        Label("Dismiss", systemImage: "xmark").labelStyle(.iconOnly)
+                        Label("Dismiss", systemImage: "xmark").labelStyle(.iconOnly).easyToTap()
                     }
                     .buttonStyle(.borderless)
                 }

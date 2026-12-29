@@ -35,7 +35,7 @@ struct AskView: View {
     private var list: some View {
         List {
             Section {
-                TextField("Words to find", text: $words, prompt: Text("A topic or a few words"))
+                TextField("Words to find", text: $words, prompt: Text("Word or topic"))
                     .accessibilityLabel("Words to find")
                     .submitLabel(.search)
                     .focused($isFocused)
@@ -44,7 +44,7 @@ struct AskView: View {
                 Button("Search") { performSearch() }
                     .disabled(words.trimmingCharacters(in: .whitespaces).isEmpty || search.state == .searching)
             } footer: {
-                Text("Looks through the transcripts and show notes of \(search.searchableEpisodes) episode\(search.searchableEpisodes == 1 ? "" : "s") on this phone. Nothing is sent.")
+                Text("Looks through the transcripts and show notes of \(search.searchableEpisodes) episode\(search.searchableEpisodes == 1 ? "" : "s") on this phone. Nothing is sent.").foregroundStyle(Color.quietText)
             }
 
             switch search.state {
@@ -54,16 +54,16 @@ struct AskView: View {
                 ProgressView("Searching…")
             case .nothing:
                 Text("No match. Try other words: only exact words are found.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             case .noWords:
                 Text("Use at least one longer or less common word.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             case .failed:
                 Text("The search didn't work. Try again.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
             case .results(let hits):
                 AnswerSection(hits: hits, report: $report)
-                Section(header: Text("Best matches")) {
+                Section(header: Text("Best matches").foregroundStyle(Color.quietText)) {
                     ForEach(hits) { hit in
                         SearchResultRow(hit: hit, model: model, queue: queue)
                     }
@@ -105,7 +105,7 @@ struct SearchResultRow: View {
                     .font(.headline)
                 Text("\(hit.showTitle) · \(hit.source.label)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quietText)
                 Text(hit.excerpt)
                     .font(.subheadline)
             }

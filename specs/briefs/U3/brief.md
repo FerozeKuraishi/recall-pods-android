@@ -1,4 +1,4 @@
-# U3 Green Brief: Spacious Playback Controls (`POD-WU-30`)
+# U3 Green Brief: Spacious Playback Controls (`POD-WU-32`)
 
 Implement `PlayerControlsLayout` and wire it into `Screens.kt` so `EpisodeDetail` and wide `MiniPlayer` have driving-friendly transport control spacing and touch targets. Do NOT edit `PlayerControlsLayoutTest.kt` or any file other than the two listed below.
 

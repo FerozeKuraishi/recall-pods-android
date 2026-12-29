@@ -38,6 +38,15 @@ public enum DownloadStatus: Equatable, Sendable {
         }
     }
 
+    /// What VoiceOver says when a download ends while its page is open. Nil when there is nothing new to say.
+    public static func announcement(from old: DownloadStatus, to new: DownloadStatus) -> String? {
+        guard old != new else { return nil }
+        switch new {
+        case .saved, .failed, .waitingForWifi, .waitingForConnection: return new.text
+        case .notDownloaded, .queued, .downloading, .paused, .saving, .cancelled: return nil
+        }
+    }
+
     public var text: String {
         switch self {
         case .notDownloaded:

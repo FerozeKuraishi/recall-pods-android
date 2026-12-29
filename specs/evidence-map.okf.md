@@ -49,7 +49,7 @@ The first version (`237e881`, 2026-10-06) was a working prototype with no spec.
 | :--- | :--- | :--- | :--- | :--- |
 | `POD-REQ-01` | Follow shows and keep the latest episodes on the phone | `data/Sync.kt`, `policy/Retention.kt`, `feed/FeedParser.kt`, `work/RefreshWorker.kt` | `RetentionTest`, `FeedParserTest` | `237e881`, `a3dd558` |
 | `POD-REQ-02` | Clean up storage without touching protected or loaded episodes | `data/MemorySaver.kt`, `policy/Retention.kt`, `policy/PlaybackFiles.kt`, `work/CleanupWorker.kt` | `RetentionTest`, `UxHelpersTest` | `a3dd558` / #1 |
-| `POD-REQ-03` | Play in the background and resume in the right place | `play/PlaybackService.kt`, `play/PlaybackRules.kt`, `ui/Player.kt`, `ui/PlayerControlsLayout.kt`, `ui/Screens.kt` | `UxHelpersTest`, `KaiFindingsTest`, `PlayerControlsLayoutTest` | `2c387ae` / #2, `cf7ac78` / #3, `d77aa5f`, `e917613` (`POD-WU-30`) |
+| `POD-REQ-03` | Play in the background and resume in the right place | `play/PlaybackService.kt`, `play/PlaybackRules.kt`, `ui/Player.kt`, `ui/PlayerControlsLayout.kt`, `ui/Screens.kt` | `UxHelpersTest`, `KaiFindingsTest`, `PlayerControlsLayoutTest` | `2c387ae` / #2, `cf7ac78` / #3, `d77aa5f`, `e917613` (`POD-WU-32`) |
 | `POD-REQ-04` | Summarize an episode without losing the saved summary | `ai/Features.kt` (`Summarizer`), `ai/PromptBudget.kt` | `AiUtilsTest`, `PromptBudgetTest` | `8ee2d36` / #3, `798e9ff` / #12 |
 | `POD-REQ-05` | Answer questions from episodes on the phone, with sources | `ai/Features.kt` (`Ask`), `ai/Bm25.kt` | `TranscriptsTest`, `FollowUpTest`, `PromptBudgetTest` | `8366d61` / #4, `798e9ff` / #12 |
 | `POD-REQ-06` | Let the listener choose where AI runs | `ai/LlmBackend.kt`, `ai/AiRuntime.kt`, `ai/DeviceProfiler.kt`, `ui/ModelActions.kt` | `DeviceProfilerTest`, `DefaultModelTest`, `ModelActionsTest`, `SystemModelWaitTest` | `a3dd558` / #1, `90bb56d` / #6, `26ca6d8` / #13 |
@@ -90,7 +90,7 @@ Sources: commit trailers, pull request descriptions, the briefs, and the owner's
 | L1–L4, N1–N4, G1, G2, G4, #8–#13 | `qwen4:35b-a3b` through Ollama, from the [briefs](./briefs/README.md) | Claude Opus 5.5 reviewed every round, sent back or made fixes, built and tested |
 | These specs | Drafted by `qwen4:35b-a3b` | Checked against the code and rewritten by Claude Opus 5.6 |
 | `POD-WU-25`, `POD-WU-26` | `qwen4` through Basalt (`233–331 tok/s`), from [U1](./briefs/U1/brief.md) and [U2](./briefs/U2/brief-policy-sync.md) briefs | Supervised by Antigravity: `4/5` raw drafts compiled; `SpecificEpisodesDialog.kt` imports/layout and `Screens.kt` nullable `player` fixed during review |
-| `POD-WU-30` | `qwen4` through Basalt (`204.7` and `339.7 tok/s`), from [U3 test](./briefs/U3/brief-test.md) and [U3 code](./briefs/U3/brief.md) briefs | Supervised by Antigravity: `2/2` raw drafts applied and compiled cleanly with zero edits |
+| `POD-WU-32` | `qwen4` through Basalt (`204.7` and `339.7 tok/s`), from [U3 test](./briefs/U3/brief-test.md) and [U3 code](./briefs/U3/brief.md) briefs | Supervised by Antigravity: `2/2` raw drafts applied and compiled cleanly with zero edits |
 
 ## 5. Gaps
 

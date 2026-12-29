@@ -23,7 +23,7 @@ model (`--engine ollama` default, or `--engine basalt` for OpenAI-compatible SSE
 | A1 One-way packages (`POD-WU-15`) | `2a24b64`, `359952b` | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
 | U1 Easy show removal (`POD-WU-25`, Basalt `qwen4`) | `05c129c`, `cdf1a39` | [test brief](./U1/brief-test.md), [brief](./U1/brief.md) |
 | U2 Pick specific/more episodes (`POD-WU-26`, Basalt `qwen4`) | `5f82ed4`, `a085bd3` | [test brief](./U2/brief-test.md), [policy & sync](./U2/brief-policy-sync.md), [UI](./U2/brief-ui.md) |
-| U3 Spacious player controls (`POD-WU-30`, Basalt `qwen4`) | `d77aa5f`, `e917613` | [test brief](./U3/brief-test.md), [brief](./U3/brief.md) |
+| U3 Spacious player controls (`POD-WU-32`, Basalt `qwen4`) | `d77aa5f`, `e917613` | [test brief](./U3/brief-test.md), [brief](./U3/brief.md) |
 | Spec drafts, 2026-12-24 | [specs/](../index.md) | [review](./SPECS/review.md) |
 
 ## Proposed iOS tickets
@@ -49,5 +49,6 @@ IOS-03A is done (`24d3636`). IOS-04C is done (`0037077`). IOS-04A and IOS-04B ar
 | IOS-09A · Prompts and reply cleaning | Tests by the reviewer | [Brief](./IOS-09A/brief.md) |
 | IOS-09E · Summary parts and prompts | Tests by the reviewer | [Brief](./IOS-09E/brief.md) |
 | IOS-09F · Report text | Tests by the reviewer | [Brief](./IOS-09F/brief.md) |
+| IOS-10A · Export file and address check | Tests by the reviewer | [Brief](./IOS-10A/brief.md) |
 | IOS-04A · Move the Kotlin retention rules (deferred to IOS-WU-13) | [Android test](./IOS-04A/brief-test.md) | [Shared source](./IOS-04A/brief.md) |
 | IOS-04B · Connect the Swift adapter (deferred to IOS-WU-13) | [XCTest](./IOS-04B/brief-test.md) | [Swift bridge](./IOS-04B/brief.md) |

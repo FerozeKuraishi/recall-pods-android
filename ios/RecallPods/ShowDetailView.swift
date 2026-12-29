@@ -23,7 +23,7 @@ struct ShowDetailView: View {
                 if !show.author.isEmpty {
                     Text(show.author)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quietText)
                 }
 
                 Picker("In Latest", selection: Binding(
@@ -41,6 +41,7 @@ struct ShowDetailView: View {
                         Text("Newest \(show.keepLatest)").tag(show.keepLatest)
                     }
                 }
+                .tint(Color.quietText)
 
                 Toggle("Include in cleanup", isOn: Binding(
                     get: { show.autoDelete },
@@ -53,9 +54,10 @@ struct ShowDetailView: View {
                     Button("Unfollow", role: .destructive) {
                         isConfirming = true
                     }
+                    .foregroundStyle(Color.warningText)
                 }
 
-                Section(episodeSectionTitle) {
+                Section(header: Text(episodeSectionTitle).foregroundStyle(Color.quietText)) {
                     ForEach(episodes) { episode in
                         NavigationLink(value: episode) {
                             EpisodeRow(episode: episode, showTitle: show.title, queue: queue)
