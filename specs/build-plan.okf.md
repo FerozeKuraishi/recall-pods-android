@@ -45,8 +45,8 @@ flowchart LR
     U15 --> G1{"Gate 01<br/>merge"}
     classDef done fill:#d3f0db,stroke:#2f7d4a,color:#12351f
     classDef open fill:#fff3cd,stroke:#a37400,color:#3d2c00
-    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19,U25,U26 done
-    class U11,U12,U14,U18,U30,U31,G1,G2 open
+    class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U13,U15,U16,U17,U19,U25,U26,U30 done
+    class U11,U12,U14,U18,U31,G1,G2 open
 ```
 
 ## 2. Work units
@@ -277,13 +277,13 @@ flowchart LR
   * [x] Signed R8 `7 (0.1.5)` smoke-tested on API 36 emulator (search filter, manual download, auto-protected `Protected` tag)
 
 ### <a id="wu-30"></a>`POD-WU-30`: Spacious playback controls on Android
-* **Status:** `in-progress`
+* **Status:** `completed`
 * **Depends On:** [`POD-WU-26`](#wu-26)
-* **Evidence:** [`POD-AC-03.4`](./product-spec.okf.md#ac-03-4)
-  * [ ] `ui/PlayerControlsLayout.kt` defines `TransportLayoutSpec` and `PlayerControlsLayout` (`episodeDetail`, `miniPlayerWide`, `sliderTimeLabels`)
-  * [ ] `EpisodeDetail` shows the slider with elapsed/total timestamps underneath, above centered `−15s`, Play/Pause (`60dp`), and `+30s` controls with `28dp` spacing and outlined `56dp` skip targets
-  * [ ] Wide `MiniPlayer` separates skip buttons from Play/Pause with `8dp` spacing
-  * [ ] `PlayerControlsLayoutTest` committed failing first, then passes without being modified by the code round
+* **Evidence:** [`POD-AC-03.4`](./product-spec.okf.md#ac-03-4), `d77aa5f` (Red), `e917613` (Green), [`PlayerControlsLayoutTest`](../app/src/test/java/app/recall/pods/PlayerControlsLayoutTest.kt), briefs [U3 test](./briefs/U3/brief-test.md) and [U3 code](./briefs/U3/brief.md)
+  * [x] `ui/PlayerControlsLayout.kt` defines `TransportLayoutSpec` and `PlayerControlsLayout` (`episodeDetail`, `miniPlayerWide`, `sliderTimeLabels`)
+  * [x] `EpisodeDetail` shows the slider with elapsed/total timestamps underneath, above centered `−15s`, Play/Pause (`60dp`), and `+30s` controls with `28dp` spacing and outlined `56dp` skip targets
+  * [x] Wide `MiniPlayer` separates skip buttons from Play/Pause with `8dp` spacing
+  * [x] `PlayerControlsLayoutTest` committed failing first, then passes without being modified by the code round (`269/269` tests across `36` suites, `lintDebug` and `assembleDebug` passing)
 
 ### <a id="wu-31"></a>`POD-WU-31`: Android Auto media browsing (deferred post-Production)
 * **Status:** `pending`
@@ -315,3 +315,4 @@ flowchart LR
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 19 | iPhone app shell passes in Simulator | [Follow a feed and save the library](./ios/build-plan.okf.md#wu-05) |
 | 2026-12-26 | `qwen4:35b-a3b`, Claude Opus 5.6 | 20 | iPhone follows a feed and saves the library | [Download and recover](./ios/build-plan.okf.md#wu-06) |
 | 2026-12-27 | `qwen4` (Basalt), Antigravity | 25–26 | Added `--engine basalt` (`d92368c`), `POD-WU-25` (`05c129c`, `cdf1a39`) and `POD-WU-26` (`5f82ed4`, `a085bd3`); bumped to `7 (0.1.5)`, signed R8 `.aab` (`29.7 MB`, `proguard.map` embedded), API 36 emulator 4/4 PASS (`CRASH_COUNT=0`) | Merge PR and upload `7 (0.1.5)` `.aab` to Closed testing (`alpha` + `community`) |
+| 2026-12-28 | `qwen4` (Basalt), Antigravity | 30 | `POD-WU-30` (`d77aa5f` Red `3.1s`/`204.7 tok/s`, `e917613` Green `5.8s`/`339.7 tok/s`, both raw compile PASS); `269/269` unit tests (`36` suites), `lintDebug`, `assembleDebug`, OKF `132` files 0 issues | Visual preview on emulator/Pixel; open PR when ready; Android Auto deferred to `POD-WU-31` post-Production |

@@ -119,6 +119,7 @@ This covers one rule per requirement, not every line.
 | [`POD-WU-13`](./build-plan.okf.md#wu-13) | Before the code, in this plan | [Failing tests](../app/src/test/java/app/recall/pods/PrivacyPolicyTest.kt) in `0342403`, policy in `12709df` | Yes. Both failed on the old wording |
 | [`POD-WU-25`](./build-plan.okf.md#wu-25) | Before the code, in [U1 brief](./briefs/U1/brief-test.md) | [Failing test](../app/src/test/java/app/recall/pods/ShowRemovalTest.kt) in `05c129c`, code in `cdf1a39` | Yes. Failed on missing `ShowRemoval` types |
 | [`POD-WU-26`](./build-plan.okf.md#wu-26) | Before the code, in [U2 brief](./briefs/U2/brief-test.md) | [Failing test](../app/src/test/java/app/recall/pods/EpisodePickerTest.kt) in `5f82ed4`, code in `a085bd3` | Yes. Failed on missing `EpisodePicker` types |
+| [`POD-WU-30`](./build-plan.okf.md#wu-30) | Before the code, in [U3 brief](./briefs/U3/brief-test.md) | [Failing test](../app/src/test/java/app/recall/pods/PlayerControlsLayoutTest.kt) in `d77aa5f`, code in `e917613` | Yes. Failed on missing `PlayerControlsLayout` |
 
 The order for L, N and G tickets comes from the saved model answers, which aren't in git.
 

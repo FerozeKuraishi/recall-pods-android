@@ -23,6 +23,7 @@ model (`--engine ollama` default, or `--engine basalt` for OpenAI-compatible SSE
 | A1 One-way packages (`POD-WU-15`) | `2a24b64`, `359952b` | [test brief](./A1/brief-test.md), [brief](./A1/brief.md) |
 | U1 Easy show removal (`POD-WU-25`, Basalt `qwen4`) | `05c129c`, `cdf1a39` | [test brief](./U1/brief-test.md), [brief](./U1/brief.md) |
 | U2 Pick specific/more episodes (`POD-WU-26`, Basalt `qwen4`) | `5f82ed4`, `a085bd3` | [test brief](./U2/brief-test.md), [policy & sync](./U2/brief-policy-sync.md), [UI](./U2/brief-ui.md) |
+| U3 Spacious player controls (`POD-WU-30`, Basalt `qwen4`) | `d77aa5f`, `e917613` | [test brief](./U3/brief-test.md), [brief](./U3/brief.md) |
 | Spec drafts, 2026-12-24 | [specs/](../index.md) | [review](./SPECS/review.md) |
 
 ## Proposed iOS tickets
